@@ -28,7 +28,7 @@ def include(path: Path) -> bool:
 	"""
 	if any(part.startswith(".") or part in ("__pycache__", "build", "dist", "venv") or part.endswith(".egg-info") for part in path.parts):
 		return False
-	return path.name == "py.typed" or path.suffix in ("", ".py", ".md", ".typ", ".toml", ".png", ".json")
+	return path.name == "py.typed" or path.suffix in ("", ".py", ".md", ".typ", ".typz", ".toml", ".png", ".json")
 
 
 def build(destination: pathlib.Path) -> pathlib.Path:

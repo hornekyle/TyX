@@ -85,7 +85,7 @@ Build settings now live in named configurations. Manage them in Preferences → 
 and select one beside the toolbar Build button or under Build → Configuration.
 The python-typst method builds Typst sources and `.typz` archive entrypoints, opens
 the result in a PDF tab, and refreshes that tab on subsequent builds.
-See [building documents](tyx/docs/workspace/build.md).
+See [building documents](../tyx/docs/workspace/build.md).
 
 SVG image viewing now uses python-typst to compile a transparent vector snapshot.
 The viewer reuses it for tiled zoom and scrolling, and SVG dimensions follow CSS
@@ -99,11 +99,11 @@ manifest. Structural changes remain pending until the project is saved.
 Raster images and SVG files now open in read-only document tabs, including from
 archive projects. Local fit/zoom controls, debounced Ctrl+wheel zoom, tiled rendering
 and external-file updates follow the PDF viewer. SVG is interpreted by python-typst, with the resulting PDF tiled by PyMuPDF;
-raster formats use Pillow. See [image viewing](tyx/docs/workspace/images.md).
+raster formats use Pillow. See [image viewing](../tyx/docs/workspace/images.md).
 
 Open `.typz` project archives and browse their contents in a dockable panel.
 Member files open in ordinary tabs; Save commits edited members together while
-preserving other assets and manifest settings. See [archive projects](tyx/docs/workspace/archives.md).
+preserving other assets and manifest settings. See [archive projects](../tyx/docs/workspace/archives.md).
 
 PDF links to locations inside the same file now navigate the clicked pane; external
 links are ignored. Plastik and QNX are bundled ttk themes selectable in Preferences.
@@ -171,7 +171,7 @@ inline and fenced code, lists, quotes, links and comment styling. The pane toolb
 navigation, clipboard/selection behavior, zoom, spelling, find/replace, split
 views and external-change review with the Typst editor.
 
-See [Markdown editing](tyx/docs/editing/markdown.md). Source syntax is preserved;
+See [Markdown editing](../tyx/docs/editing/markdown.md). Source syntax is preserved;
 Markdown is never converted to Typst. No additional dependency is required.
 
 ## Help
@@ -181,10 +181,10 @@ heading outline. Topics cover writing, equations/completion, figures/commands,
 spelling, navigation/includes, split views, find/replace, live builds, external-file
 review/merge, installation and preferences.
 
-- [Guide](tyx/docs/instructions.md)
-- [Preferences](tyx/docs/settings.md)
-- [Installation](tyx/docs/workspace/installation.md)
-- [Editing performance](tyx/docs/performance.md)
+- [Guide](../tyx/docs/instructions.md)
+- [Preferences](../tyx/docs/settings.md)
+- [Installation](../tyx/docs/workspace/installation.md)
+- [Editing performance](../tyx/docs/performance.md)
 
 TyX, BeOS, Irixium, Plastik and QNX themes are bundled. KDE Plasma follows desktop colors/fonts;
 other detected Tk themes remain available. Optional Linux global-menu support
