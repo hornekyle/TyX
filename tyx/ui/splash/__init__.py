@@ -1,0 +1,1 @@
+"""Ui splash subsystem."""

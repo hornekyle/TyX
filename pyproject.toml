@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tyx"
+version = "0.57.2"
+description = "A source-preserving Tkinter writing editor for Typst"
+requires-python = ">=3.10"
+dependencies = ["typst", "Pillow", "PyMuPDF", "tkinterdnd2", "tomlkit", "backports.zstd; python_version < '3.14'"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+quality = ["numpydoc>=1.8,<2", "mypy>=1.14,<3"]
+global-menu = ["dbus-next>=0.2.3,<0.3; sys_platform == 'linux'"]
+
+[project.scripts]
+tyx = "tyx.application.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["tyx*"]
+
+[tool.setuptools.package-data]
+tyx = ["py.typed", "assets/*.png", "assets/*.json", "assets/*.md", "docs/*.md", "docs/editing/*.md", "docs/workspace/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+follow_imports = "silent"
+ignore_missing_imports = true
+files = [
+    "tyx/core", "tyx/application/documents.py", "tyx/application/workspace.py", "tyx/application/file_types.py", "tyx/application/view_contracts.py",
+    "tyx/settings/schema.py", "tyx/settings/store.py", "tyx/settings/configuration_files.py", "tyx/settings/transfer.py", "tyx/settings/migrations.py",
+    "tyx/services/compilation.py", "tyx/services/preview_context.py",
+    "tyx/services/rendering.py", "tyx/settings/rendering.py",
+    "tyx/platform/dbus_signature.py", "tyx/settings/theme_types.py",
+    "tyx/services/lyx.py", "tyx/application/lyx_inspection.py",
+    "tools/check_types.py", "tools/check_boundaries.py", "tyx/settings/action_catalog.py", "tyx/ui/editor/indentation.py", "tyx/ui/preview/contracts.py", "tyx/ui/editor/contracts.py", "tests/typecheck/view_contracts.py", "tyx/ui/editor/emphasis.py",
+]

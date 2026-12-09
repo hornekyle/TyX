@@ -1,0 +1,33 @@
+# Python environments, caches and build products
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.coverage
+htmlcov/
+
+# Local credentials and editor/OS state
+.env
+.env.*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local application configuration and release artifacts
+/preferences.json
+/editor-colors.json
+/fonts.json
+/editing.json
+/inline-commands.json
+/shortcuts.json
+/build.json
+/workspace.json
+/spelling.json
+*.pyz

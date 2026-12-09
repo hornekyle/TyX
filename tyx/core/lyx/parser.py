@@ -1,0 +1,214 @@
+"""Inspect native LyX structure without executing or converting its content."""
+from __future__ import annotations
+from dataclasses import dataclass, field
+import gzip
+import io
+import re
+import zlib
+from typing import Literal
+from tyx.core.lyx.model import Diagnostic, LyXDocument, Metadata, Node, Property
+
+
+DEFAULT_LIMIT=64*1024*1024
+VERIFIED_FORMATS=frozenset((544,620,643))
+OPAQUE_BLOCKS=frozenset(('preamble','preamble_html','local_layout','modules','removed_modules','includeonly'))
+BLOCKS=OPAQUE_BLOCKS|{'document','header','body','layout','inset','deeper'}
+INSETS=frozenset('Text Formula FormulaMacro Graphics Float Caption CommandInset Flex ERT Foot Marginal Note Branch Tabular listings Listings Box External Include Newline Newpage Textbreak Separator space Quotes SpecialChar Info Index IndexPrint FloatList VSpace HSpace Script IPA IPADeco IPAChar Argument Newlabel Preview Phantom Wrap Counter TOC line rule'.split())
+INLINE=frozenset('backslash SpecialChar SpecialCharNoPassThru family series shape size emph noun bar uuline uwave strikeout xout color lang numeric lyxadded lyxdeleted change_inserted change_deleted change_unchanged paragraph_spacing align noindent indent labelwidth appendix start_of_appendix noalign paragraph_extras numeric on off'.split())
+COMMAND=re.compile(r'^\\([A-Za-z_]+)(?:[ \t]+(.*))?$')
+TABLE_TAG=re.compile(r'^<(/?)(lyxtabular|row|cell|column|features)\b([^>]*)>\s*$')
+
+
+class LyXReadError(ValueError):
+	"""Input cannot be decompressed or exceeds the configured byte limit."""
+
+
+@dataclass
+class _Builder:
+	kind: str
+	name: str
+	value: str
+	start: int
+	end: int
+	line: int
+	end_line: int
+	content_start: int
+	content_end: int
+	closed: bool = True
+	unknown: bool = False
+	opaque: bool = False
+	children: list[_Builder] = field(default_factory=list)
+
+
+def parse_lyx(data: bytes, *, max_bytes: int=DEFAULT_LIMIT) -> LyXDocument:
+	"""Inspect plain or gzip-compressed native LyX bytes.
+
+	Parameters
+	----------
+	data : bytes
+		Unmodified file content.
+	max_bytes : int, optional
+		Maximum input and decompressed size, default 64 MiB.
+
+	Returns
+	-------
+	LyXDocument
+		Immutable source tree, metadata and structural/compatibility findings.
+
+	Raises
+	------
+	LyXReadError
+		Input is too large or its gzip stream is corrupt.
+	ValueError
+		The byte limit is not positive.
+
+	Notes
+	-----
+	Recognized counters are compatibility evidence, not a promise of semantic
+	import. Other counters are inspected with a warning, without migration.
+	Legacy encodings are retained and diagnosed rather than guessed.
+	"""
+	if max_bytes<=0:raise ValueError('The byte limit must be positive.')
+	if len(data)>max_bytes:raise LyXReadError('LyX input exceeds the byte limit.')
+	compressed=data.startswith(b'\x1f\x8b')
+	try:
+		with gzip.GzipFile(fileobj=io.BytesIO(data)) as stream:
+			decoded=stream.read(max_bytes+1) if compressed else data
+	except (OSError,EOFError,zlib.error) as error:
+		raise LyXReadError(f'Invalid gzip-compressed LyX input: {error}') from error
+	if len(decoded)>max_bytes:raise LyXReadError('Decompressed LyX input exceeds the byte limit.')
+	findings: list[Diagnostic]=[]
+	try:text=decoded.decode('utf-8');encoding='utf-8'
+	except UnicodeDecodeError:
+		text=decoded.decode('utf-8',errors='surrogateescape');encoding='utf-8-surrogateescape'
+		findings.append(Diagnostic('error','invalid-encoding',0,'Source is not valid UTF-8; original bytes are retained. Legacy encoding conversion is not implemented.'))
+	lines=[match[0] for match in re.finditer(r'[^\r\n]*(?:\r\n|\r|\n|$)',text) if match[0]]
+	root=_Builder('source','','',0,len(text),1,max(1,len(lines)),0,len(text))
+	all_nodes=[root];stack=[root]
+	format_number: int | None=None
+	format_line=0
+
+	def diagnostic(severity: Literal['error','warning','info'],code: str,line: int,message: str) -> None:
+		findings.append(Diagnostic(severity,code,line,message))
+
+	def append(kind: str,name: str,value: str,start: int,end: int,line: int,*,block: bool=False,unknown: bool=False,opaque: bool=False) -> _Builder:
+		node=_Builder(kind,name,value,start,end,line,line,end if block else start,end,not block,unknown,opaque)
+		stack[-1].children.append(node);all_nodes.append(node)
+		if block:stack.append(node)
+		return node
+
+	def close(kind: str,name: str,start: int,end: int,line: int) -> None:
+		match=next((i for i in range(len(stack)-1,0,-1) if stack[i].kind==kind and stack[i].name==name),None)
+		if match is None:
+			diagnostic('error','unexpected-close',line,f'Unexpected closing marker for {name}.')
+			append('unknown',name,text[start:end],start,end,line,unknown=True)
+			return
+		while len(stack)-1>match:
+			missing=stack.pop();missing.end=missing.content_end=start;missing.end_line=max(missing.line,line-1)
+			diagnostic('error','missing-close',missing.line,f'Missing closing marker for {missing.name}; retained up to line {line}.')
+		node=stack.pop();node.content_end=start;node.end=end;node.end_line=line;node.closed=True
+
+	offset=0
+	for line_number,line in enumerate(lines,1):
+		start=offset;offset+=len(line)
+		literal=line.rstrip('\r\n')
+		content=literal.removeprefix('\ufeff') if line_number==1 else literal
+		top=stack[-1]
+		if top.opaque:
+			terminator='\\end_inset' if top.kind=='inset' else '\\end_'+top.name
+			if content.rstrip(' \t')==terminator:close(top.kind,top.name,start,offset,line_number)
+			else:append('payload','',literal,start,offset,line_number)
+			continue
+		command=COMMAND.fullmatch(content)
+		if command:
+			name,value=command[1],command[2] or ''
+			if name=='lyxformat':
+				if format_line:diagnostic('error','duplicate-format',line_number,'More than one document format marker.')
+				else:
+					format_line=line_number
+					if re.fullmatch(r'[0-9]{1,9}',value.strip()):format_number=int(value.strip())
+					else:diagnostic('error','invalid-format',line_number,'Expected an integer native LyX document format.')
+				append('directive',name,value,start,offset,line_number);continue
+			if name.startswith('begin_'):
+				block_name=name[6:];kind='block';node_name=block_name;node_value=value
+				if block_name=='document' and top is not root or block_name in ('header','body') and not (top.kind=='block' and top.name=='document'):
+					diagnostic('error','invalid-context',line_number,f'Invalid parent for {block_name} envelope.')
+				if block_name=='layout':
+					kind='layout';node_name=value;node_value=''
+					if not value:diagnostic('error','missing-name',line_number,'Paragraph layout has no name.')
+					if top.kind=='layout':
+						missing=stack.pop();missing.end=missing.content_end=start;missing.end_line=max(missing.line,line_number-1)
+						diagnostic('error','missing-close',missing.line,'Missing end_layout before the next layout.')
+					if stack[-1].name not in ('body','deeper') and stack[-1].kind!='inset':diagnostic('error','invalid-context',line_number,'Paragraph layout is outside body/inset content.')
+				elif block_name=='inset':
+					kind='inset';parts=value.split(None,1);node_name=parts[0] if parts else '';node_value=parts[1] if len(parts)>1 else ''
+					if stack[-1].kind!='layout' and not (top.kind=='table' and top.name=='cell' and node_name=='Text'):
+						diagnostic('error','invalid-context',line_number,'Inset is outside a paragraph layout or table text cell.')
+				unknown=block_name not in BLOCKS or kind=='inset' and node_name not in INSETS
+				if unknown:diagnostic('warning','unknown-construct',line_number,f'Unrecognized {kind} {node_name!r}; source retained without interpretation.')
+				append(kind,node_name,node_value,start,offset,line_number,block=True,unknown=unknown,opaque=block_name in OPAQUE_BLOCKS or kind=='inset' and node_name in ('Formula','FormulaMacro'))
+				continue
+			if name.startswith('end_'):
+				if value.strip():diagnostic('error','closing-arguments',line_number,'Closing marker has unexpected arguments.')
+				block_name=name[4:]
+				if block_name in ('layout','inset'):
+					kind=block_name
+					node_name=next((n.name for n in reversed(stack[1:]) if n.kind==kind),'')
+				else:kind='block';node_name=block_name
+				close(kind,node_name,start,offset,line_number);continue
+			if name in ('branch','index') and top.name=='header':
+				append('block',name,value,start,offset,line_number,block=True);continue
+			inside_header=any(node.name=='header' and node.kind=='block' for node in stack)
+			unknown=not inside_header and name not in INLINE
+			if unknown:diagnostic('info','unknown-directive',line_number,f'Uninterpreted directive \\{name} retained.')
+			append('directive',name,value,start,offset,line_number,unknown=unknown);continue
+		tabular=False
+		for ancestor in reversed(stack):
+			if ancestor.kind=='layout':break
+			if ancestor.kind=='inset':
+				tabular=ancestor.name=='Tabular'
+				break
+		tag=TABLE_TAG.fullmatch(content.strip()) if tabular else None
+		if tag:
+			closing,name,value=tag.groups()
+			if closing:close('table',name,start,offset,line_number)
+			else:
+				parent={'lyxtabular':'Tabular','row':'lyxtabular','cell':'row','column':'lyxtabular','features':'lyxtabular'}[name]
+				if top.name!=parent or top.kind!=('inset' if name=='lyxtabular' else 'table'):
+					diagnostic('error','invalid-context',line_number,f'Invalid parent for table {name}.')
+				append('table',name,value.strip(),start,offset,line_number,block=name not in ('features','column'))
+			continue
+		if tabular and content.lstrip().startswith('<'):
+			diagnostic('warning','unknown-table-tag',line_number,'Unrecognized table markup retained as raw payload.')
+		append('text' if top.kind=='layout' else 'payload','',literal,start,offset,line_number)
+	for missing in stack[1:]:
+		missing.end=missing.content_end=len(text);missing.end_line=root.end_line
+		diagnostic('error','missing-close',missing.line,f'Missing closing marker for {missing.name}.')
+	frozen: dict[int,Node]={}
+	for builder in reversed(all_nodes):
+		frozen[id(builder)]=Node(builder.kind,builder.name,builder.value,builder.start,builder.end,builder.line,builder.end_line,builder.content_start,builder.content_end,builder.closed,builder.unknown,tuple(frozen[id(child)] for child in builder.children))
+	tree=frozen[id(root)]
+	for node in tree.children:
+		if node.kind=='block' and node.name=='document' or node.kind=='directive' and node.name=='lyxformat':continue
+		if node.kind=='payload' and (node.value.strip().lstrip('\ufeff').startswith('#') or not node.value.strip().lstrip('\ufeff')):continue
+		diagnostic('error','outside-document',node.line,'Unexpected content outside the document envelope.')
+	documents=[node for node in tree.children if node.kind=='block' and node.name=='document']
+	if len(documents)!=1:diagnostic('error','document-envelope',1,'Expected exactly one top-level begin_document/end_document block.')
+	document=documents[0] if documents else tree
+	headers=[node for node in document.children if node.kind=='block' and node.name=='header']
+	bodies=[node for node in document.children if node.kind=='block' and node.name=='body']
+	if len(headers)!=1:diagnostic('error','header-envelope',1,'Expected exactly one direct document header.')
+	if len(bodies)!=1:diagnostic('error','body-envelope',1,'Expected exactly one direct document body.')
+	if headers and bodies and headers[0].start>bodies[0].start:diagnostic('error','header-order',headers[0].line,'Document header follows the body.')
+	if not format_line:diagnostic('error','missing-format',1,'No native LyX document format marker found.')
+	elif documents and format_line>=documents[0].line:diagnostic('error','format-order',format_line,'Native format marker must precede the document.')
+	if format_number is not None and format_number not in VERIFIED_FORMATS:
+		diagnostic('warning','unverified-format',format_line,f'Format {format_number} has not been verified by this inspector; no migration or semantic compatibility is assumed.')
+	header=headers[0] if headers else None
+	properties=tuple(Property(node.name,node.value,node.line) for node in header.children if node.kind=='directive') if header else ()
+	def block_content(name: str) -> str:
+		return ''.join(text[node.content_start:node.content_end] for node in header.children if node.kind=='block' and node.name==name) if header else ''
+	modules=tuple(line.strip() for line in block_content('modules').splitlines() if line.strip() and not line.lstrip().startswith('#'))
+	metadata=Metadata(format_number,properties,modules,block_content('preamble'),block_content('local_layout'))
+	if not metadata.values('textclass'):diagnostic('warning','missing-textclass',header.line if header else 1,'No document class declared; no default is substituted.')
+	return LyXDocument(data,text,encoding,compressed,tree,metadata,tuple(findings))
