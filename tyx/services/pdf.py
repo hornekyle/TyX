@@ -44,6 +44,19 @@ _worker_info: PdfInfo | None = None
 
 
 def file_stamp(path: str | Path) -> Stamp:
+	"""Return the PDF file metadata used to detect external updates.
+
+	Parameters
+	----------
+	path : str | Path
+		Filesystem path of the file or directory being processed.
+
+	Returns
+	-------
+	Stamp
+		Modification time, byte size, change time and inode of the PDF
+		file.
+	"""
 	stat=Path(path).stat()
 	return stat.st_mtime_ns,stat.st_size,stat.st_ctime_ns,stat.st_ino
 
@@ -103,6 +116,18 @@ def scan_pdf(path: str, force: bool=False) -> PdfInfo | None:
 
 
 def render_tile(tile: Tile) -> tuple[bytes,int,int]:
+	"""Rasterize the requested visible PDF tile through MuPDF.
+
+	Parameters
+	----------
+	tile : Tile
+		Page, scale and pixel coordinates identifying a rendered tile.
+
+	Returns
+	-------
+	tuple[bytes, int, int]
+		Encoded PNG bytes and the horizontal and vertical pixel origin.
+	"""
 	import pymupdf
 	page,scale,x,y=tile
 	if _worker_document is None:raise ValueError('PDF is not loaded.')
@@ -126,6 +151,13 @@ class PdfService:
 	MAX_CACHE_TILES=128
 
 	def __init__(self, path: Path) -> None:
+		"""Initialize the PDF service.
+
+		Parameters
+		----------
+		path : Path
+			Filesystem path of the file or directory being processed.
+		"""
 		self.path=path
 		self.pool=ProcessPoolExecutor(max_workers=1,mp_context=multiprocessing.get_context('spawn'))
 		self.info: PdfInfo | None=None;self.version=0;self.error='';self.closed=False
@@ -136,9 +168,19 @@ class PdfService:
 		self.next_scan=0.0;self.force=False
 
 	def reload(self) -> None:
+		"""Schedule a fresh scan of the PDF regardless of its cached stamp."""
 		self.force=True;self.next_scan=0
 
 	def request(self, owner: object, tiles: tuple[Tile,...]) -> None:
+		"""Register the PDF tiles needed by one view.
+
+		Parameters
+		----------
+		owner : object
+			Object whose resource use is registered or being updated.
+		tiles : tuple[Tile, ...]
+			Tiles used by this operation.
+		"""
 		self.requests[owner]=tiles
 		wanted={tile for values in self.requests.values() for tile in values}
 		for tile in self.failed.keys()-wanted:del self.failed[tile]
@@ -146,6 +188,7 @@ class PdfService:
 			if tile in self.cache:self.cache.move_to_end(tile)
 
 	def poll(self) -> None:
+		"""Collect PDF worker results and schedule visible rendering work."""
 		if self.closed:return
 		if self.future is not None:
 			if not self.future.done():return
@@ -181,6 +224,7 @@ class PdfService:
 		except RuntimeError as error:self.error=str(error)[:1000]
 
 	def close(self) -> None:
+		"""Close the PDF service and release its resources."""
 		if self.closed:return
 		self.closed=True
 		if self.future is not None:self.future.cancel()

@@ -38,6 +38,13 @@ class BuildOutputPanel(DockPanel):
 	"""
 
 	def __init__(self, host: DockHost) -> None:
+		"""Initialize the build output panel.
+
+		Parameters
+		----------
+		host : DockHost
+			Host used by this operation.
+		"""
 		super().__init__(host, 'build_output', 'Build output')
 		self._output = StringIO()
 		tools = ttk.Frame(self.content)
@@ -59,6 +66,13 @@ class BuildOutputPanel(DockPanel):
 
 	@property
 	def output(self) -> str:
+		"""Return the output for the build output panel.
+
+		Returns
+		-------
+		str
+			The output for the build output panel.
+		"""
 		return self._output.getvalue()
 
 	def append_output(self, chunk: str) -> None:
@@ -78,6 +92,13 @@ class BuildOutputPanel(DockPanel):
 		if follow:self.text.see('end')
 
 	def set_output(self,output: str) -> None:
+		"""Set the output.
+
+		Parameters
+		----------
+		output : str
+			Output used by this operation.
+		"""
 		previous = self.output
 		if output==previous:return
 		if output.startswith(previous):
@@ -92,6 +113,17 @@ class BuildOutputPanel(DockPanel):
 
 class NavigationPanel(DockPanel):
 	def __init__(self, host: tyx.ui.panels.docking.DockHost, name: str, title: str) -> None:
+		"""Initialize the navigation panel.
+
+		Parameters
+		----------
+		host : tyx.ui.panels.docking.DockHost
+			Host used by this operation.
+		name : str
+			Name of the requested item, field or resource.
+		title : str
+			Title shown for the dialog, document or navigation item.
+		"""
 		super().__init__(host, name, title)
 		self.locations, self.targets, self.keys = {}, {}, {}
 		self.bookmarks: dict[str,PdfBookmark]={}
@@ -123,6 +155,18 @@ class NavigationPanel(DockPanel):
 		self.bind("<Configure>",lambda e: self.diagnostics.configure(wraplength=max(80,self.content.winfo_width()-8)),add=True)
 
 	def guard_navigation(self, event: tk.Event | None=None) -> str | None:
+		"""Return the guard navigation for the navigation panel.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str | None
+			The guard navigation for the navigation panel.
+		"""
 		if self.bookmark_navigation is not None:return None
 		return self.host.app.guard_reference_event(event)
 
@@ -171,6 +215,13 @@ class NavigationPanel(DockPanel):
 		for row in self.keys: self.tree.item(row, open=False)
 
 	def populate(self, documents: list[tyx.core.document.Document]) -> None:
+		"""Populate the navigation panel.
+
+		Parameters
+		----------
+		documents : list[tyx.core.document.Document]
+			Documents used by this operation.
+		"""
 		self.bookmarks.clear();self.bookmark_navigation=None;self._bookmark_key=None
 		if self.name=='outline':self.tree.heading('#0',text='Heading')
 		self.diagnostics.pack_forget()
@@ -215,11 +266,42 @@ class NavigationPanel(DockPanel):
 		self.tree.yview_moveto(view)
 
 	def add(self,parent: str,row: str,text: str,location: Location,key: tuple[str | int, ...],target: Target | None=None,values: tuple[str, ...]=()) -> None:
+		"""Add the navigation panel.
+
+		Parameters
+		----------
+		parent : str
+			Parent widget or controller that owns the created resource.
+		row : str
+			Row index or item identifier used by the layout.
+		text : str
+			Text to inspect, display or transform.
+		location : Location
+			Location used by this operation.
+		key : tuple[str | int, ...]
+			Key identifying the requested item or cached result.
+		target : Target | None, optional
+			Destination or indexed target for the operation.
+		values : tuple[str, ...], optional
+			Values supplied for validation, lookup or assignment.
+		"""
 		self.tree.insert(parent,'end',iid=row,text=text,values=values,open=True)
 		self.locations[row], self.keys[row] = location,key
 		if target is not None: self.targets[row] = target
 
 	def go(self,event: tk.Event | None=None) -> str:
+		"""Return the go for the navigation panel.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			The go for the navigation panel.
+		"""
 		app = self.host.app
 		selection=self.tree.selection()
 		if self.bookmark_navigation is not None:

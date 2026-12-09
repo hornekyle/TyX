@@ -41,6 +41,13 @@ class ReferenceController:
 	"""Coordinate project indexes, navigation trees and reference actions."""
 
 	def __init__(self, app: Application) -> None:
+		"""Initialize the reference controller.
+
+		Parameters
+		----------
+		app : Application
+			Application or editor controller that owns the operation.
+		"""
 		self.app = app
 		self.project = ProjectIndex()
 		self.documents: list[Document] = []
@@ -49,20 +56,47 @@ class ReferenceController:
 		self.timers: set[str] = set()
 
 	def close(self) -> None:
+		"""Close the reference controller and release its resources."""
 		self.token += 1
 		for timer in self.timers: self.app.after_cancel(timer)
 		self.timers.clear()
 
 	def references_available(self) -> bool:
+		"""Return the references available for the reference controller.
+
+		Returns
+		-------
+		bool
+			The references available for the reference controller.
+		"""
 		return self.app.references_ready and not self.app.loading_document and all(session.editor.projection_ready for session in self.app.sessions())
 
 	def guard_reference_event(self, event: tk.Event | None=None) -> str | None:
+		"""Return the guard reference event for the reference controller.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str | None
+			The guard reference event for the reference controller.
+		"""
 		if not self.app.references_available():
 			self.app.status.set("Document is still loading; references will be available when the editor is ready.")
 			return "break"
 		return None
 
 	def set_reference_controls(self, ready: bool) -> None:
+		"""Set the reference controls.
+
+		Parameters
+		----------
+		ready : bool
+			Whether to enable ready for this operation.
+		"""
 		self.app.references_ready = ready
 		state = ["!disabled"] if ready else ["disabled"]
 		for widget in [self.app.toolbar_buttons["Reference"]]+[widget for panel in self.app.navigation_panels() for widget in (panel.tree,panel.goto_button,panel.label_button) if widget is not None]:
@@ -78,6 +112,7 @@ class ReferenceController:
 				button.state(state); button._reference_enabled = ready
 
 	def begin_reference_loading(self) -> None:
+		"""Begin the reference loading."""
 		if self.app.reference_ready_timer is not None:
 			self.app.after_cancel(self.app.reference_ready_timer)
 			self.app.reference_ready_timer = None
@@ -85,6 +120,7 @@ class ReferenceController:
 		self.app.set_reference_controls(False)
 
 	def update_reference_access(self) -> None:
+		"""Update the reference access."""
 		if self.app.document.read_only:self.app.set_reference_controls(False);return
 		if not self.app.loading_document:
 			self.app.set_reference_controls(self.app.editor.projection_ready)
@@ -93,6 +129,7 @@ class ReferenceController:
 				self.app.reference_ready_timer = self.app.after_idle(self.app.finish_reference_loading)
 
 	def finish_reference_loading(self) -> None:
+		"""Finish the reference loading."""
 		self.app.reference_ready_timer = None
 		if not self.app.loading_document or not self.app.editor.projection_ready:
 			return
@@ -128,6 +165,18 @@ class ReferenceController:
 		a, b, value = edits[0]
 		delta = len(value)-(b-a)
 		def shift(span: Span) -> Span | None:
+			"""Return the shift for the shift navigation.
+
+			Parameters
+			----------
+			span : Span
+				Half-open source range identifying the affected construct.
+
+			Returns
+			-------
+			Span | None
+				The shift for the shift navigation.
+			"""
 			return replace(span, start=span.start+delta, end=span.end+delta) if span is not None and span.start >= b else span
 		line_start = after.rfind('\n', 0, a)+1
 		line_end = after.find('\n', a+len(value))
@@ -153,6 +202,7 @@ class ReferenceController:
 		self.app.reference_rows = {row:location.span for row,location in refs.locations.items() if '/ref' in row}
 
 	def refresh_index(self) -> None:
+		"""Refresh the index."""
 		outline=self.app.dock_host.panels['outline']
 		if self.app.active_view.populate_outline(outline):
 			self.documents=[];self.issues=[]
@@ -186,6 +236,13 @@ class ReferenceController:
 		else: refs.diagnostics.pack_forget()
 
 	def navigate_location(self,location: tyx.core.project.Location) -> None:
+		"""Navigate the location.
+
+		Parameters
+		----------
+		location : tyx.core.project.Location
+			Location used by this operation.
+		"""
 		entry = self.app.active_tab.project_entry or self.app.document.path
 		if location.document is not self.app.document:
 			if not location.document.path: return
@@ -194,6 +251,7 @@ class ReferenceController:
 		self.token += 1
 		token, tab = self.token,self.app.active_tab
 		def jump() -> None:
+			"""Move the active editor to the resolved navigation location."""
 			if token!=self.token or tab is not self.app.active_tab: return
 			if not self.app.references_available():
 				self.app.schedule_navigation(jump,40)
@@ -206,16 +264,50 @@ class ReferenceController:
 		else: self.app.schedule_navigation(jump)
 
 	def schedule_navigation(self,callback: Callable[[], None],delay: int=0) -> None:
+		"""Schedule the navigation.
+
+		Parameters
+		----------
+		callback : Callable[[], None]
+			Callable invoked when the operation produces its result.
+		delay : int, optional
+			Delay before the deferred operation is attempted.
+		"""
 		def run() -> None:
+			"""Run the schedule navigation."""
 			self.timers.discard(timer)
 			callback()
 		timer = self.app.after(delay,run)
 		self.timers.add(timer)
 
 	def goto_selected(self,event: tk.Event | None=None) -> str:
+		"""Return the goto selected for the reference controller.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			The goto selected for the reference controller.
+		"""
 		return self.app.dock_host.panels['references'].go(event)
 
 	def ensure_label(self, target: Target) -> str | None:
+		"""Ensure the label.
+
+		Parameters
+		----------
+		target : Target
+			Destination or indexed target for the operation.
+
+		Returns
+		-------
+		str | None
+			Result of the operation, or None when no value is available.
+		"""
 		if target.label:
 			return target.label.name
 		name = simpledialog.askstring("Label target", "New Typst label (without angle brackets):", initialvalue=target.kind + "-", parent=self.app)
@@ -235,6 +327,13 @@ class ReferenceController:
 		return name
 
 	def label_selected(self,panel: NavigationPanel | None=None) -> None:
+		"""Navigate to the selected label or reference in its document.
+
+		Parameters
+		----------
+		panel : NavigationPanel | None, optional
+			Dockable panel to update or inspect.
+		"""
 		if self.app.guard_reference_event()=='break': return
 		panel = panel or self.app.dock_host.panels['references']
 		selection = panel.tree.selection()
@@ -267,6 +366,13 @@ class ReferenceController:
 		self.app.status.set(f'Renamed {old} to {name} in {len(changes)} file(s). Save all to write changes; each file has its own undo history.')
 
 	def pick_reference(self) -> str:
+		"""Return the pick reference for the reference controller.
+
+		Returns
+		-------
+		str
+			The pick reference for the reference controller.
+		"""
 		if self.app.guard_reference_event() == "break":
 			return "break"
 		session = self.app.active_session()
@@ -296,6 +402,18 @@ class ReferenceController:
 		bar.pack(side="right", fill="y")
 		tree.pack(fill="both", expand=True, padx=8, pady=8)
 		def choose(event: tk.Event | None=None) -> str | None:
+			"""Choose the pick reference.
+
+			Parameters
+			----------
+			event : tk.Event | None, optional
+				Event that triggered this handler; omitted for a direct call.
+
+			Returns
+			-------
+			str | None
+				Result of the operation, or None when no value is available.
+			"""
 			if self.app.guard_reference_event() == "break":
 				return "break"
 			selected = tree.selection()
@@ -323,4 +441,11 @@ class ReferenceController:
 		return "break"
 
 	def navigation_panels(self) -> list[NavigationPanel]:
+		"""Return the navigation panels for the reference controller.
+
+		Returns
+		-------
+		list[NavigationPanel]
+			The navigation panels for the reference controller.
+		"""
 		return [panel for panel in self.app.dock_host.panels.values() if isinstance(panel,NavigationPanel)]

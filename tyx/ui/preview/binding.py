@@ -34,12 +34,28 @@ class PreviewBinding:
 	sink: Callable[[Result], None] | None = None
 
 	def reset(self, request: Request | None, *, ready: bool = False) -> None:
+		"""Reset the preview binding.
+
+		Parameters
+		----------
+		request : Request | None
+			Request describing the work or resource to process.
+		ready : bool, optional
+			Whether to enable ready for this operation.
+		"""
 		self.request = request
 		self.key = request.key if request is not None else None
 		self.populated = ready
 
 	def __iter__(self) -> Iterator[object]:
 		# Retain tuple iteration for older inspection tools; new code uses fields.
+		"""Return an iterator over the values represented by this instance.
+
+		Yields
+		------
+		object
+			An iterator over the values represented by this instance.
+		"""
 		yield self.widget
 		yield self.key
 		yield self.populated

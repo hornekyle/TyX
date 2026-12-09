@@ -15,10 +15,27 @@ from tyx.core.document import DiskBaseline, Document, ExternalFileChangedError
 
 
 def test_observer_reads_only_changed_files_and_handles_atomic_replace(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify observer reads only changed files and handles atomic replace.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=tmp_path/'a.typ';path.write_text('one')
 	observer=FileObserver();assert observer.scan({path})[0].text=='one'
 	original=Path.read_bytes
-	def unexpected(*args: Any) -> None:raise AssertionError('Read unchanged file')
+	def unexpected(*args: Any) -> None:
+		"""Return the unexpected for the external files.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		"""
+		raise AssertionError('Read unchanged file')
 	monkeypatch.setattr(Path,'read_bytes',unexpected);assert observer.scan({path})==[]
 	monkeypatch.setattr(Path,'read_bytes',original)
 	other=tmp_path/'tmp';other.write_text('two');other.replace(path)
@@ -40,10 +57,24 @@ def test_observer_reads_only_changed_files_and_handles_atomic_replace(tmp_path: 
 	('','','a','a'),
 ])
 def test_merge_independent_edits(base: Any,mine: Any,disk: Any,expected: Any) -> None:
+	"""Verify merge independent edits.
+
+	Parameters
+	----------
+	base : object
+		Test case base supplied to this regression check.
+	mine : object
+		Test case mine supplied to this regression check.
+	disk : object
+		Test case disk supplied to this regression check.
+	expected : object
+		Test case expected supplied to this regression check.
+	"""
 	assert merge_text(base,mine,disk)==(expected,0)
 
 
 def test_conflicts_retain_both_versions_and_the_baseline() -> None:
+	"""Verify conflicts retain both versions and the baseline."""
 	merged,count=merge_text('old\nkeep\n','mine\nkeep\n','disk\nkeep\n')
 	assert count==1 and has_conflicts(merged)
 	assert all(value in merged for value in ('mine\n','disk\n','old\n'))
@@ -51,6 +82,13 @@ def test_conflicts_retain_both_versions_and_the_baseline() -> None:
 
 
 def test_reload_and_merge_are_undoable_preserve_disk_encoding_and_guard_save(tmp_path: Path) -> None:
+	"""Verify reload and merge are undoable preserve disk encoding and guard save.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'a.typ';path.write_bytes(b'base\r\nsecond\r\n')
 	doc=Document.load(path);doc.replace(0,4,'mine')
 	data=b'\xef\xbb\xbfbase\r\nchanged\r\n';path.write_bytes(data)
@@ -62,6 +100,13 @@ def test_reload_and_merge_are_undoable_preserve_disk_encoding_and_guard_save(tmp
 
 
 def test_deleted_original_cannot_be_silently_recreated(tmp_path: Path) -> None:
+	"""Verify deleted original cannot be silently recreated.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'a.typ';path.write_text('base');doc=Document.load(path);path.unlink()
 	with pytest.raises(ExternalFileChangedError):doc.save()
 	doc.save(baseline=DiskBaseline(None));assert path.read_text()=='base'
@@ -70,10 +115,27 @@ def test_deleted_original_cannot_be_silently_recreated(tmp_path: Path) -> None:
 
 
 def test_save_checks_disk_again_before_atomic_replacement(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify save checks disk again before atomic replacement.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	import tyx.core.document as module
 	path=tmp_path/'a.typ';path.write_text('base');doc=Document.load(path);doc.replace(0,4,'mine')
 	fsync=module.os.fsync
-	def raced(fd: Any) -> None:fsync(fd);path.write_text('other writer')
+	def raced(fd: Any) -> None:
+		"""Return the raced for the external files.
+
+		Parameters
+		----------
+		fd : object
+			Test case fd supplied to this regression check.
+		"""
+		fsync(fd);path.write_text('other writer')
 	monkeypatch.setattr(module.os,'fsync',raced)
 	with pytest.raises(ExternalFileChangedError):doc.save()
 	assert path.read_text()=='other writer'

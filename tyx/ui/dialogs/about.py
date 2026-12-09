@@ -32,6 +32,13 @@ class AboutDialog(ModalDialog):
 	"""
 
 	def __init__(self, app: tyx.ui.app.Application) -> None:
+		"""Initialize the about dialog.
+
+		Parameters
+		----------
+		app : tyx.ui.app.Application
+			Application or editor controller that owns the operation.
+		"""
 		super().__init__(app, 'About TyX')
 		self.resizable(False, False)
 		self.logo = app.application_icons[-1]
@@ -54,4 +61,5 @@ class AboutDialog(ModalDialog):
 		self.initial_focus.pack(side='right')
 
 	def accept(self) -> None:
+		"""Confirm the current about dialog selection."""
 		self.cancel()

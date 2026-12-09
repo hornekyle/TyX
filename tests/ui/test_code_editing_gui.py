@@ -10,11 +10,29 @@ from tests.ui.test_gui import app,set_document,wait_for,pytestmark
 
 
 def test_code_typing_reparses_only_local_expression(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify code typing reparses only local expression.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify();app.spell_enabled.set(False)
 	source='#let count = 123\n#{ let local = 12; local + 3 }\n#context text.lang\n```python\nvalue = 1\n```\n// A spelling comment\n$ #count $ <eq>\n= Heading <h>\nSee @h.'
 	set_document(app,source)
 	widgets=tuple(app.editor.equation_widgets)
 	def unexpected(*args: Any,**kwargs: Any) -> None:
+		"""Return the unexpected for the code editing GUI.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+		"""
 		raise AssertionError('Full-document work during a local code edit')
 	monkeypatch.setattr(document_module,'Index',unexpected)
 	monkeypatch.setattr(app.editor,'_project',unexpected)
@@ -34,6 +52,13 @@ def test_code_typing_reparses_only_local_expression(app: Application,monkeypatch
 
 
 def test_control_flow_and_chains_have_complete_code_style(app: Application) -> None:
+	"""Verify control flow and chains have complete code style.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	for expression in ['#if true [Yes] else [No]','#while false { break }','#context text.lang','#(1,2).map(str).join()']:
 		source='Before '+expression+' After'
 		set_document(app,source)
@@ -43,6 +68,13 @@ def test_control_flow_and_chains_have_complete_code_style(app: Application) -> N
 
 
 def test_delimiter_edits_take_full_parse_and_recover(app: Application) -> None:
+	"""Verify delimiter edits take full parse and recover.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'#{ let x = 12 }\nFollowing prose\n$x$')
 	end=app.document.text.index('}')
 	app.editor.delete(app.editor.widget_index(end),app.editor.widget_index(end+1));app.update()
@@ -57,6 +89,13 @@ def test_delimiter_edits_take_full_parse_and_recover(app: Application) -> None:
 
 
 def test_declaration_edits_refresh_dependent_equations_after_typing(app: Application) -> None:
+	"""Verify declaration edits refresh dependent equations after typing.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'#let count = 2\n$ #count $')
 	widget=app.editor.equation_widgets[0]
 	old_key=widget.render_request.key
@@ -72,12 +111,35 @@ def test_declaration_edits_refresh_dependent_equations_after_typing(app: Applica
 
 
 def test_argument_field_shares_one_index_after_typing_pause(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify argument field shares one index after typing pause.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui.components import arguments as widgets
 	app.set_inline_commands(['note']);set_document(app,'#note(title:"Title")[Body]')
 	app.open_component(app.document.index.components[0]);block=app.draft
 	count=0
 	original=widgets.Index
 	def parse(*args: Any,**kwargs: Any) -> Index:
+		"""Parse the code editing GUI.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		Index
+			Fixture or simulated result consumed by the test.
+		"""
 		nonlocal count
 		count+=1
 		return original(*args,**kwargs)

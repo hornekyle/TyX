@@ -8,6 +8,18 @@ GEOMETRY=re.compile(r'(\d+)x(\d+)(?:([+-]\d+)([+-]\d+))?\Z')
 
 
 def validate_sizes(values: dict[str, int]) -> dict[str, int]:
+	"""Validate dock dimensions and fill omitted edges from the defaults.
+
+	Parameters
+	----------
+	values : dict[str, int]
+		Values supplied for validation, lookup or assignment.
+
+	Returns
+	-------
+	dict[str, int]
+		Validated values with supported defaults and normalization applied.
+	"""
 	if not isinstance(values,dict) or set(values)-DEFAULT_SIZES.keys():raise ValueError('Unknown dock edge size.')
 	result=DEFAULT_SIZES.copy()
 	for key,value in values.items():
@@ -17,6 +29,18 @@ def validate_sizes(values: dict[str, int]) -> dict[str, int]:
 
 
 def validate_geometries(values: dict[str, str]) -> dict[str, str]:
+	"""Validate saved floating-panel sizes and screen positions.
+
+	Parameters
+	----------
+	values : dict[str, str]
+		Values supplied for validation, lookup or assignment.
+
+	Returns
+	-------
+	dict[str, str]
+		Validated values with supported defaults and normalization applied.
+	"""
 	if not isinstance(values,dict) or set(values)-PANEL_NAMES:raise ValueError('Unknown floating panel.')
 	for value in values.values():
 		match=GEOMETRY.fullmatch(value) if isinstance(value,str) else None

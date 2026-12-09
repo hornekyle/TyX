@@ -66,6 +66,15 @@ FORMULAS=[
 
 @pytest.mark.parametrize('source',FORMULAS)
 def test_structures_compile_to_native_typst(source: str, tmp_path: Path) -> None:
+	"""Verify structures compile to native Typst.
+
+	Parameters
+	----------
+	source : str
+		LyX or LaTeX source being parsed or translated.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	result=translate_math('$'+source+'$')
 	assert result.complete,result.diagnostics
 	assert result.code and compile_source(result.code,tmp_path).startswith(b'%PDF')
@@ -75,6 +84,15 @@ def test_structures_compile_to_native_typst(source: str, tmp_path: Path) -> None
 
 @pytest.mark.parametrize('command',sorted(ACCENTS))
 def test_accent_commands_compile(command: str, tmp_path: Path) -> None:
+	"""Verify accent commands compile.
+
+	Parameters
+	----------
+	command : str
+		Command name, callback or source command to process.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	result=translate_math('$\\'+command+'{x+y}$')
 	assert result.complete,result.diagnostics
 	assert compile_source(result.code,tmp_path).startswith(b'%PDF')
@@ -82,6 +100,15 @@ def test_accent_commands_compile(command: str, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize('command',sorted(FUNCTIONS))
 def test_operator_commands_compile(command: str, tmp_path: Path) -> None:
+	"""Verify operator commands compile.
+
+	Parameters
+	----------
+	command : str
+		Command name, callback or source command to process.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	result=translate_math('$\\'+command+' x$')
 	assert result.complete,result.diagnostics
 	assert compile_source(result.code,tmp_path).startswith(b'%PDF')
@@ -89,12 +116,22 @@ def test_operator_commands_compile(command: str, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize('command',sorted(FONTS))
 def test_font_commands_compile(command: str, tmp_path: Path) -> None:
+	"""Verify font commands compile.
+
+	Parameters
+	----------
+	command : str
+		Command name, callback or source command to process.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	result=translate_math('$\\'+command+'{AB}+\\'+command+'{\\alpha}$')
 	assert result.complete,result.diagnostics
 	assert compile_source(result.code,tmp_path).startswith(b'%PDF')
 
 
 def test_symbols_are_unicode_and_scripts_bind_to_correct_groups() -> None:
+	"""Verify symbols are unicode and scripts bind to correct groups."""
 	assert translate_math(r'$\alpha\times\beta\cdot\gamma+\int_a^b x\,dx+\sum_i x_i$').body=='α × β ⋅ γ + ∫_a^b x #h(0.16667em) d x + ∑_i x_i'
 	assert translate_math(r'$x_12+y^{ab}+{a+b}^2$').body=='x_1 2 + y^(a b) + attach(a + b, t: 2)'
 	assert translate_math(r'$\mathbb{R}+\mathcal{E}+\hbar$').body=='ℝ + ℰ + ℏ'
@@ -104,12 +141,30 @@ def test_symbols_are_unicode_and_scripts_bind_to_correct_groups() -> None:
 
 @pytest.mark.parametrize('opening,closing,display',[('$','$',False),('$$','$$',True),(r'\(',r'\)',False),(r'\[',r'\]',True)])
 def test_inline_and_display_delimiters(opening: str, closing: str, display: bool) -> None:
+	"""Verify inline and display delimiters.
+
+	Parameters
+	----------
+	opening : str
+		Opening delimiter or beginning of the source construct.
+	closing : str
+		Closing delimiter or end of the source construct.
+	display : bool
+		Whether to enable display for this operation.
+	"""
 	result=translate_math(opening+'x^2'+closing)
 	assert result.complete and result.display is display
 	assert result.code==('$ x^2 $' if display else '$x^2$')
 
 
 def test_equation_settings_are_discarded_but_labels_and_rows_survive(tmp_path: Path) -> None:
+	"""Verify equation settings are discarded but labels and rows survive.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	result=translate_math(r'\begin{align}x&=1\label{eq:x}\\y&=2\notag\\z&=3\tag{A}\label{eq:z}\end{align}')
 	assert result.complete,result.diagnostics
 	assert '#math.equation' not in result.code and 'numbering:' not in result.code
@@ -123,6 +178,13 @@ def test_equation_settings_are_discarded_but_labels_and_rows_survive(tmp_path: P
 
 
 def test_macros_expand_by_tokens_with_optional_and_nested_arguments(tmp_path: Path) -> None:
+	"""Verify macros expand by tokens with optional and nested arguments.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	preamble=r'\newcommand{\R}{\mathbb{R}}\newcommand{\quot}[2][x]{\frac{#1}{#2}}\def\sq#1{#1^{2}}\DeclareMathOperator*{\argmin}{arg min}'
 	macros,errors=collect_macros(preamble)
 	assert not errors
@@ -139,6 +201,13 @@ def test_macros_expand_by_tokens_with_optional_and_nested_arguments(tmp_path: Pa
 	r'$x$',r'$\begin{tikzpicture}x\end{tikzpicture}$',
 ])
 def test_unsupported_or_malformed_math_never_emits_partial_code(source: str) -> None:
+	"""Verify unsupported or malformed math never emits partial code.
+
+	Parameters
+	----------
+	source : str
+		LyX or LaTeX source being parsed or translated.
+	"""
 	if source=='$x$':source='$x'  # Missing wrapper closer.
 	result=translate_math(source)
 	assert not result.complete and result.code=='' and result.body==''
@@ -146,6 +215,7 @@ def test_unsupported_or_malformed_math_never_emits_partial_code(source: str) -> 
 
 
 def test_limits_and_percent_comments_do_not_hang_or_execute() -> None:
+	"""Verify limits and percent comments do not hang or execute."""
 	assert translate_math('$a % ignored\n+b$').body=='a + b'
 	for source in (r'$\newcommand{\a}{\a}\a$',r'$\newcommand{\a}{\a\a}\a$','$'+'{'*150+'x'+'}'*150+'$'):
 		result=translate_math(source)
@@ -154,6 +224,13 @@ def test_limits_and_percent_comments_do_not_hang_or_execute() -> None:
 
 
 def test_symbol_corpus_compiles_in_native_math(tmp_path: Path) -> None:
+	"""Verify symbol corpus compiles in native math.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	formulas=[result.code for name in symbols() if (result:=translate_math('\\'+name)).complete and result.code]
 	assert len(formulas)>2300
 	for start in range(0,len(formulas),100):
@@ -161,6 +238,7 @@ def test_symbol_corpus_compiles_in_native_math(tmp_path: Path) -> None:
 
 
 def test_definition_scopes_and_conditional_preambles_are_explicit() -> None:
+	"""Verify definition scopes and conditional preambles are explicit."""
 	assert not translate_math(r'${\newcommand{\foo}{x}}\foo$').complete
 	assert translate_math(r'${\gdef\foo{x}}\foo$').complete
 	macros,errors=collect_macros(r'\iffalse\newcommand{\foo}{x}\fi\newcommand{\bar}{y}')
@@ -171,6 +249,7 @@ def test_definition_scopes_and_conditional_preambles_are_explicit() -> None:
 
 
 def test_native_math_diagnostics_point_to_the_command_line() -> None:
+	"""Verify native math diagnostics point to the command line."""
 	formula=inset('Formula \\[','x +\n\\unknowncommand{x}\n\\]')
 	source=native(paragraph('Standard',formula))
 	result=import_lyx(parse_lyx(source))
@@ -179,6 +258,13 @@ def test_native_math_diagnostics_point_to_the_command_line() -> None:
 
 
 def test_math_inside_raw_latex_translates_without_running_other_latex(tmp_path: Path) -> None:
+	"""Verify math inside raw latex translates without running other latex.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	ert=inset('ERT','status collapsed\n'+paragraph('Plain Layout',r'\backslash'+'\n'+r'[\backslash'+'\n'+r'frac{1}{x}\backslash'+'\n]'))
 	result=convert(paragraph('Standard',ert))
 	assert '$ frac(1, x) $' in result.text
@@ -186,6 +272,7 @@ def test_math_inside_raw_latex_translates_without_running_other_latex(tmp_path: 
 
 
 def test_note_math_macros_do_not_escape_their_environment() -> None:
+	"""Verify note math macros do not escape their environment."""
 	definition=inset('FormulaMacro',r'\newcommand{\hidden}{x}')
 	note=inset('Note Note','status collapsed\n'+paragraph('Plain Layout',definition))
 	result=convert(paragraph('Standard',note+inset(r'Formula $\hidden$','')))
@@ -194,6 +281,7 @@ def test_note_math_macros_do_not_escape_their_environment() -> None:
 
 
 def test_injected_math_content_stays_in_one_argument_and_content_group() -> None:
+	"""Verify injected math content stays in one argument and content group."""
 	code=translate_math(r'$\boxed{\frac{a}{b}}+\text{if $x>0$}$').code
 	source='f('+code+', [following])'
 	parts=argument_spans(source,2,len(source)-1)
@@ -202,6 +290,13 @@ def test_injected_math_content_stays_in_one_argument_and_content_group() -> None
 
 
 def test_body_math_macros_expand_while_preamble_definitions_are_ignored(tmp_path: Path) -> None:
+	"""Verify body math macros expand while preamble definitions are ignored.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	header='\\begin_preamble\n\\newcommand{\\R}{\\mathbb{R}}\n\\end_preamble\n'
 	definition=inset('FormulaMacro',r'\newcommand{\sq}[1]{#1^2}')
 	formula=inset(r'Formula $\sq{x}$','')+inset(r'Formula $\R$','')

@@ -17,6 +17,24 @@ if TYPE_CHECKING:
 
 
 def report_table(parent: tk.Misc, title: str, columns: tuple[tuple[str,int],...], height: int) -> ttk.Treeview:
+	"""Return the report table for the install.
+
+	Parameters
+	----------
+	parent : tk.Misc
+		Parent widget or controller that owns the created resource.
+	title : str
+		Title shown for the dialog, document or navigation item.
+	columns : tuple[tuple[str, int], ...]
+		Column definitions used by the table or layout.
+	height : int
+		Available or requested vertical extent.
+
+	Returns
+	-------
+	ttk.Treeview
+		The report table for the install.
+	"""
 	frame=ttk.LabelFrame(parent,text=title,padding=3);frame.pack(fill='both',expand=True,pady=4)
 	frame.rowconfigure(0,weight=1);frame.columnconfigure(0,weight=1)
 	tree=ttk.Treeview(frame,columns=tuple(name for name,_ in columns),show='headings',height=height)
@@ -33,6 +51,13 @@ class InstallDialog(ModalDialog):
 	uninstalling=False
 
 	def __init__(self, app: Application) -> None:
+		"""Initialize the install dialog.
+
+		Parameters
+		----------
+		app : Application
+			Application or editor controller that owns the operation.
+		"""
 		self.paths=install_paths();self.windows=self.paths.platform=='win32';self.app=app
 		super().__init__(app,'Uninstall TyX' if self.uninstalling else 'Install TyX')
 		width=min(1040,max(640,self.winfo_screenwidth()-80));height=min(740,max(420,self.winfo_screenheight()-100))
@@ -71,23 +96,27 @@ class InstallDialog(ModalDialog):
 		self.scan()
 
 	def open_start_menu_folder(self) -> None:
+		"""Open the start menu folder."""
 		import os
 		try:os.startfile(str(self.paths.desktop.parent))
 		except OSError as error:self.status.configure(text='Could not open the Start-menu folder: '+str(error))
 
 	def choose_python(self) -> None:
+		"""Choose the python."""
 		value=self.python_executable.get().strip().strip('"')
 		path=Path(value).expanduser() if value else None
 		choice=file_dialogs.askopenfilename(parent=self,title='Choose Python executable',initialdir=path.parent if path else Path.home(),initialfile=path.name if path else ('python.exe' if self.windows else 'python3'),filetypes=([('Executables','*.exe')] if self.windows else [])+[('All files','*')])
 		if choice:self.python_executable.set(choice)
 
 	def schedule_scan(self) -> None:
+		"""Schedule the scan."""
 		if self.phase=='commit':return
 		self.plan=None;self.install_button.state(['disabled'])
 		if self.scan_timer is not None:self.after_cancel(self.scan_timer)
 		self.scan_timer=self.after(350,self.scan)
 
 	def scan(self) -> None:
+		"""Scan the install dialog."""
 		if self.closed or self.phase=='commit':return
 		self.phase='review'
 		self.python_entry.state(['!disabled']);self.browse_button.state(['!disabled'])
@@ -102,6 +131,7 @@ class InstallDialog(ModalDialog):
 		self.timer=self.after(50,self.poll)
 
 	def install(self) -> None:
+		"""Install the install dialog."""
 		if self.closed or self.future is not None or self.plan is None or self.phase=='commit':return
 		self.phase='commit';self.install_button.state(['disabled']);self.cancel_button.state(['disabled'])
 		self.python_entry.state(['disabled']);self.browse_button.state(['disabled'])
@@ -114,11 +144,13 @@ class InstallDialog(ModalDialog):
 		self.status.configure(text='Uninstalling…' if self.uninstalling else 'Installing…');self.timer=self.after(50,self.poll)
 
 	def accept(self) -> None:
+		"""Confirm the current install dialog selection."""
 		if self.focus_get() is self.cancel_button:self.cancel()
 		elif self.focus_get() is self.python_entry:self.scan()
 		else:self.install()
 
 	def poll(self) -> None:
+		"""Collect completed install dialog work and dispatch pending results."""
 		self.timer=None
 		if self.closed:return
 		if not self.future.done():self.timer=self.after(50,self.poll);return
@@ -164,9 +196,11 @@ class InstallDialog(ModalDialog):
 			self.cancel_button.state(['!disabled']);self.python_entry.state(['!disabled']);self.browse_button.state(['!disabled'])
 
 	def cancel(self) -> None:
+		"""Cancel the current install dialog operation."""
 		if self.phase!='commit':self.destroy()
 
 	def destroy(self) -> None:
+		"""Destroy the install dialog and release its resources."""
 		if self.closed:return
 		self.closed=True
 		for timer in (self.timer,self.scan_timer):

@@ -21,6 +21,20 @@ pytestmark = pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="No Tk dis
 
 @pytest.fixture
 def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
+	"""Create an isolated application instance for a GUI test.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+
+	Yields
+	------
+	object
+		Fixture value made available to the test until cleanup.
+	"""
 	monkeypatch.setenv("TYX_CONFIG_DIR", str(tmp_path / "config"))
 	root = Application()
 	root.withdraw()
@@ -33,6 +47,17 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
 
 
 def wait_for(app: Application, predicate: Any, timeout: int=20) -> None:
+	"""Process UI events until the test condition is satisfied.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	predicate : object
+		Condition checked to decide whether processing can continue.
+	timeout : int, optional
+		Maximum wait duration for the operation.
+	"""
 	deadline = time.monotonic() + timeout
 	while not predicate() and time.monotonic() < deadline:
 		app.update()
@@ -41,12 +66,28 @@ def wait_for(app: Application, predicate: Any, timeout: int=20) -> None:
 
 
 def set_document(app: Application, source: str) -> None:
+	"""Install test source in the application and refresh its projection.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	source : str
+		Source text or source resource consumed by the operation.
+	"""
 	app.document = Document(source)
 	app.changed(0)
 	app.update()
 
 
 def test_projection_mapping_unicode_and_atomic_deletion(app: Application) -> None:
+	"""Verify projection mapping unicode and atomic deletion.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source = "α 😀 before $x^2$ after $ y $ end\n"
 	set_document(app, source)
 	assert len(app.editor.equation_widgets) == 2
@@ -61,6 +102,13 @@ def test_projection_mapping_unicode_and_atomic_deletion(app: Application) -> Non
 
 
 def test_clipboard_uses_source_and_paste_replaces_selection(app: Application) -> None:
+	"""Verify clipboard uses source and paste replaces selection.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source = "A $x$ B"
 	set_document(app, source)
 	app.editor.select_all()
@@ -75,6 +123,13 @@ def test_clipboard_uses_source_and_paste_replaces_selection(app: Application) ->
 
 
 def test_source_mode_preserves_entire_document(app: Application) -> None:
+	"""Verify source mode preserves entire document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source = "// $comment$\n#let f(x) = x\nA $x$ B"
 	set_document(app, source)
 	app.source_mode.set(True)
@@ -88,6 +143,13 @@ def test_source_mode_preserves_entire_document(app: Application) -> None:
 
 
 def test_inline_apply_cancel_and_error(app: Application) -> None:
+	"""Verify inline apply cancel and error.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app, "Before $x$ <eq> after")
 	span = app.document.index.equations[0]
 	app.open_equation(span)
@@ -112,6 +174,15 @@ def test_inline_apply_cancel_and_error(app: Application) -> None:
 
 
 def test_render_cards_and_save_source(app: Application, tmp_path: Path) -> None:
+	"""Verify render cards and save source.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	source = "Text $x$ and $ y^2 $\n"
 	set_document(app, source)
 	wait_for(app, lambda: all(card.populated for card in app.preview_bindings))
@@ -122,6 +193,13 @@ def test_render_cards_and_save_source(app: Application, tmp_path: Path) -> None:
 
 
 def test_real_keyboard_typing_backspace_and_selection(app: Application) -> None:
+	"""Verify real keyboard typing backspace and selection.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	set_document(app, "A $x$ B")
 	app.editor.focus_force()
@@ -142,6 +220,15 @@ def test_real_keyboard_typing_backspace_and_selection(app: Application) -> None:
 
 
 def test_rename_labeled_target_ui_command(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify rename labeled target UI command.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	set_document(app, "$ x $ <eq-x> and @eq-x")
 	app.tree.selection_set("file0/target0")
 	monkeypatch.setattr('tyx.ui.dialogs.prompts.simpledialog.askstring', lambda *a, **k: "eq-motion")
@@ -152,6 +239,13 @@ def test_rename_labeled_target_ui_command(app: Application, monkeypatch: pytest.
 
 
 def test_arrow_keys_and_forward_delete_around_equation(app: Application) -> None:
+	"""Verify arrow keys and forward delete around equation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	set_document(app, "A $x$ B")
 	app.editor.focus_force()
@@ -167,6 +261,13 @@ def test_arrow_keys_and_forward_delete_around_equation(app: Application) -> None
 
 
 def test_reference_picker_inserts_existing_label(app: Application) -> None:
+	"""Verify reference picker inserts existing label.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tkinter import ttk, Toplevel
 	set_document(app, "$x$ <eq-x>\nText ")
 	app.editor.mark_set("insert", "end-1c")
@@ -178,12 +279,30 @@ def test_reference_picker_inserts_existing_label(app: Application) -> None:
 
 
 def test_prose_edits_retain_widgets_images_and_requests(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify prose edits retain widgets images and requests.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	set_document(app, "#let mass = 2\nBefore $x$ between $ y $ after\n")
 	wait_for(app, lambda: all(card.populated for card in app.preview_bindings))
 	widgets = list(app.editor.equation_widgets)
 	cards = list(app.preview_bindings)
 	images = [str(card.widget.cget("image")) for card in cards]
 	def unexpected(*args: Any, **kwargs: Any) -> None:
+		"""Return the unexpected for the GUI.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+		"""
 		raise AssertionError("An unchanged equation was recreated")
 	monkeypatch.setattr(app, "make_equation", unexpected)
 	# Edit context too: previews must remain untouched until explicitly refreshed.
@@ -204,6 +323,13 @@ def test_prose_edits_retain_widgets_images_and_requests(app: Application, monkey
 
 
 def test_edit_one_equation_preserves_the_other_and_click_offsets(app: Application) -> None:
+	"""Verify edit one equation preserves the other and click offsets.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	set_document(app, "Before $x$ between $y$ after")
 	wait_for(app, lambda: all(card.populated for card in app.preview_bindings))
@@ -228,6 +354,15 @@ def test_edit_one_equation_preserves_the_other_and_click_offsets(app: Applicatio
 
 
 def test_reference_children_navigation_expansion_and_rename(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify reference children navigation expansion and rename.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	source = "$x$ <eq>\nFirst @eq\nSecond #ref(<eq>)\n#figure([Again @eq]) <fig>\nText <note>\nSee @note"
 	set_document(app, source)
 	children = app.tree.get_children("file0/target0")
@@ -253,6 +388,13 @@ def test_reference_children_navigation_expansion_and_rename(app: Application, mo
 
 
 def test_toolbar_modes_and_persistence(app: Application) -> None:
+	"""Verify toolbar modes and persistence.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tyx.settings.preferences import Preferences
 	for mode in ("icons", "text", "both"):
 		app.toolbar_display.set(mode)
@@ -265,6 +407,15 @@ def test_toolbar_modes_and_persistence(app: Application) -> None:
 
 
 def test_explicit_refresh_updates_imported_equation(app: Application, tmp_path: Path) -> None:
+	"""Verify explicit refresh updates imported equation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	values = tmp_path / "values.typ"
 	values.write_text("#let mass = 2")
 	app.document = Document('#import "values.typ": mass\n$#mass$', tmp_path / "notes.typ")
@@ -283,12 +434,31 @@ def test_explicit_refresh_updates_imported_equation(app: Application, tmp_path: 
 
 
 def gutter_numbers(app: Application) -> Any:
+	"""Return the gutter numbers for the GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+
+	Returns
+	-------
+	object
+		The gutter numbers for the GUI.
+	"""
 	app.update()
 	app.gutter.redraw()
 	return [int(app.gutter.itemcget(item, "text")) for item in app.gutter.find_withtag("line_number")]
 
 
 def test_source_line_numbers_wrapping_and_collapsed_equation(app: Application) -> None:
+	"""Verify source line numbers wrapping and collapsed equation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	source = 'Before\n$ x\n+ y $\nAfter\n'
 	set_document(app, source)
@@ -305,6 +475,13 @@ def test_source_line_numbers_wrapping_and_collapsed_equation(app: Application) -
 
 
 def test_gutter_updates_after_scroll_and_newline_edit(app: Application) -> None:
+	"""Verify gutter updates after scroll and newline edit.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	set_document(app, '\n'.join(f'Line {n}' for n in range(150)))
 	assert gutter_numbers(app)[0] == 1
@@ -318,6 +495,15 @@ def test_gutter_updates_after_scroll_and_newline_edit(app: Application) -> None:
 
 
 def test_commands_bold_red_and_source_is_unchanged(app: Application, tmp_path: Path) -> None:
+	"""Verify commands bold red and source is unchanged.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tkinter import font
 	source = '#set text(size: 11pt)\nHello #emph[world]\n// #comment\n`#raw` \\#escaped\n$x$'
 	app.deiconify()
@@ -338,6 +524,13 @@ def test_commands_bold_red_and_source_is_unchanged(app: Application, tmp_path: P
 
 
 def test_inline_command_highlighting_and_window_icon(app: Application) -> None:
+	"""Verify inline command highlighting and window icon.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app, '#let mass = 2\n$ #mass a $')
 	app.open_equation(app.document.index.equations[0])
 	assert 'typst_command' in app.draft.code.tag_names('1.2')
@@ -347,6 +540,13 @@ def test_inline_command_highlighting_and_window_icon(app: Application) -> None:
 
 
 def test_figure_fields_fold_equations_and_apply_cancel(app: Application) -> None:
+	"""Verify figure fields fold equations and apply cancel.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source = '#let mass = 2\nBefore\n#figure(caption: [Value $ #mass $])[#not_a_real_command()] <fig>\nSee @fig\n$x$'
 	app.deiconify()
 	set_document(app, source)
@@ -375,6 +575,13 @@ def test_figure_fields_fold_equations_and_apply_cancel(app: Application) -> None
 
 
 def test_recursive_nested_figure_edits_and_reference_renames(app: Application) -> None:
+	"""Verify recursive nested figure edits and reference renames.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source = '#figure(caption: [Outer @inner])[#figure(caption: [Inner $x$])[#image("missing.png")] <inner>] <outer>\nSee @inner'
 	app.deiconify()
 	set_document(app, source)
@@ -398,6 +605,13 @@ def test_recursive_nested_figure_edits_and_reference_renames(app: Application) -
 
 
 def test_recursive_equation_edit_in_caption_uses_parent_context(app: Application) -> None:
+	"""Verify recursive equation edit in caption uses parent context.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	set_document(app, '#let mass = 2\n#figure(caption: [Value $ #mass $])[body] <fig>')
 	app.open_component(app.document.index.figures[0].span)
@@ -414,6 +628,13 @@ def test_recursive_equation_edit_in_caption_uses_parent_context(app: Application
 
 
 def test_recursive_cancel_discards_whole_subtree(app: Application) -> None:
+	"""Verify recursive cancel discards whole subtree.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source = '#figure(caption: [A])[#figure(caption: [B])[body] <b>] <a>'
 	set_document(app, source)
 	app.open_component(app.document.index.figures[0].span)
@@ -428,6 +649,13 @@ def test_recursive_cancel_discards_whole_subtree(app: Application) -> None:
 
 
 def test_nested_reference_navigation_unfolds_fields(app: Application) -> None:
+	"""Verify nested reference navigation unfolds fields.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source = '#figure(caption: [Outer])[#figure(caption: [See @outer])[body] <inner>] <outer>'
 	app.deiconify()
 	set_document(app, source)
@@ -444,6 +672,13 @@ def test_nested_reference_navigation_unfolds_fields(app: Application) -> None:
 
 
 def test_nested_editor_undo_and_source_toggle_preserve_staged_source(app: Application) -> None:
+	"""Verify nested editor undo and source toggle preserve staged source.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source = '#figure(caption: [Caption])[Before $x$ after] <fig>'
 	app.deiconify()
 	set_document(app, source)
@@ -466,6 +701,13 @@ def test_nested_editor_undo_and_source_toggle_preserve_staged_source(app: Applic
 
 
 def test_caption_can_contain_nested_figure_and_body_errors_do_not_block_editing(app: Application) -> None:
+	"""Verify caption can contain nested figure.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source = '#figure(caption: [Outer #figure(caption: [Child])[#unsupported_body()] <child>])[#unsupported_outer()] <outer>'
 	set_document(app, source)
 	assert app.requests and app.requests[0].kind == 'figure'
@@ -480,6 +722,13 @@ def test_caption_can_contain_nested_figure_and_body_errors_do_not_block_editing(
 
 
 def test_nested_toolbar_preferences_and_equation_retention(app: Application) -> None:
+	"""Verify nested toolbar preferences and equation retention.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app, '#figure(caption: [Caption $x$])[body] <fig>')
 	app.open_component(app.document.index.figures[0].span)
 	caption = app.draft.caption
@@ -499,6 +748,15 @@ def test_nested_toolbar_preferences_and_equation_retention(app: Application) -> 
 
 
 def test_folded_figure_clipboard_and_byte_preserving_save(app: Application, tmp_path: Path) -> None:
+	"""Verify folded figure clipboard and byte preserving save.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	data = b'// keep\r\n#figure(\r\n  caption: [Caption],\r\n)[\r\n  #image("missing.png")\r\n] <fig>\r\n'
 	path = tmp_path / 'figure.typ'
 	path.write_bytes(data)
@@ -516,6 +774,13 @@ def test_folded_figure_clipboard_and_byte_preserving_save(app: Application, tmp_
 
 
 def test_opening_nested_editor_reveals_its_caret(app: Application) -> None:
+	"""Verify opening nested editor reveals its caret.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	set_document(app, '\n' * 8 + '#figure(caption: [Outer])[#figure(caption: [Inner])[#rect()] <inner>] <outer>')
 	app.open_component(app.document.index.figures[0].span)
@@ -523,6 +788,13 @@ def test_opening_nested_editor_reveals_its_caret(app: Application) -> None:
 	body.open_component(body.document.index.figures[0].span)
 	editor = body.draft.body.editor
 	def caret_visible() -> Any:
+		"""Return the caret visible for the GUI.
+
+		Returns
+		-------
+		object
+			The caret visible for the GUI.
+		"""
 		box = editor.bbox('insert')
 		if box is None:
 			return False
@@ -534,6 +806,13 @@ def test_opening_nested_editor_reveals_its_caret(app: Application) -> None:
 
 
 def test_full_figure_caption_wraps_and_reflows_without_recreating_widgets(app: Application) -> None:
+	"""Verify full figure caption wraps and reflows without recreating widgets.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	caption = 'This caption must remain visible in full, including its final words. ' * 12 + 'FINAL WORDS'
 	source = f'#figure(caption: [{caption}])[#rect()] <fig>\n$x$'
@@ -556,6 +835,13 @@ def test_full_figure_caption_wraps_and_reflows_without_recreating_widgets(app: A
 
 
 def test_figure_editor_fills_available_width_and_tracks_resize(app: Application) -> None:
+	"""Verify figure editor fills available width and tracks resize.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tyx.ui.components.layout import editor_content_width
 	app.deiconify()
 	set_document(app, '#figure(caption: [Caption])[#figure(caption: [Inner])[body] <inner>] <outer>')
@@ -574,6 +860,13 @@ def test_figure_editor_fills_available_width_and_tracks_resize(app: Application)
 
 
 def test_figure_indentation_is_hidden_and_restored_recursively(app: Application) -> None:
+	"""Verify figure indentation is hidden and restored recursively.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source = '#figure(caption:[\n\tCaption.\n])[\n\t#rect()\n\t#figure(caption:[Inner])[\n\t\t#circle()\n\t] <inner>\n] <outer>'
 	set_document(app, source)
 	app.open_component(app.document.index.figures[0].span)
@@ -594,6 +887,13 @@ def test_figure_indentation_is_hidden_and_restored_recursively(app: Application)
 
 
 def test_wheel_over_equation_image_and_figure_placeholder_scrolls_document(app: Application) -> None:
+	"""Verify wheel over equation image and figure placeholder scrolls document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	set_document(app, '$x$\n#figure(caption: [Caption])[body] <fig>\n' + '\n'.join('line' for _ in range(150)))
 	wait_for(app, lambda: all(card.populated for card in app.preview_bindings))
@@ -611,6 +911,13 @@ def test_wheel_over_equation_image_and_figure_placeholder_scrolls_document(app: 
 
 
 def test_autosized_body_wheel_bubbles_to_document(app: Application) -> None:
+	"""Verify autosized body wheel bubbles to document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	body_source = '\n'.join(f'body {i}' for i in range(80))
 	set_document(app, f'#figure(caption: [Caption])[{body_source}] <fig>\n' + '\n'.join('after' for _ in range(100)))
@@ -633,12 +940,26 @@ def test_autosized_body_wheel_bubbles_to_document(app: Application) -> None:
 
 
 def test_gutter_realigns_when_inline_figure_grows(app: Application) -> None:
+	"""Verify gutter realigns when inline figure grows.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	source = '#figure(caption: [Caption])[body] <fig>\nAfter'
 	set_document(app, source)
 	app.open_component(app.document.index.figures[0].span)
 	def aligned() -> Any:
 		# Edge bars can put this line below the viewport as the editor grows.
+		"""Return the aligned for the GUI.
+
+		Returns
+		-------
+		object
+			The aligned for the GUI.
+		"""
 		app.editor.see(app.editor.widget_index(source.index('After')))
 		info = app.editor.dlineinfo(app.editor.widget_index(source.index('After')))
 		if info is None:
@@ -653,6 +974,13 @@ def test_gutter_realigns_when_inline_figure_grows(app: Application) -> None:
 
 
 def test_display_equation_full_width_and_inline_equation_unchanged(app: Application) -> None:
+	"""Verify display equation full width and inline equation unchanged.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tyx.ui.components.layout import editor_content_width
 	app.deiconify()
 	source = 'Inline $x$\n\n$ x^2 + y^2 $'
@@ -680,6 +1008,13 @@ def test_display_equation_full_width_and_inline_equation_unchanged(app: Applicat
 
 
 def test_nested_display_equation_width_and_live_mode_change(app: Application) -> None:
+	"""Verify nested display equation width and live mode change.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tyx.ui.components.layout import editor_content_width
 	app.deiconify()
 	set_document(app, '#figure(caption: [Caption])[\n\t$\n\tx^2\n\t$\n] <fig>')
@@ -700,6 +1035,13 @@ def test_nested_display_equation_width_and_live_mode_change(app: Application) ->
 
 
 def test_dock_panels_separate_labeled_references_and_heading_outline(app: Application) -> None:
+	"""Verify dock panels separate labeled references and heading outline.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source = '= First <first>\n== Unlabeled child\n$x$\n$ y $ <eq>\n#figure(caption: [C])[body] <fig>\n= Last\nSee @eq\nText <note>'
 	app.deiconify()
 	set_document(app, source)
@@ -716,6 +1058,13 @@ def test_dock_panels_separate_labeled_references_and_heading_outline(app: Applic
 
 
 def test_dock_trees_keep_independent_expansion_and_selection(app: Application) -> None:
+	"""Verify dock trees keep independent expansion and selection.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app, '= First <first>\n== Child\n$x$ <eq>\nSee @eq')
 	refs,outline = (app.dock_host.panels[name] for name in ('references','outline'))
 	refs.tree.item('file0/target1',open=False);refs.tree.selection_set('file0/target1')
@@ -729,6 +1078,15 @@ def test_dock_trees_keep_independent_expansion_and_selection(app: Application) -
 
 
 def test_unlabeled_equations_are_not_offered_or_automatically_labeled(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify unlabeled equations are not offered or automatically labeled.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tkinter import Toplevel
 	source = '$x$\n$ y $'
 	set_document(app, source)
@@ -743,6 +1101,20 @@ def test_unlabeled_equations_are_not_offered_or_automatically_labeled(app: Appli
 
 
 def completion_draft(app: Application, source: str='$ x $') -> Any:
+	"""Return the completion draft for the GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	source : str, optional
+		Source text or source resource consumed by the operation.
+
+	Returns
+	-------
+	object
+		The completion draft for the GUI.
+	"""
 	set_document(app, source)
 	app.deiconify()
 	app.update()
@@ -755,6 +1127,17 @@ def completion_draft(app: Application, source: str='$ x $') -> Any:
 
 
 def type_completion(app: Application, code: Any, text: str) -> None:
+	"""Return the type completion for the GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	code : object
+		Source code to inspect, translate or render.
+	text : str
+		Text to inspect, display or transform.
+	"""
 	for char in text:
 		code.event_generate('<KeyPress>', keysym='backslash' if char == '\\' else char)
 		code.event_generate('<KeyRelease>', keysym='backslash' if char == '\\' else char)
@@ -762,6 +1145,13 @@ def type_completion(app: Application, code: Any, text: str) -> None:
 
 
 def test_equation_completion_filters_accepts_and_undoes(app: Application) -> None:
+	"""Verify equation completion filters accepts and undoes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	code, completion = completion_draft(app)
 	type_completion(app, code, '\\')
 	assert completion.popup is None
@@ -788,6 +1178,13 @@ def test_equation_completion_filters_accepts_and_undoes(app: Application) -> Non
 
 
 def test_completion_escape_unknown_prefix_navigation_and_mouse(app: Application) -> None:
+	"""Verify completion escape unknown prefix navigation and mouse.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	code, completion = completion_draft(app)
 	type_completion(app, code, '\\a')
 	code.event_generate('<KeyPress>', keysym='Down')
@@ -816,6 +1213,13 @@ def test_completion_escape_unknown_prefix_navigation_and_mouse(app: Application)
 
 
 def test_completion_destroy_and_combining_supplementary_unicode(app: Application) -> None:
+	"""Verify completion destroy and combining supplementary unicode.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	code, completion = completion_draft(app)
 	for command, expected in [('\\bfA', '𝐀'), ('\\hat', '̂')]:
 		code.delete('1.0', 'end')
@@ -836,6 +1240,17 @@ def test_completion_destroy_and_combining_supplementary_unicode(app: Application
 
 
 def test_loading_and_refresh_have_no_progress_dialog(app: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify loading and refresh have no progress dialog.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	import tkinter as tk
 	path = tmp_path / 'loading.typ'
 	path.write_text('$ x $ and $ y $')
@@ -854,6 +1269,15 @@ def test_loading_and_refresh_have_no_progress_dialog(app: Application, tmp_path:
 
 
 def test_cached_equation_updates_yield_between_batches(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify cached equation updates yield between batches.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from itertools import count
 	from tyx.services.rendering import Result
 	set_document(app, ' '.join(f'$ x_{i} $' for i in range(20)))
@@ -872,11 +1296,34 @@ def test_cached_equation_updates_yield_between_batches(app: Application, monkeyp
 
 
 def test_switching_documents_skips_cross_document_diff(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify switching documents skips cross document diff.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui.editor import text as editor
 	set_document(app, 'Long repetitive prose. ' * 1000 + '$x$')
 	original = editor.changed_opcodes
 	calls = []
 	def track(before: Any, after: Any) -> Iterator[Any]:
+		"""Return the track for the GUI.
+
+		Parameters
+		----------
+		before : object
+			State or source content captured before the change.
+		after : object
+			State or source content expected after the change.
+
+		Yields
+		------
+		object
+			The track for the GUI.
+		"""
 		calls.append((len(before), len(after)))
 		yield from original(before, after)
 	monkeypatch.setattr(editor, 'changed_opcodes', track)
@@ -891,6 +1338,15 @@ def test_switching_documents_skips_cross_document_diff(app: Application, monkeyp
 
 
 def test_editor_background_updates_recursive_fields_and_persists(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify editor background updates recursive fields and persists.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.settings.preferences import Preferences
 	default = Preferences.DEFAULT_EDITOR_BACKGROUND
 	assert app.editor.cget('background') == default
@@ -921,6 +1377,15 @@ def test_editor_background_updates_recursive_fields_and_persists(app: Applicatio
 
 
 def test_background_chooser_cancel_preserves_settings(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify background chooser cancel preserves settings.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	before = app.editor_background
 	monkeypatch.setattr('tyx.ui.dialogs.prompts.colorchooser.askcolor', lambda **kw: (None, None))
 	app.choose_editor_background()
@@ -929,6 +1394,22 @@ def test_background_chooser_cancel_preserves_settings(app: Application, monkeypa
 
 
 def custom_dialog(app: Application, tmp_path: Path, **options: Any) -> Any:
+	"""Return the custom dialog for the GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	**options : dict, optional
+		Additional keyword options supplied to the underlying operation.
+
+	Returns
+	-------
+	object
+		The custom dialog for the GUI.
+	"""
 	from tyx.ui.dialogs.files import FileDialog
 	dialog = FileDialog(app, initialdir=tmp_path, **options)
 	wait_for(app, lambda: not dialog.busy)
@@ -936,6 +1417,15 @@ def custom_dialog(app: Application, tmp_path: Path, **options: Any) -> Any:
 
 
 def test_custom_file_dialog_navigation_filter_and_sort(app: Application, tmp_path: Path) -> None:
+	"""Verify custom file dialog navigation filter and sort.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	(tmp_path/'Subfolder').mkdir()
 	(tmp_path/'small.typ').write_text('x')
 	(tmp_path/'large.typ').write_text('x'*400)
@@ -979,6 +1469,15 @@ def test_custom_file_dialog_navigation_filter_and_sort(app: Application, tmp_pat
 
 
 def test_custom_file_dialog_open_validation_and_folder_activation(app: Application, tmp_path: Path) -> None:
+	"""Verify custom file dialog open validation and folder activation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	(tmp_path/'Subfolder').mkdir()
 	path = tmp_path/'Subfolder'/'notes.typ'
 	path.write_text('= Heading')
@@ -1000,6 +1499,17 @@ def test_custom_file_dialog_open_validation_and_folder_activation(app: Applicati
 
 
 def test_custom_save_extension_overwrite_and_new_folder(app: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify custom save extension overwrite and new folder.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path = tmp_path/'report.typ'
 	path.write_text('Original')
 	dialog = custom_dialog(app, tmp_path, save=True, defaultextension='.typ')
@@ -1024,10 +1534,39 @@ def test_custom_save_extension_overwrite_and_new_folder(app: Application, tmp_pa
 
 
 def test_custom_dialog_background_listing_and_cancel(app: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify custom dialog background listing and cancel.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from concurrent.futures import Future
 	from tyx.ui.dialogs.files import FileDialog
 	future = Future()
 	def submit(pool: Any,job: Any,*args: Any,**kwargs: Any) -> Any:
+		"""Submit the GUI.
+
+		Parameters
+		----------
+		pool : object
+			Test case pool supplied to this regression check.
+		job : object
+			Description of the queued background operation.
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		if job is __import__('tyx.ui.dialogs.files',fromlist=['scan_directory']).scan_directory:return future
 		ready=Future();ready.set_result([]);return ready
 	monkeypatch.setattr('tyx.ui.dialogs.files.ThreadPoolExecutor.submit',submit)
@@ -1044,12 +1583,35 @@ def test_custom_dialog_background_listing_and_cancel(app: Application, tmp_path:
 
 
 def test_app_uses_custom_dialog_for_open_save(app: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify app uses custom dialog for open save.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui.dialogs import files as file_dialogs
 	assert __import__('tyx.ui.app', fromlist=['filedialog']).filedialog is file_dialogs
 	path = tmp_path/'notes.typ'
 	path.write_text('= Custom dialog test')
 	calls = []
 	def open_path(**options: Any) -> Any:
+		"""Open the path.
+
+		Parameters
+		----------
+		**options : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		calls.append(options)
 		return str(path)
 	monkeypatch.setattr(file_dialogs, 'askopenfilename', open_path)
@@ -1066,11 +1628,21 @@ def test_app_uses_custom_dialog_for_open_save(app: Application, tmp_path: Path, 
 
 
 def test_custom_dialog_show_centers_on_screen_and_cancels(app: Application, tmp_path: Path) -> None:
+	"""Verify custom dialog show centers on screen and cancels.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	app.deiconify()
 	app.update()
 	dialog = custom_dialog(app, tmp_path)
 	geometry = []
 	def check_and_cancel() -> None:
+		"""Check the and cancel."""
 		geometry.append((dialog.winfo_rootx(), dialog.winfo_rooty(), dialog.winfo_width(), dialog.winfo_height()))
 		dialog.cancel()
 	dialog.after(100, check_and_cancel)
@@ -1082,6 +1654,13 @@ def test_custom_dialog_show_centers_on_screen_and_cancels(app: Application, tmp_
 
 
 def test_configured_command_folding_settings_and_source_preservation(app: Application) -> None:
+	"""Verify configured command folding settings and source preservation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tyx.settings.preferences import Preferences
 	source = '$x$ Before #note(title:"Title")[Body] after'
 	set_document(app, source)
@@ -1103,6 +1682,13 @@ def test_configured_command_folding_settings_and_source_preservation(app: Applic
 
 
 def test_inline_command_apply_cancel_arguments_and_undo(app: Application) -> None:
+	"""Verify inline command apply cancel arguments and undo.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tyx.ui.components.widgets import InlineCommand
 	app.set_inline_commands(['note'])
 	source = '#note(title:"Old")[Body]'
@@ -1128,6 +1714,13 @@ def test_inline_command_apply_cancel_arguments_and_undo(app: Application) -> Non
 
 
 def test_recursive_commands_figures_and_equations_share_staged_apply(app: Application) -> None:
+	"""Verify recursive commands figures and equations share staged apply.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.set_inline_commands(['note', 'warning'])
 	source = '#note(title:"Outer")[#figure(caption:[Caption #warning(title:"Inner")[Text $x$]])[Body]]'
 	set_document(app, source)
@@ -1157,6 +1750,13 @@ def test_recursive_commands_figures_and_equations_share_staged_apply(app: Applic
 
 
 def test_command_arguments_menu_undo_and_current_background(app: Application) -> None:
+	"""Verify command arguments menu undo and current background.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	app.set_inline_commands(['note'])
 	set_document(app, '#note(title:"Title")[Body]')
@@ -1176,6 +1776,13 @@ def test_command_arguments_menu_undo_and_current_background(app: Application) ->
 
 
 def test_command_configuration_does_not_discard_drafts_and_ui_validation(app: Application) -> None:
+	"""Verify command configuration does not discard drafts and UI validation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	import tkinter as tk
 	app.set_inline_commands(['note'])
 	set_document(app, '#note(title:"Title")[Body]')
@@ -1187,6 +1794,18 @@ def test_command_configuration_does_not_discard_drafts_and_ui_validation(app: Ap
 	app.cancel_equation()
 	dialog = app.configure_inline_commands()
 	def descendants(widget: tk.Widget) -> Iterator[Any]:
+		"""Return the descendants for the GUI.
+
+		Parameters
+		----------
+		widget : tk.Widget
+			Widget to configure, inspect or associate with the operation.
+
+		Yields
+		------
+		object
+			The descendants for the GUI.
+		"""
 		for child in widget.winfo_children():
 			yield child
 			yield from descendants(child)
@@ -1205,6 +1824,13 @@ def test_command_configuration_does_not_discard_drafts_and_ui_validation(app: Ap
 
 
 def test_command_body_indentation_width_and_nested_navigation(app: Application) -> None:
+	"""Verify command body indentation width and nested navigation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tyx.ui.components.layout import editor_content_width
 	app.deiconify()
 	app.set_inline_commands(['note'])
@@ -1221,6 +1847,13 @@ def test_command_body_indentation_width_and_nested_navigation(app: Application) 
 
 
 def test_folded_blocks_have_palette_readonly_partitions_and_no_editor_chrome(app: Application) -> None:
+	"""Verify folded blocks have palette readonly partitions and no editor chrome.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	import tkinter as tk
 	from tyx.ui.editor.gutter import LineNumbers
 	app.deiconify()
@@ -1238,6 +1871,18 @@ def test_folded_blocks_have_palette_readonly_partitions_and_no_editor_chrome(app
 		assert section.editor.cget('background') == app.editor_colors['folded_background']
 		assert section.editor.cget('state') == 'disabled'
 	def descendants(widget: tk.Widget) -> Iterator[Any]:
+		"""Return the descendants for the GUI.
+
+		Parameters
+		----------
+		widget : tk.Widget
+			Widget to configure, inspect or associate with the operation.
+
+		Yields
+		------
+		object
+			The descendants for the GUI.
+		"""
 		for child in widget.winfo_children():
 			yield child
 			yield from descendants(child)
@@ -1264,6 +1909,13 @@ def test_folded_blocks_have_palette_readonly_partitions_and_no_editor_chrome(app
 
 
 def test_folded_equation_images_survive_surrounding_typing(app: Application) -> None:
+	"""Verify folded equation images survive surrounding typing.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	source = '#figure(caption:[Caption $x$])[Body $y$]\nAfter'
 	set_document(app, source)
@@ -1282,6 +1934,13 @@ def test_folded_equation_images_survive_surrounding_typing(app: Application) -> 
 
 
 def test_folded_content_fits_full_height_and_click_opens_normal_editor(app: Application) -> None:
+	"""Verify folded content fits full height and click opens normal editor.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tyx.ui.components.widgets import InlineFigure
 	app.deiconify()
 	caption = 'Wrapped caption words ' * 50
@@ -1303,6 +1962,13 @@ def test_folded_content_fits_full_height_and_click_opens_normal_editor(app: Appl
 
 
 def test_wheel_over_folded_body_scrolls_containing_document(app: Application) -> None:
+	"""Verify wheel over folded body scrolls containing document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	set_document(app, '#figure(caption:[Caption])[Body]\n'+'More text\n'*100)
 	block = app.editor.figure_widgets[0]
@@ -1314,6 +1980,17 @@ def test_wheel_over_folded_body_scrolls_containing_document(app: Application) ->
 
 
 def test_references_blocked_until_load_rendering_and_layout_finish(app: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify references blocked until load rendering and layout finish.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.services.rendering import Result
 	path = tmp_path/'loading.typ'
 	path.write_text('$x$ <eq>\nSee @eq')
@@ -1349,6 +2026,17 @@ def test_references_blocked_until_load_rendering_and_layout_finish(app: Applicat
 
 
 def test_reference_access_recovers_for_empty_failed_and_replaced_loads(app: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify reference access recovers for empty failed and replaced loads.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.services.rendering import Result
 	monkeypatch.setattr(app.renderer, 'poll', lambda: None)
 	pending = tmp_path/'pending.typ'
@@ -1370,6 +2058,13 @@ def test_reference_access_recovers_for_empty_failed_and_replaced_loads(app: Appl
 
 
 def test_projection_readiness_blocks_references_during_editor_rebuild(app: Application) -> None:
+	"""Verify projection readiness blocks references during editor rebuild.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app, '= Heading <h>\nSee @h')
 	assert app.references_available()
 	app.editor._projection_ready = False
@@ -1381,6 +2076,13 @@ def test_projection_readiness_blocks_references_during_editor_rebuild(app: Appli
 
 
 def test_native_text_selection_anchor_exists_after_projection_and_reference_jump(app: Application) -> None:
+	"""Verify native text selection anchor exists after projection.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	set_document(app, '#figure(caption:[Caption])[Body $x$ <eq>]\nSee @eq')
 	callbacks = []
@@ -1403,6 +2105,15 @@ def test_native_text_selection_anchor_exists_after_projection_and_reference_jump
 
 
 def test_refresh_images_disables_references_until_new_previews_are_ready(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify refresh images disables references until new previews are ready.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.services.rendering import Result
 	set_document(app, '$x$ <eq>')
 	monkeypatch.setattr(app.renderer, 'poll', lambda: None)
@@ -1416,6 +2127,15 @@ def test_refresh_images_disables_references_until_new_previews_are_ready(app: Ap
 
 
 def test_offscreen_folded_text_has_real_width_and_stable_scroll_geometry(app: Application, tmp_path: Path) -> None:
+	"""Verify offscreen folded text has real width and stable scroll geometry.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	app.deiconify()
 	app.set_inline_commands(['note'])
 	body = '\n'.join('Body text with words for wrapping. '*5 for _ in range(70))
@@ -1438,6 +2158,15 @@ def test_offscreen_folded_text_has_real_width_and_stable_scroll_geometry(app: Ap
 
 
 def test_scroll_repaint_coalesces_and_clips_to_visible_viewport(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify scroll repaint coalesces and clips to visible viewport.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui.editor import painting
 	import tkinter as tk
 	app.deiconify()
@@ -1453,6 +2182,15 @@ def test_scroll_repaint_coalesces_and_clips_to_visible_viewport(app: Application
 	calls = []
 	original = painting.expose
 	def record(widget: tk.Widget, box: Any) -> None:
+		"""Record the GUI.
+
+		Parameters
+		----------
+		widget : tk.Widget
+			Widget to configure, inspect or associate with the operation.
+		box : object
+			Test case box supplied to this regression check.
+		"""
 		calls.append((widget, box))
 		original(widget, box)
 	monkeypatch.setattr(painting, 'expose', record)
@@ -1478,6 +2216,13 @@ def test_scroll_repaint_coalesces_and_clips_to_visible_viewport(app: Application
 
 
 def test_custom_arguments_editor_clear_add_multiline_and_undo(app: Application) -> None:
+	"""Verify custom arguments editor clear add multiline and undo.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	app.set_inline_commands(['note'])
 	source = '#note /*keep*/ (\n\t1, title: "Original", fill: blue,\n)[Body] <box>'
@@ -1505,6 +2250,13 @@ def test_custom_arguments_editor_clear_add_multiline_and_undo(app: Application) 
 
 
 def test_invalid_argument_draft_remains_open_and_cancel_is_lossless(app: Application) -> None:
+	"""Verify invalid argument draft remains open and cancel is lossless.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.set_inline_commands(['note'])
 	source = '#note[Body]'
 	set_document(app, source)
@@ -1519,6 +2271,13 @@ def test_invalid_argument_draft_remains_open_and_cancel_is_lossless(app: Applica
 
 
 def test_argument_code_highlighting_respects_quoted_strings(app: Application) -> None:
+	"""Verify argument code highlighting respects quoted strings.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.set_inline_commands(['note'])
 	set_document(app, '#note(title: "#not-a-command", content: [#strong[Text]])[Body]')
 	app.open_component(app.document.index.components[0])
@@ -1529,6 +2288,13 @@ def test_argument_code_highlighting_respects_quoted_strings(app: Application) ->
 
 
 def test_reference_navigation_selects_code_inside_indented_arguments(app: Application) -> None:
+	"""Verify reference navigation selects code inside indented arguments.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	app.set_inline_commands(['note'])
 	source = '#note(\n\ttitle: "Text",\n\tcontent: [Argument $x$ <eq>],\n)[Body]'
@@ -1542,6 +2308,13 @@ def test_reference_navigation_selects_code_inside_indented_arguments(app: Applic
 
 
 def test_reference_navigation_uses_dedented_body_offsets(app: Application) -> None:
+	"""Verify reference navigation uses dedented body offsets.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	app.set_inline_commands(['note'])
 	source = '#note[\n\tBody text\n\t$x$ <eq>\n]'

@@ -22,6 +22,20 @@ COLORS=SEQUENCE
 
 
 def identity_image(root: tyx.ui.app.Application,number: int) -> tuple[str, ImageTk.PhotoImage]:
+	"""Return the identity image for the layout.
+
+	Parameters
+	----------
+	root : tyx.ui.app.Application
+		Root directory or owning application for this operation.
+	number : int
+		Number used by this operation.
+
+	Returns
+	-------
+	tuple[str, ImageTk.PhotoImage]
+		The identity image for the layout.
+	"""
 	color=COLORS[number%len(COLORS)];shape=(number//len(COLORS))%4
 	if number>=len(COLORS)*4:
 		color='#'+''.join(f'{round(channel*255):02x}' for channel in colorsys.hsv_to_rgb((number*.61803398875)%1,.75,.7))
@@ -52,6 +66,15 @@ class Split:
 
 class ViewWorkspace(ttk.Frame):
 	def __init__(self,parent: ttk.Frame,app: tyx.ui.app.Application) -> None:
+		"""Initialize the view workspace.
+
+		Parameters
+		----------
+		parent : ttk.Frame
+			Parent widget or controller that owns the created resource.
+		app : tyx.ui.app.Application
+			Application or editor controller that owns the operation.
+		"""
 		self._restore_nodes: list[Split]=[]
 		super().__init__(parent);self.app = app; self.tree = None; self.active = None; self.layout = None; self.layout_timer = None; self.closed = False
 		image=Image.new('RGBA',(64,64));draw=ImageDraw.Draw(image)
@@ -71,15 +94,41 @@ class ViewWorkspace(ttk.Frame):
 		self.click_binding = app.bind_all('<ButtonPress-1>',self.click_event,add=True)
 
 	def leaves(self,node: Leaf | None=None) -> Iterator[Leaf]:
+		"""Return the leaves for the view workspace.
+
+		Parameters
+		----------
+		node : Leaf | None, optional
+			Parsed syntax node to inspect or translate.
+
+		Yields
+		------
+		Leaf
+			The leaves for the view workspace.
+		"""
 		node=self.tree if node is None else node
 		if isinstance(node,Leaf):yield node
 		elif node is not None:
 			yield from self.leaves(node.first);yield from self.leaves(node.second)
 
 	def start(self,view: tyx.ui.workspace.view.DocumentTab) -> None:
+		"""Start the view workspace.
+
+		Parameters
+		----------
+		view : tyx.ui.workspace.view.DocumentTab
+			View displaying the document or resource.
+		"""
 		self.tree=self.active=Leaf(view);self.rebuild()
 
 	def decorate(self,view: tyx.ui.workspace.view.DocumentTab) -> None:
+		"""Decorate the view workspace.
+
+		Parameters
+		----------
+		view : tyx.ui.workspace.view.DocumentTab
+			View displaying the document or resource.
+		"""
 		owner=view.owner_doc;frame=view.view_frame
 		frame.configure(highlightbackground=owner.identity_color,highlightcolor=owner.identity_color)
 		frame.workspace_view=view
@@ -103,6 +152,13 @@ class ViewWorkspace(ttk.Frame):
 			widget.bind('<ButtonPress-1>',lambda event,v=view:self.focus(v),add=True)
 
 	def focus_event(self,event: tk.Event|types.SimpleNamespace) -> None:
+		"""Focus the event.
+
+		Parameters
+		----------
+		event : tk.Event | types.SimpleNamespace
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.closed or getattr(self.app,'_closing',False):return
 		widget=event.widget
 		while widget is not None and widget is not self.app:
@@ -113,6 +169,13 @@ class ViewWorkspace(ttk.Frame):
 			widget=getattr(widget,'master',None)
 
 	def click_event(self,event: tk.Event) -> None:
+		"""Focus the workspace view selected by a pointer event.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		before=self.app.active_view
 		self.focus_event(event)
 		if before is self.app.active_view:return
@@ -126,11 +189,30 @@ class ViewWorkspace(ttk.Frame):
 			session.focus_editor() if hasattr(session,'focus_editor') else session.editor.focus_set()
 
 	def focus(self,view: tyx.ui.workspace.view.DocumentTab) -> None:
+		"""Focus the view workspace.
+
+		Parameters
+		----------
+		view : tyx.ui.workspace.view.DocumentTab
+			View displaying the document or resource.
+		"""
 		leaf=next((leaf for leaf in self.leaves() if leaf.view is view),None)
 		if leaf is None:return
 		self.active=leaf;self.app.activate_tab(view.owner_doc,view=view)
 
 	def acquire(self,owner: tyx.ui.workspace.view.DocumentTab) -> tyx.ui.workspace.view.DocumentTab:
+		"""Return the acquire for the view workspace.
+
+		Parameters
+		----------
+		owner : tyx.ui.workspace.view.DocumentTab
+			Object whose resource use is registered or being updated.
+
+		Returns
+		-------
+		tyx.ui.workspace.view.DocumentTab
+			The acquire for the view workspace.
+		"""
 		used={leaf.view for leaf in self.leaves()}
 		available=[view for view in owner.views if view not in used]
 		view=next((view for view in available if view.draft is not None),available[0] if available else None)
@@ -143,11 +225,30 @@ class ViewWorkspace(ttk.Frame):
 		return view
 
 	def release(self,view: tyx.ui.workspace.view.DocumentTab) -> None:
+		"""Release the view workspace.
+
+		Parameters
+		----------
+		view : tyx.ui.workspace.view.DocumentTab
+			View displaying the document or resource.
+		"""
 		view.view_frame.place_forget()
 		if view is not view.owner_doc and view.draft is None:
 			view.session.remove_view(view);view.dispose_view()
 
 	def show_document(self,owner: tyx.ui.workspace.view.DocumentTab) -> tyx.ui.workspace.view.DocumentTab:
+		"""Show the document.
+
+		Parameters
+		----------
+		owner : tyx.ui.workspace.view.DocumentTab
+			Object whose resource use is registered or being updated.
+
+		Returns
+		-------
+		tyx.ui.workspace.view.DocumentTab
+			Value produced by the requested operation.
+		"""
 		if self.active.view.owner_doc is owner:return self.active.view
 		previous=self.active.view;view=self.acquire(owner)
 		self.active.view=view;self.release(previous);self.position_views()
@@ -168,6 +269,13 @@ class ViewWorkspace(ttk.Frame):
 		self.split(orient)
 
 	def split(self,orient: str) -> None:
+		"""Split the view workspace.
+
+		Parameters
+		----------
+		orient : str
+			Orient used by this operation.
+		"""
 		leaf=self.active;owner=leaf.view.owner_doc
 		if any(view.draft is not None for view in owner.views):
 			self.app.status.set('Apply or cancel the inline edit before splitting this document.');return
@@ -183,12 +291,26 @@ class ViewWorkspace(ttk.Frame):
 		self.active=added;self.rebuild();self.focus(other);other.focus_editor()
 
 	def swap(self,view: tyx.ui.workspace.view.DocumentTab) -> None:
+		"""Swap the view workspace.
+
+		Parameters
+		----------
+		view : tyx.ui.workspace.view.DocumentTab
+			View displaying the document or resource.
+		"""
 		leaf=next((leaf for leaf in self.leaves() if leaf.view is view),None)
 		if leaf is None or leaf.parent is None:return
 		self.capture_sizes();parent=leaf.parent;parent.first,parent.second=parent.second,parent.first
 		self.rebuild();self.focus(view);view.focus_editor()
 
 	def remove_leaf(self,leaf: Leaf) -> None:
+		"""Remove the leaf.
+
+		Parameters
+		----------
+		leaf : Leaf
+			Workspace leaf containing the affected view.
+		"""
 		parent=leaf.parent;sibling=parent.second if parent.first is leaf else parent.first;grand=parent.parent
 		sibling.parent=grand
 		if grand is None:self.tree=sibling
@@ -198,6 +320,13 @@ class ViewWorkspace(ttk.Frame):
 		self.release(leaf.view)
 
 	def close_view(self,view: tyx.ui.workspace.view.DocumentTab) -> None:
+		"""Close the view.
+
+		Parameters
+		----------
+		view : tyx.ui.workspace.view.DocumentTab
+			View displaying the document or resource.
+		"""
 		leaf=next((leaf for leaf in self.leaves() if leaf.view is view),None)
 		if leaf is None or leaf.parent is None:return
 		from tyx.ui.editor.editing import ComponentController
@@ -205,6 +334,15 @@ class ViewWorkspace(ttk.Frame):
 		self.capture_sizes();self.remove_leaf(leaf);self.rebuild();self.focus(self.active.view);self.active.view.focus_editor()
 
 	def remove_document(self,owner: tyx.ui.workspace.view.DocumentTab,replacement: tyx.ui.workspace.view.DocumentTab) -> None:
+		"""Remove the document.
+
+		Parameters
+		----------
+		owner : tyx.ui.workspace.view.DocumentTab
+			Object whose resource use is registered or being updated.
+		replacement : tyx.ui.workspace.view.DocumentTab
+			Text or edits that replace matching source content.
+		"""
 		self.capture_sizes()
 		for leaf in list(self.leaves()):
 			if leaf.view.owner_doc is not owner:continue
@@ -214,6 +352,13 @@ class ViewWorkspace(ttk.Frame):
 		self.rebuild()
 
 	def capture_sizes(self,node: Leaf | None=None) -> None:
+		"""Capture the sizes.
+
+		Parameters
+		----------
+		node : Leaf | None, optional
+			Parsed syntax node to inspect or translate.
+		"""
 		node=self.tree if node is None else node
 		if not isinstance(node,Split) or node in self._restore_nodes:return
 		if node.paned is not None and node.paned.winfo_exists():
@@ -222,12 +367,27 @@ class ViewWorkspace(ttk.Frame):
 		self.capture_sizes(node.first);self.capture_sizes(node.second)
 
 	def rebuild(self) -> None:
+		"""Rebuild the view workspace from its current model state."""
 		if self.layout_timer is not None:self.after_cancel(self.layout_timer);self.layout_timer=None
 		for tab in self.app.tabs:
 			for view in tab.views:view.view_frame.place_forget()
 		if self.layout is not None:self.layout.destroy()
 		self.layout=ttk.Frame(self);self.layout.pack(fill='both',expand=True)
 		def build(node: Leaf,parent: ttk.Misc) -> ttk.Frame:
+			"""Build the rebuild.
+
+			Parameters
+			----------
+			node : Leaf
+				Parsed syntax node to inspect or translate.
+			parent : ttk.Misc
+				Parent widget or controller that owns the created resource.
+
+			Returns
+			-------
+			ttk.Frame
+				Value produced by the requested operation.
+			"""
 			if isinstance(node,Leaf):node.container=ttk.Frame(parent);return node.container
 			node.paned=ttk.PanedWindow(parent,orient=node.orient)
 			node.paned.bind('<Configure>',self.queue_restore,add=True)
@@ -279,6 +439,7 @@ class ViewWorkspace(ttk.Frame):
 			tint_toolbar(view.view_header,color_variants(view.identity_color)[1])
 
 	def position_views(self) -> None:
+		"""Place document views within the current workspace split geometry."""
 		for leaf in self.leaves():
 			leaf.view.view_frame.place(in_=leaf.container,x=0,y=0,relwidth=1,relheight=1)
 			leaf.view.view_frame.lift()
@@ -287,6 +448,7 @@ class ViewWorkspace(ttk.Frame):
 		self.highlight_active_toolbar()
 
 	def destroy(self) -> None:
+		"""Destroy the view workspace and release its resources."""
 		self.closed=True;self._restore_nodes.clear();self._highlighted_view=None
 		if self.layout_timer is not None:self.after_cancel(self.layout_timer);self.layout_timer=None
 		# bind_all cannot remove one callback by ID; remove only our Tcl command.

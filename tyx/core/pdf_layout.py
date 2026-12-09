@@ -24,6 +24,20 @@ class PdfLayout:
 	scale: float
 
 	def visible(self, top: float, bottom: float) -> tuple[PageBox,...]:
+		"""Return page rectangles intersecting the visible viewport.
+
+		Parameters
+		----------
+		top : float
+			Upper boundary of the affected display region.
+		bottom : float
+			Lower boundary of the affected display region.
+
+		Returns
+		-------
+		tuple[PageBox, ...]
+			Page rectangles intersecting the visible viewport.
+		"""
 		first=max(0,bisect_right(self.row_tops,top)-1)
 		last=bisect_right(self.row_tops,bottom)
 		return tuple(self.pages[page] for row in self.rows[first:last] for page in row if self.pages[page].y+self.pages[page].height>top)

@@ -12,6 +12,22 @@ from tests.core.test_lyx_import import convert, inset, paragraph
 
 
 def lyx_table(rows: Sequence[Sequence[str]], columns: int | None=None, *, formatting: bool=False) -> str:
+	"""Return the LyX table for the LyX tables.
+
+	Parameters
+	----------
+	rows : Sequence[Sequence[str]]
+		Test case rows supplied to this regression check.
+	columns : int | None, optional
+		Column definitions used by the table or layout.
+	formatting : bool, optional
+		Formatting spans or options to apply.
+
+	Returns
+	-------
+	str
+		The LyX table for the LyX tables.
+	"""
 	count=columns if columns is not None else max(map(len,rows),default=1)
 	parts=[f'<lyxtabular version="3" rows="{len(rows)}" columns="{count}">','<features tabularvalignment="middle">']
 	parts.extend('<column alignment="right" width="2cm">' if formatting else '<column>' for _ in range(count))
@@ -25,6 +41,13 @@ def lyx_table(rows: Sequence[Sequence[str]], columns: int | None=None, *, format
 
 
 def test_five_column_table_uses_requested_declarations_and_rows(tmp_path: Path) -> None:
+	"""Verify five column table uses requested declarations and rows.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	rows=[['Parameter','Symbol','Units','Value','±'],
 		['Rod length',inset(r'Formula $L$',''),inset(r'Formula $m$',''),'3.0','0.01'],
 		['Rod diameter',inset(r'Formula $D$',''),inset(r'Formula $m m$',''),'10.0','0.001'],
@@ -52,6 +75,19 @@ def test_five_column_table_uses_requested_declarations_and_rows(tmp_path: Path) 
 	([['A'],['1','2']],1,'\t[1], [2],\n'),
 ])
 def test_single_column_empty_and_ragged_cells_keep_their_positions(rows: list[list[str]], columns: int, expected: str, tmp_path: Path) -> None:
+	"""Verify single column empty and ragged cells keep their positions.
+
+	Parameters
+	----------
+	rows : list[list[str]]
+		Test case rows supplied to this regression check.
+	columns : int
+		Column definitions used by the table or layout.
+	expected : str
+		Test case expected supplied to this regression check.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	result=convert(paragraph('Standard',lyx_table(rows,columns)))
 	assert expected in result.text
 	if columns==1 and len(rows[0])==1 and max(map(len,rows))==1:
@@ -60,6 +96,13 @@ def test_single_column_empty_and_ragged_cells_keep_their_positions(rows: list[li
 
 
 def test_multiple_nested_tables_and_captions_have_independent_declarations(tmp_path: Path) -> None:
+	"""Verify multiple nested tables and captions have independent declarations.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	inner=lyx_table([['Inner header'],['Inner value']])
 	outer=lyx_table([['Outer A','Outer B'],['Outer value',inner]])
 	caption=inset('Caption',paragraph('Plain Layout','Caption text'))
@@ -75,6 +118,13 @@ def test_multiple_nested_tables_and_captions_have_independent_declarations(tmp_p
 
 
 def test_multiple_paragraphs_and_deferred_comments_cannot_swallow_cell_closers(tmp_path: Path) -> None:
+	"""Verify several paragraphs.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	math=inset(r'Formula $\unknown{x}$','')
 	table=lyx_table([['Heading'],['first paragraph\n\\end_layout\n\\begin_layout Plain Layout\nsecond paragraph\n'+math]])
 	result=convert(paragraph('Standard',table))
@@ -84,6 +134,7 @@ def test_multiple_paragraphs_and_deferred_comments_cannot_swallow_cell_closers(t
 
 
 def test_table_without_rows_is_retained_as_a_comment() -> None:
+	"""Verify table without rows is retained as a comment."""
 	result=convert(paragraph('Standard',lyx_table([],2)))
 	assert 'table without rows' in result.text
 	assert '#let widths' not in result.text

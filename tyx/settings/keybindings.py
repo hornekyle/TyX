@@ -4,6 +4,19 @@ from tyx.settings.action_catalog import ACTIONS, DEFAULTS, MODIFIERS
 
 
 def key_spec(sequence: str) -> tuple[int, str] | None:
+	"""Normalize a Tk key sequence for shortcut conflict detection.
+
+	Parameters
+	----------
+	sequence : str
+		Ordered values or key sequence to inspect.
+
+	Returns
+	-------
+	tuple[int, str] | None
+		Collected values in the order and structure defined by this
+		operation.
+	"""
 	sequence=sequence.strip()
 	if not sequence:return None
 	if not (sequence.startswith('<') and sequence.endswith('>')):raise ValueError('Use Tk key sequences, for example <Control-s>. Separate alternatives with semicolons.')
@@ -19,6 +32,18 @@ def key_spec(sequence: str) -> tuple[int, str] | None:
 	return mods,key.lower() if len(key)==1 else key
 
 def validate_shortcuts(values: dict[str, str]) -> dict[str, str]:
+	"""Validate action bindings and fill omitted shortcuts from defaults.
+
+	Parameters
+	----------
+	values : dict[str, str]
+		Values supplied for validation, lookup or assignment.
+
+	Returns
+	-------
+	dict[str, str]
+		Validated values with supported defaults and normalization applied.
+	"""
 	if not isinstance(values,dict):raise ValueError('Shortcuts must be a mapping.')
 	if set(values)-ACTIONS.keys():raise ValueError('Unknown shortcut action.')
 	result={**DEFAULTS,**values};used={}

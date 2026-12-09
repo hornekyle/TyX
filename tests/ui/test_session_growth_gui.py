@@ -13,6 +13,13 @@ from tyx.ui.dialogs.preferences import PreferencesDialog
 
 
 def test_repeated_equation_errors_reuse_one_callback(app: Application) -> None:
+	"""Verify repeated equation errors reuse one callback.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'Before $x$ after')
 	label=app.preview_bindings[0].widget
 	result=SimpleNamespace(error='Undefined symbol',png=None,key=None)
@@ -26,6 +33,15 @@ def test_repeated_equation_errors_reuse_one_callback(app: Application) -> None:
 
 
 def test_unchanged_preferences_do_not_restart_services(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify unchanged preferences do not restart services.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	dialog=PreferencesDialog(app);app.update()
 	calls=[]
 	for name in ('refresh_spelling','setup_menu','configure_toolbar','toggle_toolbar','apply_editor_colors'):
@@ -38,6 +54,13 @@ def test_unchanged_preferences_do_not_restart_services(app: Application,monkeypa
 
 
 def test_many_edits_keep_equation_widgets_marks_and_bindings_stable(app: Application) -> None:
+	"""Verify many edits keep equation widgets marks and bindings stable.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.spell_enabled.set(False)
 	set_document(app,'Ordinary prose $x$ after\n'+'A line of ordinary prose.\n'*200)
 	wait_for(app,lambda:all(card.populated for card in app.preview_bindings))

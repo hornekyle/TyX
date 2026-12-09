@@ -75,6 +75,20 @@ def default_payloads(mime: str, desktop: str) -> list[tuple[Path,bytes]]:
 
 
 def remove_desktop(data: bytes, desktop: str) -> bytes:
+	"""Remove the desktop.
+
+	Parameters
+	----------
+	data : bytes
+		Input payload to inspect or transform.
+	desktop : str
+		Desktop used by this operation.
+
+	Returns
+	-------
+	bytes
+		Encoded byte content produced by the operation.
+	"""
 	text=data.decode('utf-8',errors='surrogateescape');lines=[]
 	for line in text.splitlines(keepends=True):
 		key,separator,value=line.partition('=')

@@ -9,4 +9,11 @@ class MarkdownDocument(Document):
 	syntax='markdown'
 
 	def build_index(self) -> Index:
+		"""Build the index.
+
+		Returns
+		-------
+		Index
+			Value produced by the requested operation.
+		"""
 		return MarkdownIndex(self.text)

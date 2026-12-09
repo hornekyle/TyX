@@ -22,6 +22,15 @@ pytestmark = pytest.mark.skipif(not os.environ.get('DISPLAY'),reason='No Tk disp
 
 
 def test_tabs_preserve_drafts_undo_zoom_and_existing_buffers(app: Application,tmp_path: Path) -> None:
+	"""Verify tabs preserve drafts undo zoom and existing buffers.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	first = app.active_tab
 	set_document(app,'First $ x $')
 	wait_for(app,lambda: all(card.populated for card in app.preview_bindings))
@@ -47,6 +56,13 @@ def test_tabs_preserve_drafts_undo_zoom_and_existing_buffers(app: Application,tm
 
 
 def test_panels_move_all_edges_float_and_preserve_tree_state(app: Application) -> None:
+	"""Verify panels move all edges float and preserve tree state.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	set_document(app,'= Main <main>\n== Child\n$x$ <eq>\nSee @eq')
 	panel = app.dock_host.panels['references']
@@ -65,6 +81,15 @@ def test_panels_move_all_edges_float_and_preserve_tree_state(app: Application) -
 
 
 def test_include_trees_cross_file_jumps_and_unsaved_index(app: Application,tmp_path: Path) -> None:
+	"""Verify include trees cross file jumps and unsaved index.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	main = tmp_path/'main.typ'; child=tmp_path/'child.typ'
 	main.write_text('= Main <main>\n#include "child.typ"\nSee @child')
 	child.write_text('= Included <child>\nSee @main')
@@ -91,6 +116,15 @@ def test_include_trees_cross_file_jumps_and_unsaved_index(app: Application,tmp_p
 
 
 def test_zoom_renders_equations_at_target_size_without_source_edits(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify zoom renders equations at target size without source edits.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify()
 	set_document(app,'= Heading\n#figure(caption:[Caption $ x $])[Body $y$]\n$ z $')
 	wait_for(app,lambda: all(card.populated for session in app.render_sessions() for card in session.preview_bindings))
@@ -102,6 +136,13 @@ def test_zoom_renders_equations_at_target_size_without_source_edits(app: Applica
 	requests=[]
 	original=app.renderer.request
 	def capture(values: Any) -> None:
+		"""Capture the result or arguments produced by the tested operation.
+
+		Parameters
+		----------
+		values : object
+			Values supplied for validation, lookup or assignment.
+		"""
 		values=list(values);requests.extend(values);original(values)
 	monkeypatch.setattr(app.renderer,'request',capture)
 	app.set_zoom(200)
@@ -121,6 +162,15 @@ def test_zoom_renders_equations_at_target_size_without_source_edits(app: Applica
 
 
 def test_preferences_consolidate_theme_build_commands_and_panels(app: Application,tmp_path: Path) -> None:
+	"""Verify preferences consolidate theme build commands and panels.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tyx.settings.preferences import Preferences
 	dialog=app.show_preferences()
 	assert set(dialog.pages)=={'Appearance','Editing','Colors','Fonts','Inline commands','Build','Panels','Spelling','Keyboard shortcuts'}
@@ -138,6 +188,15 @@ def test_preferences_consolidate_theme_build_commands_and_panels(app: Applicatio
 
 
 def test_build_saves_dirty_tabs_and_runs_in_active_document_directory(app: Application,tmp_path: Path) -> None:
+	"""Verify build saves dirty tabs and runs in active document directory.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	main=tmp_path/'main.typ';other=tmp_path/'other.typ'
 	main.write_text('Main');other.write_text('Other')
 	first=app.open_path(main);first.editor.insert('end-1c',' changed')
@@ -158,6 +217,13 @@ def test_build_saves_dirty_tabs_and_runs_in_active_document_directory(app: Appli
 
 
 def test_build_output_dock_moves_and_retains_log_and_preferences(app: Application) -> None:
+	"""Verify build output dock moves and retains log and preferences.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tyx.settings.preferences import Preferences
 	app.deiconify()
 	panel = app.build_panel
@@ -192,6 +258,15 @@ def test_build_output_dock_moves_and_retains_log_and_preferences(app: Applicatio
 
 
 def test_custom_directory_dialog_selects_current_and_child(app: Application,tmp_path: Path) -> None:
+	"""Verify custom directory dialog selects current and child.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tyx.ui.dialogs.files import FileDialog
 	child=tmp_path/'child';child.mkdir()
 	dialog=FileDialog(app,directory=True,initialdir=tmp_path)
@@ -206,6 +281,17 @@ def test_custom_directory_dialog_selects_current_and_child(app: Application,tmp_
 
 
 def test_cross_file_rename_keeps_code_label_reference_syntax(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify cross file rename keeps code label reference syntax.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	main=tmp_path/'main.typ';child=tmp_path/'child.typ'
 	main.write_text('= Main <old>\n#include "child.typ"')
 	child.write_text('See @old and #ref(<old>)')
@@ -225,6 +311,15 @@ def test_cross_file_rename_keeps_code_label_reference_syntax(app: Application,tm
 
 
 def test_close_tab_cancel_and_discard_keep_other_documents(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify close tab cancel and discard keep other documents.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	first=app.active_tab;app.editor.insert('1.0','First')
 	app.new();second=app.active_tab;app.editor.insert('1.0','Second')
 	monkeypatch.setattr('tyx.ui.app.messagebox.askyesnocancel',lambda *a,**k:None)
@@ -238,6 +333,15 @@ def test_close_tab_cancel_and_discard_keep_other_documents(app: Application,monk
 
 
 def test_inactive_tab_render_uses_its_fonts_and_document_root(app: Application,tmp_path: Path) -> None:
+	"""Verify inactive tab render uses its fonts and document root.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	firstpath=tmp_path/'one'/'main.typ';firstpath.parent.mkdir()
 	firstpath.write_text('$ x $')
 	secondpath=tmp_path/'two.typ';secondpath.write_text('$ y $')
@@ -255,6 +359,13 @@ def test_inactive_tab_render_uses_its_fonts_and_document_root(app: Application,t
 
 
 def test_figure_other_arguments_apply_cancel_and_local_undo(app: Application) -> None:
+	"""Verify figure other arguments apply cancel and local undo.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	source='#figure(placement: top, caption: [Caption $x$], kind: image)[Body] <f>'
 	set_document(app,source)
@@ -286,6 +397,13 @@ def test_figure_other_arguments_apply_cancel_and_local_undo(app: Application) ->
 
 
 def test_figure_argument_reference_navigation_and_nested_edits(app: Application) -> None:
+	"""Verify figure argument reference navigation and nested edits.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	source='#figure(supplement: [See @eq], caption: [Caption], kind: <eq>)[Body $x$ <eq>] <fig>'
 	set_document(app,source)
@@ -304,6 +422,13 @@ def test_figure_argument_reference_navigation_and_nested_edits(app: Application)
 
 
 def test_list_decoration_source_mapping_clipboard_edit_and_undo(app: Application) -> None:
+	"""Verify list decoration source mapping clipboard edit and undo.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	source='- First\n- Second\n\n+ One\n  + Inner\n+ Two\n\n/ Term: Description\n5. Explicit number'
 	set_document(app,source)
@@ -335,6 +460,13 @@ def test_list_decoration_source_mapping_clipboard_edit_and_undo(app: Application
 
 
 def test_list_decoration_nested_previews_and_zoom(app: Application) -> None:
+	"""Verify list decoration nested previews and zoom.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	source='#figure(caption:[\n- Caption item\n])[\n/ Term: Body description\n+ One\n+ Two\n]'
 	set_document(app,source)
@@ -357,6 +489,13 @@ def test_list_decoration_nested_previews_and_zoom(app: Application) -> None:
 
 
 def test_slider_and_wheel_zoom_use_ten_percent_steps(app: Application) -> None:
+	"""Verify slider and wheel zoom use ten percent steps.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from types import SimpleNamespace
 	app.queue_zoom('137')
 	assert app.zoom_value.get()==140 and app.zoom_text.get()=='140%'
@@ -372,6 +511,13 @@ def test_slider_and_wheel_zoom_use_ten_percent_steps(app: Application) -> None:
 
 
 def test_find_panel_checked_matches_escapes_replacement_and_undo(app: Application) -> None:
+	"""Verify find panel checked matches escapes replacement and undo.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	set_document(app,'cat CAT cat\nα\nβ')
 	app.show_find();panel=app.find_panel
@@ -393,6 +539,13 @@ def test_find_panel_checked_matches_escapes_replacement_and_undo(app: Applicatio
 
 
 def test_find_selection_only_stale_results_and_navigation(app: Application) -> None:
+	"""Verify find selection only stale results and navigation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	set_document(app,'cat cat cat')
 	app.editor.tag_add('sel',app.editor.widget_index(4),app.editor.widget_index(7))
@@ -413,6 +566,13 @@ def test_find_selection_only_stale_results_and_navigation(app: Application) -> N
 
 
 def test_purple_labels_definition_delimiters_and_wrap_indentation(app: Application) -> None:
+	"""Verify purple labels definition delimiters and wrap indentation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	source='<label>\n  - '+('long text '*25)+'\n  + Another item\n/ Term: Body\n#ref(<label>)'
 	set_document(app,source)
@@ -430,6 +590,15 @@ def test_purple_labels_definition_delimiters_and_wrap_indentation(app: Applicati
 
 
 def test_build_panel_displays_live_output_before_completion(app: Application,tmp_path: Path) -> None:
+	"""Verify build panel displays live output before completion.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'live.typ';path.write_text('Live build')
 	app.open_path(path)
 	code='import os,time; from pathlib import Path; os.write(1,"live α".encode()); deadline=time.time()+8\nwhile not Path("continue").exists() and time.time()<deadline: time.sleep(.01)\nprint(" finished",flush=True)'
@@ -444,6 +613,13 @@ def test_build_panel_displays_live_output_before_completion(app: Application,tmp
 
 
 def test_find_panel_targets_active_document_and_rejects_stale_tab_matches(app: Application) -> None:
+	"""Verify find panel targets active document and rejects stale tab matches.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'first first')
 	app.show_find();panel=app.find_panel
 	panel.query.set('first');panel.find_all()
@@ -454,6 +630,13 @@ def test_find_panel_targets_active_document_and_rejects_stale_tab_matches(app: A
 
 
 def test_find_shortcut_precedes_native_control_h_delete(app: Application) -> None:
+	"""Verify find shortcut precedes native control h delete.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'Keep every character')
 	app.editor.mark_set('insert','end-1c');app.editor.focus_force();app.update()
 	app.editor.event_generate('<Control-h>');app.update()

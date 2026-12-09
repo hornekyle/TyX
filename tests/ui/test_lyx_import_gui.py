@@ -17,6 +17,17 @@ pytestmark=pytest.mark.skipif(not os.environ.get('DISPLAY'),reason='No Tk displa
 
 
 def test_open_lyx_is_unsaved_typst_and_first_save_uses_source_folder(app: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify open LyX is unsaved Typst and first save uses source folder.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=tmp_path/'sample.lyx';source=native(paragraph('Section','Imported heading')+paragraph('Standard','Some '+inset('Formula $x$','')))
 	path.write_bytes(source);before=path.stat().st_mtime_ns
 	owner=app.open_path(path);assert owner is not None
@@ -29,6 +40,18 @@ def test_open_lyx_is_unsaved_typst_and_first_save_uses_source_folder(app: Applic
 	assert 'Import LyX…' in [app.file_menu.entrycget(i,'label') for i in range(app.file_menu.index('end')+1) if app.file_menu.type(i)=='command']
 	calls: list[dict[str,Any]]=[]
 	def save_dialog(**options: Any) -> str:
+		"""Save the dialog.
+
+		Parameters
+		----------
+		**options : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		str
+			Fixture or simulated result consumed by the test.
+		"""
 		calls.append(options);return str(tmp_path/'sample.typ')
 	monkeypatch.setattr(file_dialogs,'asksaveasfilename',save_dialog)
 	assert app.save()
@@ -38,6 +61,17 @@ def test_open_lyx_is_unsaved_typst_and_first_save_uses_source_folder(app: Applic
 
 
 def test_import_chooser_preserves_existing_document_and_cancel_is_inert(app: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify import chooser preserves existing document and cancel is inert.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.document=Document('Original unsaved text');app.changed(0);original=app.active_tab
 	path=tmp_path/'input.lyx';path.write_bytes(native(paragraph('Itemize','Imported item')))
 	monkeypatch.setattr(file_dialogs,'askopenfilename',lambda **kwargs:str(path))
@@ -50,6 +84,17 @@ def test_import_chooser_preserves_existing_document_and_cancel_is_inert(app: App
 
 
 def test_malformed_import_leaves_workspace_intact(app: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify malformed import leaves workspace intact.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.document=Document('Keep this');app.changed(0);original=app.document
 	path=tmp_path/'broken.lyx';path.write_bytes(b'broken')
 	errors: list[str]=[]
@@ -60,6 +105,17 @@ def test_malformed_import_leaves_workspace_intact(app: Application, tmp_path: Pa
 
 
 def test_save_as_cannot_overwrite_lyx_original(app: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify save as cannot overwrite LyX original.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=tmp_path/'input.lyx';source=native(paragraph('Standard','Text'));path.write_bytes(source)
 	owner=app.open_path(path);assert owner is not None
 	errors: list[str]=[]
@@ -70,9 +126,32 @@ def test_save_as_cannot_overwrite_lyx_original(app: Application, tmp_path: Path,
 
 
 def test_open_chooser_includes_lyx_filter(app: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify open chooser includes LyX filter.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=tmp_path/'input.LYX';path.write_bytes(native(paragraph('Standard','Imported')))
 	calls: list[dict[str,Any]]=[]
 	def choose(**options: Any) -> str:
+		"""Choose the LyX import GUI.
+
+		Parameters
+		----------
+		**options : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		str
+			Fixture or simulated result consumed by the test.
+		"""
 		calls.append(options);return str(path)
 	monkeypatch.setattr(file_dialogs,'askopenfilename',choose)
 	app.open()
@@ -82,6 +161,15 @@ def test_open_chooser_includes_lyx_filter(app: Application, tmp_path: Path, monk
 
 
 def test_imported_math_has_native_previews_and_unsupported_math_stays_commented(app: Application, tmp_path: Path) -> None:
+	"""Verify imported math has native previews.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tests.ui.test_gui import wait_for
 	path=tmp_path/'math.lyx'
 	path.write_bytes(native(paragraph('Standard',inset(r'Formula $\alpha\times\beta$',''))+paragraph('Standard',inset(r'Formula \[','\\frac{1}{x}+\\sum_{i=1}^n i\n\\]'))+paragraph('Standard',inset(r'Formula $\unknown{x}$',''))))
@@ -95,6 +183,15 @@ def test_imported_math_has_native_previews_and_unsupported_math_stays_commented(
 
 
 def test_numbered_and_embedded_math_imports_keep_complete_preview_spans(app: Application, tmp_path: Path) -> None:
+	"""Verify numbered and embedded math imports keep complete preview spans.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tests.ui.test_gui import wait_for
 	path=tmp_path/'numbered.lyx'
 	path.write_bytes(native(paragraph('Standard',inset(r'Formula \begin{equation}',r'\frac{a}{b}\label{eq:fraction}\end{equation}'))+paragraph('Standard',inset(r'Formula $\boxed{x}+\text{if $x>0$}$',''))))
@@ -106,6 +203,15 @@ def test_numbered_and_embedded_math_imports_keep_complete_preview_spans(app: App
 
 
 def test_gui_import_saves_requested_table_declarations(app: Application, tmp_path: Path) -> None:
+	"""Verify GUI import saves requested table declarations.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tests.core.test_lyx_tables import lyx_table
 	from tyx.services.compilation import compile_source
 	path=tmp_path/'table.lyx'
@@ -123,6 +229,15 @@ def test_gui_import_saves_requested_table_declarations(app: Application, tmp_pat
 
 
 def test_imported_float_opens_standard_figure_fields_and_saves(app: Application, tmp_path: Path) -> None:
+	"""Verify imported float opens standard figure fields and saves.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from PIL import Image
 	from tests.core.test_lyx_floats import caption
 	from tyx.services.compilation import compile_source
@@ -147,6 +262,15 @@ def test_imported_float_opens_standard_figure_fields_and_saves(app: Application,
 
 
 def test_note_wrapped_external_plot_is_an_editable_live_figure(app: Application, tmp_path: Path) -> None:
+	"""Verify note wrapped external plot is an editable live figure.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tests.core.test_lyx_note_floats import external, floating, note
 	from tyx.services.compilation import compile_source
 	(tmp_path/'plot.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>')
@@ -165,6 +289,15 @@ def test_note_wrapped_external_plot_is_an_editable_live_figure(app: Application,
 
 
 def test_import_discards_front_matter_and_indexes_heading_references(app: Application, tmp_path: Path) -> None:
+	"""Verify import discards front matter and indexes heading references.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tests.core.test_lyx_floats import label
 	from tests.core.test_lyx_labels import reference
 	header='\\begin_preamble\n\\newcommand{\\hidden}{Discarded preamble}\n\\end_preamble\n'
@@ -180,6 +313,15 @@ def test_import_discards_front_matter_and_indexes_heading_references(app: Applic
 
 
 def test_pythontex_and_nested_unknown_wrappers_import_and_save(app: Application, tmp_path: Path) -> None:
+	"""Verify pythontex and nested unknown wrappers import and save.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tests.core.test_lyx_pythontex import python_inset
 	from tyx.services.compilation import compile_source
 	code=python_inset('PyCode',['for value in values:','    print(value)'],'session')
@@ -195,6 +337,15 @@ def test_pythontex_and_nested_unknown_wrappers_import_and_save(app: Application,
 
 
 def test_raw_ert_pythontex_calls_import_inside_nested_custom_wrappers(app: Application, tmp_path: Path) -> None:
+	"""Verify raw ert pythontex calls import inside nested custom wrappers.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tests.core.test_lyx_labels import raw
 	from tyx.services.compilation import compile_source
 	inner=inset('Flex ICMHintBox',paragraph('Plain Layout',raw(r'\PYV{numpy.arctan2}')))

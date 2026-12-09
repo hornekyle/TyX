@@ -36,6 +36,13 @@ def monitor_at_pointer(output: str, pointer: tuple[int, ...]) -> tuple[int, ...]
 
 
 def windows_work_area() -> tuple[Any, Any, Any, Any] | None:
+	"""Return the windows work area for the position.
+
+	Returns
+	-------
+	tuple[object, object, object, object] | None
+		The windows work area for the position.
+	"""
 	import ctypes
 	from ctypes import wintypes
 	class MonitorInfo(ctypes.Structure):

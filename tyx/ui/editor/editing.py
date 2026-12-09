@@ -24,13 +24,41 @@ class EditorController:
 	"""Editing behavior owned by a view or staged fragment."""
 
 	def __init__(self, context: EditorContext) -> None:
+		"""Initialize the editor controller.
+
+		Parameters
+		----------
+		context : EditorContext
+			Source declarations or owning context available to the operation.
+		"""
 		self.context = context
 
 	def other_view_draft(self) -> InlineEquation | InlineFigure | InlineCommand | None:
+		"""Return the other view draft for the editor controller.
+
+		Returns
+		-------
+		InlineEquation | InlineFigure | InlineCommand | None
+			The other view draft for the editor controller.
+		"""
 		view=self.context.document_tab
 		return next((item.draft for item in view.owner_doc.views if item is not view and item.draft is not None),None)
 
 	def make_component(self, master: WritingText, span: Span) -> tk.Widget:
+		"""Make component.
+
+		Parameters
+		----------
+		master : WritingText
+			Parent Tk widget in the same Tcl interpreter.
+		span : Span
+			Half-open source range identifying the affected construct.
+
+		Returns
+		-------
+		tk.Widget
+			Value produced by the requested operation.
+		"""
 		from tyx.ui.components.blocks import InlineCommand, InlineFigure
 		if span.kind == "equation":
 			return self.context.prepare_component(self.context.make_equation(master, span), master)
@@ -44,6 +72,20 @@ class EditorController:
 		return self.context.prepare_component(BlockPlaceholder(master, self.context, span, figure), master)
 
 	def prepare_component(self, widget: tk.Widget, editor: WritingText) -> tk.Widget:
+		"""Prepare the component.
+
+		Parameters
+		----------
+		widget : tk.Widget
+			Widget to configure, inspect or associate with the operation.
+		editor : WritingText
+			Text editor that owns the source-to-display projection.
+
+		Returns
+		-------
+		tk.Widget
+			Value produced by the requested operation.
+		"""
 		widget.wheel_editor = editor
 		install_wheel_routing(widget)
 		from tyx.ui.editor.menu import component_menu
@@ -51,6 +93,13 @@ class EditorController:
 		return widget
 
 	def open_component(self, span: Span) -> None:
+		"""Open the component.
+
+		Parameters
+		----------
+		span : Span
+			Half-open source range identifying the affected construct.
+		"""
 		other=self.context.other_view_draft()
 		if other is not None:
 			self.context.status.set('Apply or cancel the inline edit in the other view first.');return
@@ -66,9 +115,23 @@ class EditorController:
 		self.context.invalidate_layout()
 
 	def open_equation(self, span: Span) -> None:
+		"""Open the equation.
+
+		Parameters
+		----------
+		span : Span
+			Half-open source range identifying the affected construct.
+		"""
 		self.context.open_component(span)
 
 	def cancel_equation(self) -> str:
+		"""Cancel the equation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		if self.context.draft is not None:
 			cursor = self.context.draft.span.start
 			self.context.draft = None
@@ -78,6 +141,13 @@ class EditorController:
 		return "break"
 
 	def sessions(self) -> Iterator[ComponentController]:
+		"""Return the sessions for the editor controller.
+
+		Yields
+		------
+		ComponentController
+			The sessions for the editor controller.
+		"""
 		from tyx.ui.components.blocks import InlineBlock
 		yield self.context
 		if isinstance(self.context.draft, InlineBlock):
@@ -102,9 +172,28 @@ class EditorController:
 				yield from child.render_sessions()
 
 	def focus_widget(self) -> tk.Text:
+		"""Focus the widget.
+
+		Returns
+		-------
+		tk.Text
+			Value produced by the requested operation.
+		"""
 		return self.context.root_application.focus_get()
 
 	def undo_local(self, redo: bool=False) -> str:
+		"""Undo the local.
+
+		Parameters
+		----------
+		redo : bool, optional
+			Whether to enable redo for this operation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		from tyx.ui.components.arguments import ArgumentField
 		from tyx.ui.components.equation import InlineEquation
 		if self.context.other_view_draft() is not None:
@@ -124,6 +213,7 @@ class EditorController:
 		return "break"
 
 	def insert_blank_figure(self) -> None:
+		"""Insert the blank figure."""
 		if self.context.document.syntax!='typst':return
 		start = self.context.insert_text("#figure(caption: [])[]")
 		if start is not None and not self.context.source_mode.get():
@@ -177,12 +267,40 @@ class EditorController:
 		root.queue_reveal(self.context.editor)
 
 	def equation_request(self, span: Span, value: str | None=None) -> Request:
+		"""Return the equation request for the editor controller.
+
+		Parameters
+		----------
+		span : Span
+			Half-open source range identifying the affected construct.
+		value : str | None, optional
+			Value to validate, assign or convert.
+
+		Returns
+		-------
+		Request
+			The equation request for the editor controller.
+		"""
 		math = self.context.root_application.preferences.editor_fonts['math']
 		source=self.context.document.text[span.start:span.end] if value is None else value
 		display=len(source)>2 and source[1].isspace() and source[-2].isspace()
 		return self.context.root_application.previews.intern_request(Request(source, self.context.document.context_before(span.start), self.context.root_path, self.context.document_tab.zoom, self.context.editor.winfo_fpixels("1i"), foreground=palette(self.context.editor)["equation_foreground"], background=palette(self.context.editor)["display_equation_background" if display else "equation_background"], math_family=math["family"], math_size=math["size"], math_weight=math["weight"], math_style="italic" if math["slant"] == "italic" else "normal", project_root=getattr(self.context.document_tab,'project_root','')))
 
 	def make_equation(self, master: WritingText, span: Span) -> tk.Widget:
+		"""Make equation.
+
+		Parameters
+		----------
+		master : WritingText
+			Parent Tk widget in the same Tcl interpreter.
+		span : Span
+			Half-open source range identifying the affected construct.
+
+		Returns
+		-------
+		tk.Widget
+			Value produced by the requested operation.
+		"""
 		from tyx.ui.components.equation import InlineEquation
 		if self.context.editing_span == span:
 			self.context.editing_span = None
@@ -207,6 +325,13 @@ class EditorController:
 		return frame
 
 	def finish_draft(self) -> bool:
+		"""Finish the draft.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		if self.context.draft is None:
 			return True
 		answer = messagebox.askyesnocancel("Component edit", "Apply this component and its nested edits before continuing?\nChoose No to discard it and its nested edits.", parent=self.context.root_application)
@@ -219,6 +344,7 @@ class EditorController:
 		return True
 
 	def toggle_source(self) -> None:
+		"""Toggle the source."""
 		if self.context.draft is not None:
 			self.context.source_mode.set(False)
 			self.context.status.set("Apply or cancel the component edit before switching views.")
@@ -233,6 +359,18 @@ class EditorController:
 		self.context.editor.focus_set()
 
 	def insert_text(self, value: str) -> int | None:
+		"""Insert the text.
+
+		Parameters
+		----------
+		value : str
+			Value to validate, assign or convert.
+
+		Returns
+		-------
+		int | None
+			Result of the operation, or None when no value is available.
+		"""
 		if self.context.document.read_only:return None
 		if not self.context.finish_draft():
 			return None
@@ -244,6 +382,18 @@ class EditorController:
 		return start
 
 	def insert_equation(self, display: bool=True) -> str:
+		"""Insert the equation.
+
+		Parameters
+		----------
+		display : bool, optional
+			Whether to enable display for this operation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		if self.context.document.read_only or self.context.document.syntax!='typst':return 'break'
 		value = "$$"
 		start = self.context.insert_text(value)
@@ -265,69 +415,244 @@ class EditorHost:
 	editing: EditorController
 
 	def preview_sources(self) -> Iterator[EditorHost]:
+		"""Preview the sources.
+
+		Yields
+		------
+		EditorHost
+			Successive values produced by this traversal or managed operation.
+		"""
 		if isinstance(self.editor, WritingText): yield from self.editor.preview_sources()
 
 	def refresh_gutter_font(self) -> None:
+		"""Refresh the gutter font."""
 		self.gutter.number_font.configure(**self.document_tab.fonts["text"].actual())
 
 	def layout_pending(self) -> bool:
+		"""Layout the pending.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		return getattr(self.gutter, "pending", None) is not None
 
 	def invalidate_layout(self) -> None:
+		"""Invalidate the layout."""
 		self.gutter.schedule()
 
 	def other_view_draft(self) -> InlineEquation | InlineFigure | InlineCommand | None:
+		"""Return the other view draft for the editor host.
+
+		Returns
+		-------
+		InlineEquation | InlineFigure | InlineCommand | None
+			The other view draft for the editor host.
+		"""
 		return self.editing.other_view_draft()
 
 	def make_component(self, master: WritingText, span: Span) -> tk.Widget:
+		"""Make component.
+
+		Parameters
+		----------
+		master : WritingText
+			Parent Tk widget in the same Tcl interpreter.
+		span : Span
+			Half-open source range identifying the affected construct.
+
+		Returns
+		-------
+		tk.Widget
+			Value produced by the requested operation.
+		"""
 		return self.editing.make_component(master, span)
 
 	def prepare_component(self, widget: tk.Widget, editor: WritingText) -> tk.Widget:
+		"""Prepare the component.
+
+		Parameters
+		----------
+		widget : tk.Widget
+			Widget to configure, inspect or associate with the operation.
+		editor : WritingText
+			Text editor that owns the source-to-display projection.
+
+		Returns
+		-------
+		tk.Widget
+			Value produced by the requested operation.
+		"""
 		return self.editing.prepare_component(widget, editor)
 
 	def open_component(self, span: Span) -> None:
+		"""Open the component.
+
+		Parameters
+		----------
+		span : Span
+			Half-open source range identifying the affected construct.
+		"""
 		return self.editing.open_component(span)
 
 	def open_equation(self, span: Span) -> None:
+		"""Open the equation.
+
+		Parameters
+		----------
+		span : Span
+			Half-open source range identifying the affected construct.
+		"""
 		return self.editing.open_equation(span)
 
 	def cancel_equation(self) -> str:
+		"""Cancel the equation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return self.editing.cancel_equation()
 
 	def sessions(self) -> Iterator[ComponentController]:
+		"""Return the sessions for the editor host.
+
+		Returns
+		-------
+		Iterator[ComponentController]
+			The sessions for the editor host.
+		"""
 		return self.editing.sessions()
 
 	def render_sessions(self) -> Iterator[ComponentController]:
+		"""Render the sessions.
+
+		Returns
+		-------
+		Iterator[ComponentController]
+			Iterator over the requested values.
+		"""
 		return self.editing.render_sessions()
 
 	def focus_widget(self) -> tk.Text:
+		"""Focus the widget.
+
+		Returns
+		-------
+		tk.Text
+			Value produced by the requested operation.
+		"""
 		return self.editing.focus_widget()
 
 	def undo_local(self, redo: bool=False) -> str:
+		"""Undo the local.
+
+		Parameters
+		----------
+		redo : bool, optional
+			Whether to enable redo for this operation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return self.editing.undo_local(redo)
 
 	def insert_blank_figure(self) -> None:
+		"""Insert the blank figure."""
 		return self.editing.insert_blank_figure()
 
 	def navigate_source(self, offset: int, end: int | None=None) -> None:
+		"""Navigate the source.
+
+		Parameters
+		----------
+		offset : int
+			Python character offset in the source text.
+		end : int | None, optional
+			Exclusive end of the affected range.
+		"""
 		return self.editing.navigate_source(offset, end)
 
 	def equation_request(self, span: Span, value: str | None=None) -> Request:
+		"""Return the equation request for the editor host.
+
+		Parameters
+		----------
+		span : Span
+			Half-open source range identifying the affected construct.
+		value : str | None, optional
+			Value to validate, assign or convert.
+
+		Returns
+		-------
+		Request
+			The equation request for the editor host.
+		"""
 		return self.editing.equation_request(span, value)
 
 	def make_equation(self, master: WritingText, span: Span) -> tk.Widget:
+		"""Make equation.
+
+		Parameters
+		----------
+		master : WritingText
+			Parent Tk widget in the same Tcl interpreter.
+		span : Span
+			Half-open source range identifying the affected construct.
+
+		Returns
+		-------
+		tk.Widget
+			Value produced by the requested operation.
+		"""
 		return self.editing.make_equation(master, span)
 
 	def finish_draft(self) -> bool:
+		"""Finish the draft.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		return self.editing.finish_draft()
 
 	def toggle_source(self) -> None:
+		"""Toggle the source."""
 		return self.editing.toggle_source()
 
 	def insert_text(self, value: str) -> int | None:
+		"""Insert the text.
+
+		Parameters
+		----------
+		value : str
+			Value to validate, assign or convert.
+
+		Returns
+		-------
+		int | None
+			Result of the operation, or None when no value is available.
+		"""
 		return self.editing.insert_text(value)
 
 	def insert_equation(self, display: bool=True) -> str:
+		"""Insert the equation.
+
+		Parameters
+		----------
+		display : bool, optional
+			Whether to enable display for this operation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return self.editing.insert_equation(display)
 
 

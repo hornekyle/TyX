@@ -17,6 +17,13 @@ from tyx.ui.themes.irixium import PANEL, FIELD, TAB_BORDER, tab
 
 
 def test_irixium_panels_dialogs_and_build_fields_follow_theme(app: Application) -> None:
+	"""Verify irixium panels dialogs and build fields follow theme.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.style.theme_use('Irixium');app.update()
 	assert app.cget('background')==PANEL
 	assert all(panel.cget('background')==PANEL for panel in app.dock_host.panels.values())
@@ -33,6 +40,13 @@ def test_irixium_panels_dialogs_and_build_fields_follow_theme(app: Application) 
 
 
 def test_build_output_tracks_theme_changes_but_ignores_document_palette(app: Application) -> None:
+	"""Verify build output tracks theme changes but ignores document palette.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.build_panel.dock('bottom',persist=False)
 	app.build_panel.set_output('Build output stays intact\n')
 	for theme in ('Irixium','BeOS','clam','Irixium'):
@@ -50,6 +64,13 @@ def test_build_output_tracks_theme_changes_but_ignores_document_palette(app: App
 
 
 def test_tall_irixium_tabs_have_fixed_cap_and_uniform_vertical_tiling_band(app: Application) -> None:
+	"""Verify tall irixium tabs have fixed cap and uniform vertical tiling band.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.style.theme_use('Irixium');app.deiconify()
 	large=font.Font(root=app,family='sans',size=34)
 	app.style.configure('Tall.TNotebook.Tab',font=large,padding=(8,4))

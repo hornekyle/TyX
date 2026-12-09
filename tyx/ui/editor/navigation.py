@@ -22,6 +22,18 @@ def move_text_word(text: tk.Text, direction: int, select: bool=False) -> None:
 	anchor=(selection[1] if cursor==selection[0] else selection[0]) if selection else cursor
 	offset=(selection[0] if direction<0 else selection[1]) if selection and not select else word_offset(source,cursor,direction)
 	def index(position: int) -> str:
+		"""Index the move text word.
+
+		Parameters
+		----------
+		position : int
+			Position at which the operation applies.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		length=int(text.tk.call('string','length',source[:position]))
 		return f'1.0+{length}c'
 	text.edit_separator()

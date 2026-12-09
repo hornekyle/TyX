@@ -48,6 +48,15 @@ class AutoFitText:
 	"""
 
 	def __init__(self, widget: tk.Widget, on_resize: Callable[..., None]) -> None:
+		"""Initialize the auto fit text.
+
+		Parameters
+		----------
+		widget : tk.Widget
+			Widget to configure, inspect or associate with the operation.
+		on_resize : Callable[..., None]
+			On resize used by this operation.
+		"""
 		self.widget, self.on_resize = widget, on_resize
 		self.timer = None
 		self.closed = False

@@ -35,6 +35,13 @@ class FileController:
 	"""Coordinate document I/O, disk review and recent-file actions."""
 
 	def __init__(self, app: Application) -> None:
+		"""Initialize the file controller.
+
+		Parameters
+		----------
+		app : Application
+			Application or editor controller that owns the operation.
+		"""
 		self.app = app
 		self.observer = None
 		from tyx.ui.controllers.archives import ArchiveController
@@ -42,10 +49,12 @@ class FileController:
 		self.type_openers: dict[str,Callable[[Path],DocumentTab | None]] = {'typz':self.archives.open,'lyx':self.import_lyx_path,'pdf':self.open_pdf,'image':self.open_image,'markdown':self.open_markdown}
 
 	def start_watching(self) -> None:
+		"""Start the watching."""
 		from tyx.ui.controllers.external_files import ExternalFiles
 		self.observer = ExternalFiles(self.app)
 
 	def close(self) -> None:
+		"""Close the file controller and release its resources."""
 		if self.observer is not None: self.observer.close()
 
 	def refresh_recent_menu(self) -> None:
@@ -63,6 +72,13 @@ class FileController:
 		self.app.file_menu.entryconfigure('Open Recent', state='normal' if self.app.preferences.recent_file_limit else 'disabled')
 
 	def store_recent_files(self, files: list[str]) -> None:
+		"""Store the recent files.
+
+		Parameters
+		----------
+		files : list[str]
+			Files used by this operation.
+		"""
 		try: self.app.preferences.update(workspace=replace(self.app.preferences.snapshot().workspace, recent_files=files))
 		except OSError as error:
 			# A settings failure must not turn a successful open/save into a failure.
@@ -71,6 +87,13 @@ class FileController:
 		self.app.refresh_recent_menu()
 
 	def remember_file(self, path: str | Path | None) -> None:
+		"""Remember the file.
+
+		Parameters
+		----------
+		path : str | Path | None
+			Filesystem path of the file or directory being processed.
+		"""
 		if self.app.builds.is_generated(Path(path) if path is not None else None):return
 		project=self.archives.project_for(Path(path)) if path is not None else None
 		if project is not None:path=project.path
@@ -81,12 +104,32 @@ class FileController:
 		if files != self.app.preferences.recent_files: self.app.store_recent_files(files)
 
 	def clear_recent_files(self) -> None:
+		"""Clear the recent files."""
 		self.app.store_recent_files([])
 
 	def confirm_discard(self) -> bool:
+		"""Return the confirm discard for the file controller.
+
+		Returns
+		-------
+		bool
+			The confirm discard for the file controller.
+		"""
 		return self.app.confirm_document(self.app.active_tab)
 
 	def confirm_document(self,owner: DocumentTab) -> bool:
+		"""Return the confirm document for the file controller.
+
+		Parameters
+		----------
+		owner : DocumentTab
+			Object whose resource use is registered or being updated.
+
+		Returns
+		-------
+		bool
+			The confirm document for the file controller.
+		"""
 		if not owner.finish_draft():return False
 		if not owner.document.dirty:return True
 		name=owner.session.suggested_name
@@ -94,13 +137,26 @@ class FileController:
 		return self.app.save_document(owner) if answer else answer is False
 
 	def open(self) -> str:
+		"""Open the file controller.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		from tyx.ui.dialogs import files as filedialog
 		path = filedialog.askopenfilename(parent=self.app,title='Open document',initialdir=self.app.root_path,filetypes=open_file_filters())
 		if path: self.app.open_path(path)
 		return 'break'
 
 	def import_lyx(self) -> str:
-		"""Choose a native LyX file and open an unsaved Typst conversion."""
+		"""Choose a native LyX file and open an unsaved Typst conversion.
+
+		Returns
+		-------
+		str
+			Imported document tab, or None if import is cancelled or fails.
+		"""
 		from tyx.ui.dialogs import files as filedialog
 		path=filedialog.askopenfilename(parent=self.app,title='Import LyX document',initialdir=self.app.root_path,filetypes=[('LyX documents','*.lyx'),('All files','*')])
 		if path:self.import_lyx_path(Path(path))
@@ -134,6 +190,22 @@ class FileController:
 		return self.app.active_tab
 
 	def open_path(self,path: str | Path | None,project_entry: pathlib.Path|None=None,document: Document | None=None) -> DocumentTab | None:
+		"""Open the path.
+
+		Parameters
+		----------
+		path : str | Path | None
+			Filesystem path of the file or directory being processed.
+		project_entry : pathlib.Path | None, optional
+			Project entry used by this operation.
+		document : Document | None, optional
+			Source document or shared document model.
+
+		Returns
+		-------
+		DocumentTab | None
+			Result of the operation, or None when no value is available.
+		"""
 		try:path = Path(path).resolve()
 		except (OSError,ValueError,RuntimeError) as error:
 			if self.app._startup_splash is not None:self.app._startup_splash.close()
@@ -187,6 +259,18 @@ class FileController:
 		return tab
 
 	def open_pdf(self, path: Path) -> DocumentTab | None:
+		"""Open the PDF.
+
+		Parameters
+		----------
+		path : Path
+			Filesystem path of the file or directory being processed.
+
+		Returns
+		-------
+		DocumentTab | None
+			Result of the operation, or None when no value is available.
+		"""
 		from importlib.util import find_spec
 		if find_spec('pymupdf') is None:
 			messagebox.showerror('Cannot open PDF','Install PyMuPDF in the Python environment running TyX.',parent=self.app);return None
@@ -197,6 +281,26 @@ class FileController:
 		return tab
 
 	def attach_document(self, document: Document, kind: str, backend: ViewerBackend | None=None, *, project_entry: Path | None=None, import_source: Path | None=None) -> DocumentTab:
+		"""Attach the document.
+
+		Parameters
+		----------
+		document : Document
+			Source document or shared document model.
+		kind : str
+			Category identifying the source construct or requested operation.
+		backend : ViewerBackend | None, optional
+			Backend used by this operation.
+		project_entry : Path | None, optional
+			Project entry used by this operation.
+		import_source : Path | None, optional
+			Import source used by this operation.
+
+		Returns
+		-------
+		DocumentTab
+			Value produced by the requested operation.
+		"""
 		from tyx.application.documents import DocumentSession
 		from tyx.ui.workspace.factory import create_view
 		active=self.app.active_tab
@@ -253,6 +357,18 @@ class FileController:
 		return tab
 
 	def open_markdown(self, path: Path) -> DocumentTab | None:
+		"""Open the markdown.
+
+		Parameters
+		----------
+		path : Path
+			Filesystem path of the file or directory being processed.
+
+		Returns
+		-------
+		DocumentTab | None
+			Result of the operation, or None when no value is available.
+		"""
 		from tyx.core.markdown.document import MarkdownDocument
 		try:document=MarkdownDocument.load(path,self.app.inline_commands)
 		except (OSError,ValueError) as error:
@@ -262,6 +378,15 @@ class FileController:
 		return tab
 
 	def set_external_change(self,tab: DocumentTab,snapshot: tyx.ui.controllers.external_files.DiskSnapshot|None) -> None:
+		"""Set the external change.
+
+		Parameters
+		----------
+		tab : DocumentTab
+			Document tab affected by the operation.
+		snapshot : tyx.ui.controllers.external_files.DiskSnapshot | None
+			Captured immutable state to read, compare or restore.
+		"""
 		tab.external_change=snapshot
 		for view in tab.views:
 			if snapshot is None:view.external_banner.pack_forget()
@@ -277,6 +402,13 @@ class FileController:
 		self.app.update_tab_titles()
 
 	def external_file_changed(self,snapshot: tyx.ui.controllers.external_files.DiskSnapshot) -> None:
+		"""Handle changes to the external file.
+
+		Parameters
+		----------
+		snapshot : tyx.ui.controllers.external_files.DiskSnapshot
+			Captured immutable state to read, compare or restore.
+		"""
 		tab=next((tab for tab in self.app.tabs if tab.document.path==snapshot.path),None)
 		if tab is not None:
 			if snapshot.data is not None and snapshot.data==tab.document.original_bytes:
@@ -293,6 +425,18 @@ class FileController:
 			self.app.refresh_index()
 
 	def can_review_disk(self,tab: DocumentTab) -> bool:
+		"""Report whether the current state allows review disk.
+
+		Parameters
+		----------
+		tab : DocumentTab
+			Document tab affected by the operation.
+
+		Returns
+		-------
+		bool
+			Whether the current state allows review disk.
+		"""
 		window=tab.external_review_window
 		if window is not None and window.winfo_exists():
 			window.lift();self.app.status.set('Finish the open disk review first.');return False
@@ -303,6 +447,17 @@ class FileController:
 		return True
 
 	def apply_disk_version(self,tab: DocumentTab,snapshot: tyx.ui.controllers.external_files.DiskSnapshot,text: str | None=None) -> None:
+		"""Apply the disk version.
+
+		Parameters
+		----------
+		tab : DocumentTab
+			Document tab affected by the operation.
+		snapshot : tyx.ui.controllers.external_files.DiskSnapshot
+			Captured immutable state to read, compare or restore.
+		text : str | None, optional
+			Text to inspect, display or transform.
+		"""
 		target=self.app.active_view if tab is self.app.active_tab else tab
 		cursor=target.editor.source_offset('insert');view=target.editor.yview()
 		tab.document.use_disk_version(snapshot.data,text)
@@ -313,6 +468,13 @@ class FileController:
 		self.app.status.set('Reloaded disk version (Undo restores prior editor text).' if text is None else 'Merged text applied to editor. Save to write it to disk.')
 
 	def review_disk(self,tab: DocumentTab) -> None:
+		"""Review the disk.
+
+		Parameters
+		----------
+		tab : DocumentTab
+			Document tab affected by the operation.
+		"""
 		if tab.session.backend is not None:tab.session.backend.reload();return
 		if tab.external_review_window is not None and tab.external_review_window.winfo_exists():
 			tab.external_review_window.lift();return
@@ -320,6 +482,13 @@ class FileController:
 		tab.external_review_pending=True
 		self.app.activate_tab(tab)
 		def ready(snapshot: tyx.ui.controllers.external_files.DiskSnapshot) -> None:
+			"""Open external-change review after the disk snapshot is ready.
+
+			Parameters
+			----------
+			snapshot : tyx.ui.controllers.external_files.DiskSnapshot
+				Captured immutable state to read, compare or restore.
+			"""
 			tab.external_review_pending=False
 			if snapshot.error or snapshot.missing:
 				self.app.set_external_change(tab,snapshot);self.app.status.set(snapshot.error or 'The disk file is missing. Use Save As or Recreate File.');return
@@ -331,9 +500,23 @@ class FileController:
 		self.app.external_files.read(tab,ready)
 
 	def reload_disk(self,tab: DocumentTab) -> None:
+		"""Reload the disk.
+
+		Parameters
+		----------
+		tab : DocumentTab
+			Document tab affected by the operation.
+		"""
 		if tab.session.backend is not None:tab.session.backend.reload();return
 		if not self.app.can_review_disk(tab):return
 		def ready(snapshot: tyx.ui.controllers.external_files.DiskSnapshot) -> None:
+			"""Apply a completed disk reload to its still-active document.
+
+			Parameters
+			----------
+			snapshot : tyx.ui.controllers.external_files.DiskSnapshot
+				Captured immutable state to read, compare or restore.
+			"""
 			if not self.app.can_review_disk(tab):return
 			if snapshot.error or snapshot.missing:
 				self.app.set_external_change(tab,snapshot);return
@@ -342,6 +525,13 @@ class FileController:
 			revision=tab.document.revision
 			if not messagebox.askyesno('Reload from disk','Replace your unsaved editor text with the disk version? Undo can restore your text.',parent=self.app):return
 			def verified(latest: DiskSnapshot) -> None:
+				"""Apply the reload after checking that its disk revision is current.
+
+				Parameters
+				----------
+				latest : DiskSnapshot
+					Latest used by this operation.
+				"""
 				if not self.app.can_review_disk(tab):return
 				if latest.error or latest.missing or latest.data!=snapshot.data or tab.document.revision!=revision:
 					self.app.set_external_change(tab,latest);self.app.status.set('The file or editor changed again. Review before reloading.');return
@@ -350,8 +540,22 @@ class FileController:
 		self.app.external_files.read(tab,ready)
 
 	def recreate_disk(self,tab: DocumentTab) -> None:
+		"""Recreate the disk.
+
+		Parameters
+		----------
+		tab : DocumentTab
+			Document tab affected by the operation.
+		"""
 		if not self.app.can_review_disk(tab):return
 		def ready(snapshot: tyx.ui.controllers.external_files.DiskSnapshot) -> None:
+			"""Recreate the missing file after the asynchronous disk check.
+
+			Parameters
+			----------
+			snapshot : tyx.ui.controllers.external_files.DiskSnapshot
+				Captured immutable state to read, compare or restore.
+			"""
 			if not self.app.can_review_disk(tab):return
 			if not snapshot.missing:
 				self.app.external_file_changed(snapshot);self.app.status.set('The file is available again. Review its disk version before saving.');return
@@ -362,9 +566,28 @@ class FileController:
 		self.app.external_files.read(tab,ready)
 
 	def load_path(self,path: str | Path | None) -> DocumentTab | None:
+		"""Load the path.
+
+		Parameters
+		----------
+		path : str | Path | None
+			Filesystem path of the file or directory being processed.
+
+		Returns
+		-------
+		DocumentTab | None
+			Result of the operation, or None when no value is available.
+		"""
 		return self.app.open_path(path)
 
 	def save_all(self) -> bool:
+		"""Save the all.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		for owner in list(self.app.tabs):
 			if not owner.finish_draft():return False
 			if owner.document.dirty or owner is self.app.active_tab and owner.document.path is None and (owner.document.text or not self.archives.projects):
@@ -375,6 +598,18 @@ class FileController:
 		return True
 
 	def save_document(self,owner: DocumentTab) -> bool:
+		"""Save the document.
+
+		Parameters
+		----------
+		owner : DocumentTab
+			Object whose resource use is registered or being updated.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		if owner.document.read_only:return True
 		if not owner.finish_draft():return False
 		if owner.session.archive is not None:return self.archives.save(owner.session.archive)
@@ -386,9 +621,23 @@ class FileController:
 		return self.app.save_tab_to(owner,path) if path else False
 
 	def save(self) -> bool:
+		"""Save the file controller.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		return self.app.save_document(self.app.active_tab)
 
 	def save_as(self) -> bool:
+		"""Save the as.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		if self.app.document.read_only:return False
 		if self.app.active_tab.session.archive is not None:return self.archives.save_as(self.app.active_tab.session.archive)
 		if not self.app.finish_draft():
@@ -400,9 +649,35 @@ class FileController:
 		return self.app.save_to(path) if path else False
 
 	def save_to(self,path: str | Path | None) -> bool:
+		"""Save the to.
+
+		Parameters
+		----------
+		path : str | Path | None
+			Destination path for the generated or saved file.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		return self.app.save_tab_to(self.app.active_tab,path)
 
 	def save_tab_to(self,owner: DocumentTab,path: str | Path | None) -> bool:
+		"""Save the tab to.
+
+		Parameters
+		----------
+		owner : DocumentTab
+			Object whose resource use is registered or being updated.
+		path : str | Path | None
+			Destination path for the generated or saved file.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		if owner.document.read_only:return False
 		if owner.session.archive is not None:return self.archives.save(owner.session.archive,Path(path) if path and Path(path).suffix.lower()=='.typz' else None)
 		try:

@@ -64,6 +64,17 @@ class Index:
 	emphasis_toggle=True
 
 	def __init__(self, source: str, inline_commands: Iterable[str]=(), *, code: bool=False) -> None:
+		"""Initialize the index.
+
+		Parameters
+		----------
+		source : str
+			Source text or source resource consumed by the operation.
+		inline_commands : Iterable[str], optional
+			Inline commands used by this operation.
+		code : bool, optional
+			Source code to inspect, translate or render.
+		"""
 		self._styled_runs: tuple[str,tuple[tuple[int,int,str],...]] | None=None
 		self.source = source
 		self.inline_commands = frozenset(inline_commands)
@@ -105,12 +116,32 @@ class Index:
 				end = span.end
 
 	def _raw_span(self, start: int, end: int) -> None:
+		"""Recognize a raw-text span beginning at the requested source offset.
+
+		Parameters
+		----------
+		start : int
+			Inclusive start of the affected range.
+		end : int
+			Exclusive end of the affected range.
+		"""
 		count = 0
 		while start+count < len(self.source) and self.source[start+count] == '`': count += 1
 		kind = 'raw_block' if count >= 3 and '\n' in self.source[start:end] else 'raw_inline'
 		self.raw.append(Span(start, end, kind))
 
 	def _scan(self, start: int, stop: int, top: bool) -> None:
+		"""Index syntax, components and navigation targets in the source.
+
+		Parameters
+		----------
+		start : int
+			Inclusive start of the affected range.
+		stop : int
+			Stop used by this operation.
+		top : bool
+			Upper boundary of the affected display region.
+		"""
 		s, i = self.source, start
 		markers: list[tuple[str, int]] = []
 		while i < stop:
@@ -248,6 +279,19 @@ class Index:
 			i += 1
 
 	def _scan_code(self, start: int, stop: int, references: bool=True, content_style: str | None=None) -> None:
+		"""Scan a Typst code region while respecting protected literals.
+
+		Parameters
+		----------
+		start : int
+			Inclusive start of the affected range.
+		stop : int
+			Stop used by this operation.
+		references : bool, optional
+			Whether to enable references for this operation.
+		content_style : str | None, optional
+			Content style used by this operation.
+		"""
 		self.spell_suppressed+=1
 		try:self._scan_code_inner(start,stop,references,content_style)
 		finally:self.spell_suppressed-=1
@@ -310,6 +354,13 @@ class Index:
 				i += 1
 
 	def _target(self, span: Span) -> None:
+		"""Record a label or reference as a navigation target.
+
+		Parameters
+		----------
+		span : Span
+			Half-open source range identifying the affected construct.
+		"""
 		j = span.end
 		while j < len(self.source) and self.source[j].isspace():
 			j += 1
@@ -348,6 +399,14 @@ class Index:
 
 	@property
 	def problems(self) -> tuple[list[str], list[str]]:
+		"""Report malformed source constructs recognized by the syntax index.
+
+		Returns
+		-------
+		tuple[list[str], list[str]]
+			Collected values in the order and structure defined by this
+			operation.
+		"""
 		names = [label.name for label in self.labels]
 		duplicates = duplicate_names(names)
 		missing = sorted({ref.name for ref in self.references} - set(names))

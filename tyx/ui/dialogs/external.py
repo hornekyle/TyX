@@ -22,6 +22,17 @@ from tyx.ui.dialogs.merge_choices import MergeChoices
 class ExternalReview(ModalDialog):
 	shortcut_context="dialog"
 	def __init__(self,app: tyx.ui.app.Application,tab: tyx.ui.workspace.view.DocumentTab,snapshot: tyx.ui.controllers.external_files.DiskSnapshot) -> None:
+		"""Initialize the external review.
+
+		Parameters
+		----------
+		app : tyx.ui.app.Application
+			Application or editor controller that owns the operation.
+		tab : tyx.ui.workspace.view.DocumentTab
+			Document tab affected by the operation.
+		snapshot : tyx.ui.controllers.external_files.DiskSnapshot
+			Captured immutable state to read, compare or restore.
+		"""
 		super().__init__(app,f'External changes — {snapshot.path.name}')
 		self.app = app; self.tab = tab; self.document = tab.document; self.revision = tab.document.revision
 		self.snapshot = snapshot; self.busy = False
@@ -46,6 +57,22 @@ class ExternalReview(ModalDialog):
 		self.initial_focus = self.apply_button
 
 	def source_box(self,parent: ttk.Misc,title: str,editable: bool) -> tk.Text:
+		"""Return the source box for the external review.
+
+		Parameters
+		----------
+		parent : ttk.Misc
+			Parent widget or controller that owns the created resource.
+		title : str
+			Title shown for the dialog, document or navigation item.
+		editable : bool
+			Whether to enable editable for this operation.
+
+		Returns
+		-------
+		tk.Text
+			The source box for the external review.
+		"""
 		frame=ttk.LabelFrame(parent,text=title,padding=2)
 		if isinstance(parent,ttk.PanedWindow):parent.add(frame,weight=1)
 		else:frame.pack(fill='both',expand=True)
@@ -65,10 +92,32 @@ class ExternalReview(ModalDialog):
 		return text
 
 	def replace(self,widget: tk.Text,value: str,editable: bool=False) -> None:
+		"""Replace the external review.
+
+		Parameters
+		----------
+		widget : tk.Text
+			Widget to configure, inspect or associate with the operation.
+		value : str
+			Value to validate, assign or convert.
+		editable : bool, optional
+			Whether to enable editable for this operation.
+		"""
 		widget.configure(state='normal');widget.delete('1.0','end');widget.insert('1.0',value)
 		widget.edit_reset();widget.configure(state='normal' if editable else 'disabled')
 
 	def present(self,base: str,mine: str,snapshot: tyx.ui.controllers.external_files.DiskSnapshot) -> None:
+		"""Populate the external-change dialog with its current comparison.
+
+		Parameters
+		----------
+		base : str
+			Base used by this operation.
+		mine : str
+			Mine used by this operation.
+		snapshot : tyx.ui.controllers.external_files.DiskSnapshot
+			Captured immutable state to read, compare or restore.
+		"""
 		self.snapshot=snapshot
 		parts=merge_parts(base,mine,snapshot.text);count=sum(part.conflicts for part in parts)
 		for widget,value in ((self.base,base),(self.mine,mine),(self.disk,snapshot.text)):
@@ -78,14 +127,29 @@ class ExternalReview(ModalDialog):
 		self.message.configure(text=f'{count} overlapping change(s) marked in Merge. Resolve the markers before applying.' if count else 'Independent changes have been combined in Merge. Review the result before applying.')
 
 	def set_busy(self,value: bool) -> None:
+		"""Set the busy.
+
+		Parameters
+		----------
+		value : bool
+			Value to validate, assign or convert.
+		"""
 		self.busy=value
 		self.choices.set_busy(value)
 		for button in (self.apply_button,self.refresh_button):button.state(['disabled'] if value else ['!disabled'])
 
 	def refresh_disk(self) -> None:
+		"""Refresh the disk."""
 		if self.busy:return
 		self.set_busy(True)
 		def ready(snapshot: tyx.ui.controllers.external_files.DiskSnapshot) -> None:
+			"""Refresh the comparison after the new disk snapshot is available.
+
+			Parameters
+			----------
+			snapshot : tyx.ui.controllers.external_files.DiskSnapshot
+				Captured immutable state to read, compare or restore.
+			"""
 			if not self.winfo_exists():return
 			self.set_busy(False)
 			if snapshot.path!=self.snapshot.path:
@@ -97,17 +161,26 @@ class ExternalReview(ModalDialog):
 		self.app.external_files.read(self.tab,ready)
 
 	def destroy(self) -> None:
+		"""Destroy the external review and release its resources."""
 		if hasattr(self,'choices'):self.choices.close()
 		if hasattr(self,'comparison'):self.comparison.close()
 		super().destroy()
 
 	def accept(self) -> None:
+		"""Confirm the current external review selection."""
 		if self.busy:return
 		value=self.merged.get('1.0','end-1c')
 		if has_conflicts(value):
 			self.book.select(1);self.message.configure(text='Resolve the conflict markers in Merge before applying.');return
 		self.set_busy(True)
 		def ready(snapshot: tyx.ui.controllers.external_files.DiskSnapshot) -> None:
+			"""Apply the selected review outcome after the disk check finishes.
+
+			Parameters
+			----------
+			snapshot : tyx.ui.controllers.external_files.DiskSnapshot
+				Captured immutable state to read, compare or restore.
+			"""
 			if not self.winfo_exists():return
 			self.set_busy(False)
 			if snapshot.error or snapshot.missing or snapshot.data!=self.snapshot.data or snapshot.path!=self.snapshot.path:

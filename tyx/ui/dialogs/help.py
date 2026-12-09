@@ -38,9 +38,31 @@ class HelpBook:
 	"""
 
 	def __init__(self, root: pathlib.Path|None=None) -> None:
+		"""Initialize the help book.
+
+		Parameters
+		----------
+		root : pathlib.Path | None, optional
+			Root directory or owning application for this operation.
+		"""
 		self.root = root if root is not None else files('tyx').joinpath('docs')
 
 	def resolve(self, current: str, target: str) -> tuple[str, str]:
+		"""Resolve the help book.
+
+		Parameters
+		----------
+		current : str
+			Current used by this operation.
+		target : str
+			Destination or indexed target for the operation.
+
+		Returns
+		-------
+		tuple[str, str]
+			Collected values in the order and structure defined by this
+			operation.
+		"""
 		link = urlsplit(target)
 		if link.scheme or link.netloc:
 			raise ValueError('This link is outside the bundled instructions.')
@@ -52,6 +74,18 @@ class HelpBook:
 		return path, unquote(link.fragment)
 
 	def read(self, path: str) -> str:
+		"""Read the help book.
+
+		Parameters
+		----------
+		path : str
+			Filesystem path of the file or directory being processed.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return self.root.joinpath(*path.split('/')).read_text(encoding='utf-8')
 
 	def navigation(self, page: str='instructions.md', seen: set[str] | None=None) -> HelpNavigation | None:
@@ -101,6 +135,15 @@ class MarkdownWindow(tk.Toplevel):
 	shortcut_context = 'help'
 
 	def __init__(self, app: tyx.ui.app.Application, book: HelpBook | None=None) -> None:
+		"""Initialize the markdown window.
+
+		Parameters
+		----------
+		app : tyx.ui.app.Application
+			Application or editor controller that owns the operation.
+		book : HelpBook | None, optional
+			Book used by this operation.
+		"""
 		super().__init__(app)
 		from tyx.ui.themes.surfaces import register_surface
 		register_surface(self)
@@ -154,6 +197,15 @@ class MarkdownWindow(tk.Toplevel):
 		app.shortcuts.install(self.text)
 
 	def add_navigation(self, parent: str, node: tuple[str, str, list[HelpSection], list[tuple[str, str, list[HelpSection], list[Any]]]]) -> None:
+		"""Add the navigation.
+
+		Parameters
+		----------
+		parent : str
+			Parent widget or controller that owns the created resource.
+		node : tuple[str, str, list[HelpSection], list[tuple[str, str, list[HelpSection], list[object]]]]
+			Parsed syntax node to inspect or translate.
+		"""
 		if node is None:
 			return
 		page, title, headings, children = node
@@ -173,6 +225,13 @@ class MarkdownWindow(tk.Toplevel):
 			self.add_navigation(root, child)
 
 	def select_section(self, event: tk.Event | None=None) -> None:
+		"""Select the section.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.selecting:
 			return
 		selection = self.tree.selection()
@@ -182,6 +241,22 @@ class MarkdownWindow(tk.Toplevel):
 				self.open_page(page, fragment)
 
 	def open_page(self, page: str, fragment: str='', history: bool=True) -> bool:
+		"""Open the page.
+
+		Parameters
+		----------
+		page : str
+			Page number or page object to display or inspect.
+		fragment : str, optional
+			Fragment used by this operation.
+		history : bool, optional
+			Whether to enable history for this operation.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		try:
 			markdown = self.book.read(page)
 		except (OSError, ValueError) as error:
@@ -215,12 +290,21 @@ class MarkdownWindow(tk.Toplevel):
 		return True
 
 	def back(self) -> None:
+		"""Navigate to the previous help-page history entry."""
 		self.move_history(-1)
 
 	def forward(self) -> None:
+		"""Navigate to the next help-page history entry."""
 		self.move_history(1)
 
 	def move_history(self, direction: int) -> None:
+		"""Move the history.
+
+		Parameters
+		----------
+		direction : int
+			Direction of traversal, movement or replay.
+		"""
 		index = self.history_index+direction
 		if not 0 <= index < len(self.history):
 			return
@@ -234,6 +318,13 @@ class MarkdownWindow(tk.Toplevel):
 		self.text.yview_moveto(position)
 
 	def follow(self, target: str) -> None:
+		"""Follow the markdown window.
+
+		Parameters
+		----------
+		target : str
+			Destination or indexed target for the operation.
+		"""
 		try:
 			if urlsplit(target).scheme in ('http', 'https', 'mailto'):
 				if not webbrowser.open(target):self.message.set('No web browser could open this link.')
@@ -245,10 +336,18 @@ class MarkdownWindow(tk.Toplevel):
 		self.open_page(page, fragment)
 
 	def render(self, markdown: str) -> None:
+		"""Render the markdown window.
+
+		Parameters
+		----------
+		markdown : str
+			Markdown used by this operation.
+		"""
 		self.renderer.render(markdown)
 		self.anchors=self.renderer.anchors
 		self.links=self.renderer.links
 
 	def destroy(self) -> None:
+		"""Destroy the markdown window and release its resources."""
 		super().destroy()
 		self.fonts.clear()

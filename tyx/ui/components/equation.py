@@ -34,6 +34,17 @@ class InlineEquation(ttk.Frame):
 	"""
 
 	def __init__(self, master: tk.Misc, app: EditorContext, span: Span) -> None:
+		"""Initialize the inline equation.
+
+		Parameters
+		----------
+		master : tk.Misc
+			Parent Tk widget in the same Tcl interpreter.
+		app : EditorContext
+			Application or editor controller that owns the operation.
+		span : Span
+			Half-open source range identifying the affected construct.
+		"""
 		super().__init__(master, padding=3, relief="groove")
 		self.app, self.span = app, span
 		value = app.document.text[span.start:span.end]
@@ -86,10 +97,18 @@ class InlineEquation(ttk.Frame):
 			self.timer = self.after(150, self.request_preview)
 
 	def schedule_layout(self, event: tk.Event | None=None) -> None:
+		"""Schedule the layout.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.layout_timer is None:
 			self.layout_timer = self.after_idle(self.fit_to_editor)
 
 	def fit_to_editor(self) -> None:
+		"""Fit the to editor."""
 		self.layout_timer = None
 		available = component_content_width(self.master,self)
 		fill='x' if self.display_equation else 'none'
@@ -134,6 +153,7 @@ class InlineEquation(ttk.Frame):
 		highlight_raw(self.code,value,index)
 
 	def update_width_mode(self) -> None:
+		"""Update the width mode."""
 		value = self.value
 		index = self.source_index(value)
 		if len(index.equations) != 1 or index.equations[0].start != 0 or index.equations[0].end != len(value):
@@ -146,6 +166,13 @@ class InlineEquation(ttk.Frame):
 		self.schedule_layout()
 
 	def modified(self, event: tk.Event | None=None) -> None:
+		"""Handle edits to the current source field.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.code.edit_modified():
 			self.code.edit_modified(False)
 			# The displayed result remains owned while the edited source waits
@@ -156,6 +183,13 @@ class InlineEquation(ttk.Frame):
 
 	@property
 	def value(self) -> str:
+		"""Return the value for the inline equation.
+
+		Returns
+		-------
+		str
+			The value for the inline equation.
+		"""
 		return self.code.get("1.0", "end-1c")
 
 	def use_cached_preview(self, request: Request) -> bool:
@@ -177,6 +211,7 @@ class InlineEquation(ttk.Frame):
 		return True
 
 	def request_preview(self) -> None:
+		"""Request the preview."""
 		if self.code.edit_modified():self.modified()
 		if self.timer is not None:self.after_cancel(self.timer)
 		self.timer = None
@@ -198,6 +233,13 @@ class InlineEquation(ttk.Frame):
 		self.app.queue_rendering()
 
 	def apply(self) -> str:
+		"""Apply the inline equation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		if self.timer:
 			self.after_cancel(self.timer)
 			self.request_preview()
@@ -215,6 +257,7 @@ class InlineEquation(ttk.Frame):
 		return "break"
 
 	def focus_editor(self) -> None:
+		"""Focus the editor."""
 		self.app.root_application.last_session = self.app
 		self.code.focus_set()
 		self.code.mark_set("insert", "1.1" if self.value=="$$" else "end-1c")
@@ -222,6 +265,7 @@ class InlineEquation(ttk.Frame):
 		root.queue_reveal(self.code)
 
 	def destroy(self) -> None:
+		"""Destroy the inline equation and release its resources."""
 		if self.layout_timer is not None:
 			self.after_cancel(self.layout_timer)
 			self.layout_timer = None

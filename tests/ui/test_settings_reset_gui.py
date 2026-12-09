@@ -13,6 +13,13 @@ if TYPE_CHECKING:
 
 
 def customize(dialog: PreferencesDialog) -> None:
+	"""Return the customize for the settings reset GUI.
+
+	Parameters
+	----------
+	dialog : PreferencesDialog
+		Test case dialog supplied to this regression check.
+	"""
 	before=dialog.app.preferences.snapshot()
 	custom=replace(before,appearance=replace(before.appearance,theme='clam',toolbar_display='text',editor_background='#123456',editor_colors=dict(before.appearance.editor_colors,background='#123456')),
 		editing=replace(before.editing,inline_commands=('note',),tab_width=4),
@@ -22,11 +29,36 @@ def customize(dialog: PreferencesDialog) -> None:
 
 
 def test_declining_reset_changes_no_saved_or_pending_settings(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify declining reset changes no saved or pending settings.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	dialog=PreferencesDialog(app,page='Configuration Files');customize(dialog)
 	dialog.background.set('#abcdef');dialog.commands.insert('end','\nunsaved')
 	before=app.preferences.snapshot();draft=dialog.commands.get('1.0','end-1c')
 	files={item.path:item.path.read_bytes() for item in app.preferences.configuration_files()};prompts=[]
 	def decline(title: str,text: str,**kwargs: object) -> bool:
+		"""Return the decline for the settings reset GUI.
+
+		Parameters
+		----------
+		title : str
+			Title shown for the dialog, document or navigation item.
+		text : str
+			Text to inspect, display or transform.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		bool
+			The decline for the settings reset GUI.
+		"""
 		prompts.append((title,text,kwargs));return False
 	monkeypatch.setattr('tyx.ui.dialogs.settings_transfer.messagebox.askyesno',decline)
 	dialog.transfer.reset_settings()
@@ -36,6 +68,15 @@ def test_declining_reset_changes_no_saved_or_pending_settings(app: Application,m
 
 
 def test_confirmed_reset_persists_defaults_and_keeps_documents(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify confirmed reset persists defaults and keeps documents.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify();set_document(app,'= Keep document\nText and $x$.')
 	dialog=PreferencesDialog(app,page='Configuration Files');customize(dialog)
 	document=app.document;source=document.text;tabs=tuple(app.tabs)
@@ -57,6 +98,15 @@ def test_confirmed_reset_persists_defaults_and_keeps_documents(app: Application,
 
 
 def test_create_and_delete_first_build_configuration_after_reset(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify create and delete first build configuration after reset.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	dialog=PreferencesDialog(app,page='Build');editor=dialog.build_profiles
 	assert not editor.profiles
 	monkeypatch.setattr('tyx.ui.dialogs.build_profiles.simpledialog.askstring',lambda *args,**kwargs:'First')

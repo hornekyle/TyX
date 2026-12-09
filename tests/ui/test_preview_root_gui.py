@@ -15,6 +15,15 @@ from tyx.settings.preferences import Preferences
 
 
 def test_open_document_resolves_sibling_assets_within_selected_project_root(app: Application,tmp_path: Path) -> None:
+	"""Verify open document resolves sibling assets within selected project root.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from PIL import Image
 	project=tmp_path/'Project';notes=project/'Notes';assets=project/'Assets';modules=project/'Modules'
 	for folder in (notes,assets,modules):folder.mkdir(parents=True)
@@ -35,6 +44,17 @@ def test_open_document_resolves_sibling_assets_within_selected_project_root(app:
 
 
 def test_preview_root_browse_persistence_and_rerender(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify preview root browse persistence and rerender.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	first=tmp_path/'Project';second=tmp_path
 	notes=first/'Notes';notes.mkdir(parents=True)
 	for folder,size in ((first,10),(second,30)):
@@ -65,6 +85,17 @@ def test_preview_root_browse_persistence_and_rerender(app: Application,tmp_path:
 
 
 def test_build_only_changes_do_not_invalidate_figure_preview(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify build only changes do not invalidate figure preview.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	calls=[]
 	monkeypatch.setattr(app,'refresh_figure_previews',lambda:calls.append(True))
 	dialog=app.show_preferences('Build')

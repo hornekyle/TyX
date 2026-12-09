@@ -20,6 +20,17 @@ from tyx.ui.components.layout import stacked_requested_height
 
 class BlockBodyPreview:
 	def __init__(self, master: tk.Frame, owner: tyx.ui.components.folded.BlockPlaceholder, block: tyx.core.commands.CustomCommand|tyx.core.figures.Figure) -> None:
+		"""Initialize the block body preview.
+
+		Parameters
+		----------
+		master : tk.Frame
+			Parent Tk widget in the same Tcl interpreter.
+		owner : tyx.ui.components.folded.BlockPlaceholder
+			Object whose resource use is registered or being updated.
+		block : tyx.core.commands.CustomCommand | tyx.core.figures.Figure
+			Indexed figure or command whose content is being processed.
+		"""
 		from tyx.ui.components.folded import ReadOnlyPreview
 		self.owner = owner
 		self.container = master
@@ -49,9 +60,30 @@ class BlockBodyPreview:
 
 	def __getattr__(self, name: str) -> tyx.ui.components.folded.ReadOnlyText:
 		# Keep the existing read-only fragment interface for layout/navigation.
+		"""Resolve a delegated or lazily provided attribute by name.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+
+		Returns
+		-------
+		tyx.ui.components.folded.ReadOnlyText
+			Value produced by the requested operation.
+		"""
 		return getattr(self.source, name)
 
 	def refresh(self, block: tyx.core.commands.CustomCommand|tyx.core.figures.Figure|None=None, *, force: bool=False) -> None:
+		"""Refresh the block body preview from its current state.
+
+		Parameters
+		----------
+		block : tyx.core.commands.CustomCommand | tyx.core.figures.Figure | None, optional
+			Indexed figure or command whose content is being processed.
+		force : bool, optional
+			Whether to perform the operation despite an existing cached state.
+		"""
 		if self.closed:return
 		if block is not None:
 			document = self.owner.session.document
@@ -60,6 +92,13 @@ class BlockBodyPreview:
 		self.update_request(force=force)
 
 	def update_request(self, *, force: bool=False) -> None:
+		"""Update the request.
+
+		Parameters
+		----------
+		force : bool, optional
+			Whether to perform the operation despite an existing cached state.
+		"""
 		session = self.owner.session
 		root = session.root_application
 		option = 'render_figures' if self.owner.source_span.kind == 'figure' else 'render_inline_commands'
@@ -108,10 +147,18 @@ class BlockBodyPreview:
 			self.timer = self.container.after(120, self.enqueue)
 
 	def enqueue(self) -> None:
+		"""Enqueue the block body preview."""
 		self.timer = None
 		if not self.closed:self.owner.session.root_application.schedule_rendering()
 
 	def set_width(self, width: int) -> None:
+		"""Set the width.
+
+		Parameters
+		----------
+		width : int
+			Available or requested horizontal extent.
+		"""
 		self.source.set_width(width)
 		self.error_label.configure(wraplength=max(20, width-8))
 		self.refresh()
@@ -119,6 +166,13 @@ class BlockBodyPreview:
 	def render_sessions(self) -> Iterator[tyx.ui.components.folded.ReadOnlyPreview]:
 		# A successful body image already contains all of its nested mathematics.
 		# Render nested components when source is visible: disabled or failed PNGs.
+		"""Render the sessions.
+
+		Yields
+		------
+		tyx.ui.components.folded.ReadOnlyPreview
+			Successive values produced by this traversal or managed operation.
+		"""
 		if not self.enabled or self.failed and not self.has_image:
 			yield from self.source.render_sessions()
 
@@ -130,6 +184,13 @@ class BlockBodyPreview:
 			self.container.configure(width=width, height=height)
 
 	def show_result(self, result: tyx.services.rendering.Result) -> None:
+		"""Show the result.
+
+		Parameters
+		----------
+		result : tyx.services.rendering.Result
+			Completed result to inspect, retain or display.
+		"""
 		if self.closed or not self.enabled:return
 		root = self.owner.session.root_application
 		error = result.error
@@ -159,6 +220,7 @@ class BlockBodyPreview:
 		self.owner.schedule_resize()
 
 	def release(self) -> None:
+		"""Release the block body preview."""
 		if self.closed:return
 		self.closed = True
 		if self.timer is not None:self.container.after_cancel(self.timer);self.timer = None

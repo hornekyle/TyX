@@ -80,6 +80,13 @@ def patch_model(source: str) -> str:
 
 
 def data_home() -> pathlib.Path:
+	"""Return the data home for the window buttons repair.
+
+	Returns
+	-------
+	pathlib.Path
+		The data home for the window buttons repair.
+	"""
 	path=Path(os.environ.get('XDG_DATA_HOME',''))
 	return path if path.is_absolute() else Path.home()/'.local/share'
 
@@ -164,6 +171,15 @@ def apply_repair(plan: dict[str, bool|pathlib.Path|str]) -> Path | None:
 
 
 def run_repair(*,apply: bool=False,source_root: str | Path | None=None) -> None:
+	"""Run repair.
+
+	Parameters
+	----------
+	apply : bool, optional
+		Whether to enable apply for this operation.
+	source_root : str | Path | None, optional
+		Source root used by this operation.
+	"""
 	plan=repair_plan(source_root)
 	print(f'Widget: {PLUGIN_ID} (version {plan["version"]})\nSource: {plan["source"]}\nUser-local target: {plan["target"]}')
 	if not plan['changed']:print('Tracking repair is already installed.');return

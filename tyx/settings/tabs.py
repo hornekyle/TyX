@@ -9,6 +9,18 @@ MIN_TAB_WIDTH = 1.0
 MAX_TAB_WIDTH = 16.0
 
 def validate_tab_width(value: float) -> float:
+	"""Validate the editor tab width measured in font-relative em units.
+
+	Parameters
+	----------
+	value : float
+		Value to validate, assign or convert.
+
+	Returns
+	-------
+	float
+		Validated values with supported defaults and normalization applied.
+	"""
 	if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or not MIN_TAB_WIDTH <= value <= MAX_TAB_WIDTH:
 		raise ValueError('Tab width must be a number from 1 to 16 em.')
 	return float(value)

@@ -49,6 +49,18 @@ from tyx.ui.editor.editing import ComponentController
 
 def __getattr__(name: str) -> ModuleType:
 	# Preserve the public dialog alias without importing unused dialog code at launch.
+	"""Resolve a delegated or lazily provided attribute by name.
+
+	Parameters
+	----------
+	name : str
+		Name of the requested item, field or resource.
+
+	Returns
+	-------
+	ModuleType
+		Value produced by the requested operation.
+	"""
 	if name=='filedialog':
 		from tyx.ui.dialogs import files as file_dialogs
 		return file_dialogs
@@ -72,6 +84,19 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 	"""
 
 	def __init__(self, path: str | Path | None=None,*,_startup_resources: StartupResources | None=None,_startup_splash: SplashProcess | None=None,render_threads: int | None=None) -> None:
+		"""Initialize the application.
+
+		Parameters
+		----------
+		path : str | Path | None, optional
+			Filesystem path of the file or directory being processed.
+		_startup_resources : StartupResources | None, optional
+			Startup resources used by this operation.
+		_startup_splash : SplashProcess | None, optional
+			Startup splash used by this operation.
+		render_threads : int | None, optional
+			Render threads used by this operation.
+		"""
 		self._render_threads = render_threads
 		self._startup_splash = _startup_splash
 		if _startup_resources is not None:
@@ -80,6 +105,15 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		with StartupResources() as resources:self._initialize(path,resources)
 
 	def _initialize(self,path: str | Path | None,resources: tyx.application.startup.StartupResources) -> None:
+		"""Initialize the application.
+
+		Parameters
+		----------
+		path : str | Path | None
+			Filesystem path of the file or directory being processed.
+		resources : tyx.application.startup.StartupResources
+			Resources used by this operation.
+		"""
 		import sys
 		if sys.platform=='win32':
 			from tyx.platform.application_identity import set_windows_app_id
@@ -185,10 +219,28 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 
 
 	def startup_progress(self,value: int,message: str) -> None:
+		"""Report application startup progress to the splash process.
+
+		Parameters
+		----------
+		value : int
+			Value to validate, assign or convert.
+		message : str
+			User-facing or diagnostic message for the operation.
+		"""
 		if self._startup_splash is not None:
 			self._startup_splash.progress(value,message)
 
 	def set_startup_geometry(self,width: int,height: int) -> None:
+		"""Set the startup geometry.
+
+		Parameters
+		----------
+		width : int
+			Available or requested horizontal extent.
+		height : int
+			Available or requested vertical extent.
+		"""
 		if self._startup_bounds is None:
 			self.geometry(f'{width}x{height}');return
 		x,y,available_width,available_height=self._startup_bounds
@@ -201,48 +253,116 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 
 
 	def open_component(self,span: Span) -> None:
+		"""Open the component.
+
+		Parameters
+		----------
+		span : Span
+			Half-open source range identifying the affected construct.
+		"""
 		return self.active_view.open_component(span)
 
 	def cancel_equation(self) -> str:
+		"""Cancel the equation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return self.active_view.cancel_equation()
 
 	def finish_draft(self) -> bool:
+		"""Finish the draft.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		return self.active_view.finish_draft()
 
 	def toggle_source(self) -> None:
+		"""Toggle the source."""
 		if self.document.read_only or not self.active_view.supports_source_mode:return
 		return self.active_view.toggle_source()
 
 	def navigate_source(self,start: int,end: int | None=None) -> None:
+		"""Navigate the source.
+
+		Parameters
+		----------
+		start : int
+			Inclusive start of the affected range.
+		end : int | None, optional
+			Exclusive end of the affected range.
+		"""
 		return self.active_view.navigate_source(start,end)
 
 	def sessions(self) -> Iterator[tyx.ui.components.fragments.FragmentSession|DocumentTab]:
+		"""Return the sessions for the application.
+
+		Yields
+		------
+		tyx.ui.components.fragments.FragmentSession | DocumentTab
+			The sessions for the application.
+		"""
 		yield from self.active_view.sessions()
 
 	def render_sessions(self) -> Iterator[tyx.ui.components.fragments.FragmentSession|tyx.ui.components.folded.ReadOnlyPreview|DocumentTab]:
+		"""Render the sessions.
+
+		Yields
+		------
+		tyx.ui.components.fragments.FragmentSession | tyx.ui.components.folded.ReadOnlyPreview | DocumentTab
+			Successive values produced by this traversal or managed operation.
+		"""
 		for tab in self.tabs:
 			for view in tab.views:yield from view.render_sessions()
 
 	def all_sessions(self) -> Iterator[DocumentTab]:
+		"""Return the all sessions for the application.
+
+		Yields
+		------
+		DocumentTab
+			The all sessions for the application.
+		"""
 		for tab in self.tabs:
 			for view in tab.views:yield from view.sessions()
 
 
 	def document_break_group(self) -> None:
+		"""Finish the current undo coalescing group."""
 		self.document._group = None
 
 	def changed(self,cursor: int=0) -> None:
+		"""Propagate application changes to dependent state and views.
+
+		Parameters
+		----------
+		cursor : int, optional
+			Parser position or token cursor used to read source.
+		"""
 		self.document_changed(self.active_view,cursor)
 
 
 	@staticmethod
 	def release_equation_photo(event: tk.Event) -> None:
+		"""Release the equation photo.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		widget = event.widget
 		widget._equation_photo = widget._equation_photo_key = None
 		widget._equation_image_name = ''
 
 
 	def poll(self) -> None:
+		"""Collect completed application work and dispatch pending results."""
 		if getattr(self, '_closing', False): return
 		self.shared_images.prune()
 		busy = self.previews.poll()
@@ -253,9 +373,23 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 
 	def command_focus(self) -> tk.Misc | None:
 		# Keep editor targeting while a desktop menu owns native focus.
+		"""Return the command focus for the application.
+
+		Returns
+		-------
+		tk.Misc | None
+			The command focus for the application.
+		"""
 		return self.focus_get() or getattr(self,'_menu_command_focus',None)
 
 	def clipboard_command(self, event: str) -> None:
+		"""Dispatch a clipboard action to the focused editable widget.
+
+		Parameters
+		----------
+		event : str
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		widget = self.command_focus()
 		if widget is self.editor and event == "<<SelectAll>>":
 			self.editor.select_all()
@@ -264,7 +398,15 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 
 
 	def queue_reveal(self, widget: tk.Text) -> None:
+		"""Queue the reveal.
+
+		Parameters
+		----------
+		widget : tk.Text
+			Widget to configure, inspect or associate with the operation.
+		"""
 		def reveal() -> None:
+			"""Reveal the queue reveal."""
 			self.reveal_timers.discard(timer)
 			self.reveal_widget(widget)
 		timer = self.after(1, reveal)
@@ -298,23 +440,73 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 			parent = getattr(parent, "master", None)
 
 	def undo(self) -> str:
+		"""Undo the application.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return self.active_session().undo_local()
 
 	def redo(self) -> str:
+		"""Redo the application.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return self.active_session().undo_local(True)
 
 	def insert_text(self, value: str) -> int | None:
+		"""Insert the text.
+
+		Parameters
+		----------
+		value : str
+			Value to validate, assign or convert.
+
+		Returns
+		-------
+		int | None
+			Result of the operation, or None when no value is available.
+		"""
 		if self.document.read_only:return None
 		session = self.active_session()
 		return ComponentController.insert_text(session, value)
 
 	def insert_equation(self, display: bool=True) -> str:
+		"""Insert the equation.
+
+		Parameters
+		----------
+		display : bool, optional
+			Whether to enable display for this operation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		if self.document.read_only or not self.active_view.typst_commands:return 'break'
 		session = self.active_session()
 		return ComponentController.insert_equation(session, display)
 
 
 	def show_panel(self,name: str) -> tyx.ui.panels.docking.DockPanel:
+		"""Show the panel.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+
+		Returns
+		-------
+		tyx.ui.panels.docking.DockPanel
+			Value produced by the requested operation.
+		"""
 		panel = self.dock_host.panels[name]
 		if panel.position=='hidden':
 			panel.dock(panel.last_edge)
@@ -324,20 +516,41 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		return panel
 
 	def show_find(self) -> str:
+		"""Show the find.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		if self.document.read_only:return 'break'
 		self.find_panel.open()
 		return 'break'
 
 	def show_build_output(self) -> None:
+		"""Show the build output."""
 		self.show_panel('build_output')
 		self.update_build_output()
 
 
 	def show_preferences(self,page: str | None=None) -> tyx.ui.dialogs.preferences.PreferencesDialog:
+		"""Show the preferences.
+
+		Parameters
+		----------
+		page : str | None, optional
+			Page number or page object to display or inspect.
+
+		Returns
+		-------
+		tyx.ui.dialogs.preferences.PreferencesDialog
+			Value produced by the requested operation.
+		"""
 		from tyx.ui.dialogs.preferences import PreferencesDialog
 		return PreferencesDialog(self,page)
 
 	def save_docks(self) -> None:
+		"""Save the docks."""
 		try:
 			sizes,geometry=self.dock_host.snapshot()
 			self.preferences.update(workspace=replace(self.preferences.snapshot().workspace, docks={name: panel.position for name, panel in self.dock_host.panels.items()}, dock_edges={name: panel.last_edge for name, panel in self.dock_host.panels.items()}, dock_sizes=sizes, dock_geometry=geometry))
@@ -345,14 +558,23 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 
 
 	def show_about(self) -> None:
+		"""Show the about."""
 		from tyx.ui.dialogs.about import AboutDialog
 		return AboutDialog(self).show()
 
 	def help(self) -> tyx.ui.dialogs.help.MarkdownWindow:
+		"""Return the help for the application.
+
+		Returns
+		-------
+		tyx.ui.dialogs.help.MarkdownWindow
+			The help for the application.
+		"""
 		from tyx.ui.dialogs.help import MarkdownWindow
 		return MarkdownWindow(self)
 
 	def install_application(self) -> None:
+		"""Install the application."""
 		from tyx.ui.dialogs.install import InstallDialog
 		try:dialog=InstallDialog(self)
 		except (OSError,ValueError) as error:
@@ -360,6 +582,7 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		return dialog.show()
 
 	def uninstall_application(self) -> None:
+		"""Uninstall the application."""
 		from tyx.ui.dialogs.install import UninstallDialog
 		try:dialog=UninstallDialog(self)
 		except (OSError,ValueError) as error:
@@ -378,10 +601,12 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		return ReadingLevelDialog(self).show()
 
 	def show_statistics(self) -> None:
+		"""Show the statistics."""
 		from tyx.ui.dialogs.statistics import StatisticsDialog
 		return StatisticsDialog(self).show()
 
 	def close(self) -> None:
+		"""Close the application and release its resources."""
 		for owner in list(self.tabs):
 			if owner.session.archive is None and not self.confirm_document(owner):return
 		for project in list(self.files.archives.projects.values()):
@@ -389,6 +614,7 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		self.destroy()
 
 	def destroy(self) -> None:
+		"""Destroy the application and release its resources."""
 		if getattr(self, '_closing', False): return
 		if hasattr(self,'toolbar_dock'):self.toolbar_dock.close()
 		if hasattr(self,'dock_host'):self.save_docks()
@@ -436,6 +662,7 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 
 
 def main() -> None:
+	"""Run the app entry point."""
 	from tyx.application.cli import main as launch
 	return launch()
 

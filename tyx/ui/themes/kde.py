@@ -21,6 +21,22 @@ PLASMA='KDE Plasma'
 
 
 def theme_settings(c: dict[str, str],font: tkfont.Font | None=None,linespace: int=16) -> ThemeSettings:
+	"""Return the theme settings for the kde.
+
+	Parameters
+	----------
+	c : dict[str, str]
+		Third operand or boundary of the operation.
+	font : tkfont.Font | None, optional
+		Font used to measure or display the text.
+	linespace : int, optional
+		Linespace used by this operation.
+
+	Returns
+	-------
+	ThemeSettings
+		The theme settings for the kde.
+	"""
 	settings: ThemeSettings = {'.':{'configure':dict(background=c['window'],foreground=c['text'],fieldbackground=c['view'],selectbackground=c['highlight'],selectforeground=c['highlight_text'],bordercolor=c['border'],lightcolor=c['button'],darkcolor=c['border'],troughcolor=c['alternate'],focuscolor=c['highlight'],arrowcolor=c['button_text'],indicatorforeground=c['text'],indicatorbackground=c['view']), 'map':{'foreground':[('disabled',c['disabled'])],'arrowcolor':[('disabled',c['disabled'])]}}}
 	if font:settings['.']['configure']['font']=font
 	for kind in ('TFrame','TLabel','TLabelframe','TLabelframe.Label','TCheckbutton','TRadiobutton','TNotebook','TScale','TSizegrip'):
@@ -52,6 +68,15 @@ class KDETheme:
 	"""
 
 	def __init__(self,style: ttk.Style,*,snapshot: dict[str, bool | dict[str, str] | str | tuple[tuple[tuple[str, int, int], ...], tuple[tuple[str, str], ...], None, str] | None]=None) -> None:
+		"""Initialize the kdetheme.
+
+		Parameters
+		----------
+		style : ttk.Style
+			Style used by this operation.
+		snapshot : dict[str, bool | dict[str, str] | str | tuple[tuple[tuple[str, int, int], ...], tuple[tuple[str, str], ...], None, str] | None], optional
+			Captured immutable state to read, compare or restore.
+		"""
 		self.style = style; self.root = style.master
 		self.status = tk.StringVar(self.root,value='KDE Plasma follows desktop colors and the interface font.')
 		self.pool = ThreadPoolExecutor(max_workers=1,thread_name_prefix='plasma-colors')
@@ -71,28 +96,58 @@ class KDETheme:
 		self.refresh()
 
 	def configure_font(self,value: tuple[str, int] | None) -> None:
+		"""Configure the font.
+
+		Parameters
+		----------
+		value : tuple[str, int] | None
+			Value to validate, assign or convert.
+		"""
 		if value:self.ui_font.configure(family=value[0],size=value[1])
 		else:self.ui_font.configure(**tkfont.nametofont('TkDefaultFont',root=self.root).actual())
 
 	def set_status(self,snapshot: PaletteSnapshot) -> None:
+		"""Set the status.
+
+		Parameters
+		----------
+		snapshot : PaletteSnapshot
+			Captured immutable state to read, compare or restore.
+		"""
 		self.status.set('Following '+snapshot['scheme']+'.' if snapshot['found'] else 'No KDE configuration found; using the default Plasma palette.')
 
 	def refresh(self) -> None:
+		"""Refresh the kdetheme from its current state."""
 		if self.closed:return
 		if self.timer is not None:self.root.after_cancel(self.timer)
 		self.timer=self.root.after(100,self.poll)
 		self.schedule_layout()
 
 	def theme_changed(self,event: tk.Event | None=None) -> None:
+		"""Handle changes to the theme.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.closed or event is not None and event.widget is not self.root:return
 		theme=self.style.theme_use()
 		if event is None or theme!=self.geometry_theme:
 			self.geometry_theme=theme;self.schedule_layout()
 
 	def schedule_layout(self) -> None:
+		"""Schedule the layout."""
 		if self.layout_timer is None:self.layout_timer=self.root.after_idle(self.refresh_geometry)
 
 	def mapped(self,event: tk.Event|types.SimpleNamespace) -> None:
+		"""Refresh native integration when the window becomes visible.
+
+		Parameters
+		----------
+		event : tk.Event | types.SimpleNamespace
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.closed:return
 		widget=event.widget
 		if isinstance(widget,tk.Widget) and not isinstance(widget,(tk.Listbox,tk.Toplevel,tk.Menu)):return
@@ -116,6 +171,7 @@ class KDETheme:
 			elif widget in self.managed:widget.configure(**widget._plasma_defaults)
 
 	def refresh_geometry(self) -> None:
+		"""Refresh the geometry."""
 		self.layout_timer=None
 		if self.closed:return
 		from types import SimpleNamespace
@@ -135,6 +191,7 @@ class KDETheme:
 		if hasattr(self.root,'theme_surfaces'):self.root.theme_surfaces.refresh()
 
 	def poll(self) -> None:
+		"""Collect completed kdetheme work and dispatch pending results."""
 		self.timer=None
 		if self.closed:return
 		active=self.style.theme_use()==PLASMA
@@ -154,6 +211,7 @@ class KDETheme:
 		self.timer=self.root.after(1000,self.poll)
 
 	def close(self) -> None:
+		"""Close the kdetheme and release its resources."""
 		if self.closed:return
 		self.closed=True
 		for name in ('timer','layout_timer'):

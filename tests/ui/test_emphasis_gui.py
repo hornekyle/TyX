@@ -12,6 +12,20 @@ from tests.ui.test_gui import app,set_document,pytestmark
 
 
 def face(widget: tk.Widget,offset: int) -> Any:
+	"""Return the face for the emphasis GUI.
+
+	Parameters
+	----------
+	widget : tk.Widget
+		Widget to configure, inspect or associate with the operation.
+	offset : int
+		Python character offset in the source text.
+
+	Returns
+	-------
+	object
+		The face for the emphasis GUI.
+	"""
 	position=widget.widget_index(offset);name=widget.cget('font')
 	for tag in widget.tag_names(position):
 		value=widget.tag_cget(tag,'font')
@@ -20,6 +34,13 @@ def face(widget: tk.Widget,offset: int) -> Any:
 
 
 def test_bold_italic_combined_and_functions(app: Application) -> None:
+	"""Verify bold italic combined and functions.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source='*bold* _italic_ *_both_* #strong[strong] #emph[emph]'
 	set_document(app,source)
 	assert face(app.editor,source.index('bold'))['weight']=='bold'
@@ -32,6 +53,13 @@ def test_bold_italic_combined_and_functions(app: Application) -> None:
 
 
 def test_heading_term_and_raw_overrides(app: Application) -> None:
+	"""Verify heading term and raw overrides.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source='= *Title* _Slant_\n/ _Term_: Body\n*Text `raw`*'
 	set_document(app,source)
 	assert face(app.editor,source.index('Title'))['size']==app.active_tab.fonts['heading'].actual('size')
@@ -43,6 +71,13 @@ def test_heading_term_and_raw_overrides(app: Application) -> None:
 
 
 def test_fast_typing_and_font_zoom_changes(app: Application) -> None:
+	"""Verify fast typing and font zoom changes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'_some words_')
 	app.editor.insert(app.editor.widget_index(3),'new')
 	assert app.document.plain_edit and face(app.editor,3)['slant']=='italic'
@@ -53,6 +88,13 @@ def test_fast_typing_and_font_zoom_changes(app: Application) -> None:
 
 
 def test_caption_and_recursive_body_editors(app: Application) -> None:
+	"""Verify caption and recursive body editors.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source='#figure(caption:[*Bold cap* _Italic cap_])[#strong[Body]]'
 	set_document(app,source)
 	caption=app.editor.figure_widgets[0].upper.editor

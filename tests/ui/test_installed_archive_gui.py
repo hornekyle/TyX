@@ -25,6 +25,17 @@ from tyx.platform import installation as inst
 
 
 def test_real_installed_archive_runs_under_system_python(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify real installed archive runs under system python.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	user_environment(tmp_path,monkeypatch)
 	# Make the already downloaded ABI3 binding available to the system Python
 	# in an isolated test directory; no distribution packages are modified.

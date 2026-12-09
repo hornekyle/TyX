@@ -5,6 +5,7 @@ from tyx.core.document import Document
 
 
 def test_compound_edits_restore_adjacent_deletions_and_insertions() -> None:
+	"""Verify compound edits restore adjacent deletions and insertions."""
 	for edits in ([(0,1,''),(1,2,'')],[(1,1,'z'),(1,1,'a')],[(0,1,'X'),(1,2,'Y'),(3,3,'Z')]):
 		doc=Document('zabc');doc.replace_many(edits,cursor=2)
 		changed=doc.text
@@ -13,6 +14,7 @@ def test_compound_edits_restore_adjacent_deletions_and_insertions() -> None:
 
 
 def test_randomized_transactions_round_trip() -> None:
+	"""Verify randomized transactions round trip."""
 	randomizer=random.Random(208)
 	for grouped in (False,True):
 		doc=Document('Text λ🙂\nmore');states=[doc.text]
@@ -32,6 +34,7 @@ def test_randomized_transactions_round_trip() -> None:
 
 
 def test_typing_and_deletion_coalesce_without_losing_original_text() -> None:
+	"""Verify typing and deletion coalesce without losing original text."""
 	for initial,edits in [('abc',[(1,1,'x'),(2,2,'y'),(2,3,''),(1,2,'')]),('abcd',[(2,3,''),(1,2,'')]),('abcd',[(1,2,''),(1,2,'')])]:
 		doc=Document(initial)
 		for edit in edits:doc.replace(*edit,group='typing')
@@ -42,6 +45,7 @@ def test_typing_and_deletion_coalesce_without_losing_original_text() -> None:
 
 
 def test_randomized_single_range_groups_round_trip() -> None:
+	"""Verify randomized single range groups round trip."""
 	rng=random.Random(2081)
 	for _ in range(100):
 		doc=Document('abcdef λ🙂');initial=doc.text
@@ -56,6 +60,7 @@ def test_randomized_single_range_groups_round_trip() -> None:
 
 
 def test_history_keeps_changed_text_instead_of_document_snapshots() -> None:
+	"""Verify history keeps changed text instead of document snapshots."""
 	doc=Document('a'*64000)
 	for i in range(1200):doc.replace(100,101,'b' if i%2==0 else 'a')
 	assert len(doc.undo_stack)==1200
@@ -66,6 +71,7 @@ def test_history_keeps_changed_text_instead_of_document_snapshots() -> None:
 
 
 def test_history_limits_and_redo_branch() -> None:
+	"""Verify history limits and redo branch."""
 	doc=Document('a');doc.MAX_HISTORY_STEPS=5
 	for i in range(20):doc.replace(0,1,str(i))
 	assert len(doc.undo_stack)==5
@@ -76,6 +82,7 @@ def test_history_limits_and_redo_branch() -> None:
 
 
 def test_byte_limit_splits_continuous_group_and_keeps_latest_large_edit() -> None:
+	"""Verify byte limit splits continuous group and keeps latest large edit."""
 	doc=Document();doc.MAX_HISTORY_BYTES=1500
 	for i in range(20):doc.replace(len(doc.text),len(doc.text),'x'*300,group='typing')
 	assert doc.history_bytes<=1500
@@ -86,6 +93,7 @@ def test_byte_limit_splits_continuous_group_and_keeps_latest_large_edit() -> Non
 
 
 def test_cursor_and_rename_metadata_restore_independently() -> None:
+	"""Verify cursor and rename metadata restore independently."""
 	doc=Document('abc');doc.pending_renames={'a':'b'}
 	doc.replace(0,1,'x',cursor=1);doc.pending_renames={'a':'c'}
 	assert doc.undo(3)==1 and doc.pending_renames=={'a':'b'}
@@ -95,6 +103,7 @@ def test_cursor_and_rename_metadata_restore_independently() -> None:
 
 
 def test_long_typing_group_and_invalid_compound_edit() -> None:
+	"""Verify long typing group and invalid compound edit."""
 	import pytest
 	doc=Document()
 	for i in range(7000):doc.replace(i,i,'λ',group='typing')

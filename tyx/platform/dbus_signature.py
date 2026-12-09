@@ -28,6 +28,18 @@ def wire_signature(decorator: Callable[[Callable[..., Any]], Any], *,
 		decorator retains its separately captured wire metadata.
 	"""
 	def decorate(function: Function) -> Function:
+		"""Decorate the wire signature.
+
+		Parameters
+		----------
+		function : Function
+			Callable that supplies the operation result.
+
+		Returns
+		-------
+		Function
+			Value produced by the requested operation.
+		"""
 		annotations = function.__annotations__
 		function.__annotations__ = dict(inputs, **({'return': output} if output else {}))
 		try:

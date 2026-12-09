@@ -17,6 +17,17 @@ if TYPE_CHECKING:
 
 
 def test_import_color_preview_cancel_and_apply(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify import color preview cancel and apply.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	before=app.preferences.editor_colors.copy();path=tmp_path/'colors.json'
 	export_colors(path,dict(before,background='#123456'))
 	monkeypatch.setattr('tyx.ui.dialogs.settings_transfer.files.askopenfilename',lambda **kwargs:str(path))
@@ -28,6 +39,17 @@ def test_import_color_preview_cancel_and_apply(app: Application,tmp_path: Path,m
 
 
 def test_all_settings_staged_then_apply_workspace_and_profiles(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify all settings staged then apply workspace and profiles.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify();app.update();before=app.preferences.snapshot()
 	workspace=replace(before.workspace,default_zoom=140,dock_sizes=dict(before.workspace.dock_sizes,left=310),toolbars_locked=True,toolbar_layout=toolbar_layout({'main':dict(edge='bottom',row=1,order=0),'tabs':dict(edge='top',row=0,order=0)}))
 	appearance=replace(before.appearance,theme=app.style.theme_use(),toolbar_display='text')
@@ -51,6 +73,17 @@ def test_all_settings_staged_then_apply_workspace_and_profiles(app: Application,
 
 
 def test_invalid_import_changes_nothing(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify invalid import changes nothing.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=tmp_path/'bad.json';path.write_text('{not json')
 	monkeypatch.setattr('tyx.ui.dialogs.settings_transfer.files.askopenfilename',lambda **kwargs:str(path))
 	dialog=PreferencesDialog(app);before=app.preferences.snapshot();colors={key:var.get() for key,var in dialog.color_vars.items()}
@@ -60,6 +93,13 @@ def test_invalid_import_changes_nothing(app: Application,tmp_path: Path,monkeypa
 
 
 def test_configuration_inventory_and_read_only_saved_file_view(app: Application) -> None:
+	"""Verify configuration inventory and read only saved file view.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.preferences.save(inline_commands=['note'])
 	dialog=PreferencesDialog(app,page='Configuration Files');app.update()
 	page=dialog.pages['Configuration Files'];viewer=dialog.transfer.configuration_files
@@ -81,6 +121,15 @@ def test_configuration_inventory_and_read_only_saved_file_view(app: Application)
 
 
 def test_export_cannot_overwrite_any_active_configuration_file(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify export cannot overwrite any active configuration file.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.preferences.save();dialog=PreferencesDialog(app)
 	monkeypatch.setattr('tyx.ui.dialogs.settings_transfer.choose_categories',lambda parent,categories,**kwargs:tuple(categories))
 	for item in app.preferences.configuration_files():
@@ -92,11 +141,50 @@ def test_export_cannot_overwrite_any_active_configuration_file(app: Application,
 
 
 def test_export_category_review_precedes_zip_destination_and_cancel_aborts(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify export category review precedes zip destination and cancel aborts.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.settings import transfer
 	dialog=PreferencesDialog(app);calls=[];path=tmp_path/'selected.zip'
 	def select(parent: object,categories: object,**kwargs: object) -> tuple[str,...]:
+		"""Select the settings transfer GUI.
+
+		Parameters
+		----------
+		parent : object
+			Parent widget or controller that owns the created resource.
+		categories : object
+			Categories selected for export, import or display.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		tuple[str, ...]
+			Fixture or simulated result consumed by the test.
+		"""
 		calls.append('categories');assert tuple(categories)==transfer.category_names();return ('Colors','Inline commands')
 	def save(**kwargs: object) -> str:
+		"""Save the settings transfer GUI.
+
+		Parameters
+		----------
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		str
+			Fixture or simulated result consumed by the test.
+		"""
 		calls.append('destination');assert kwargs['defaultextension']=='.zip';return str(path)
 	monkeypatch.setattr('tyx.ui.dialogs.settings_transfer.choose_categories',select)
 	monkeypatch.setattr('tyx.ui.dialogs.settings_transfer.files.asksaveasfilename',save)
@@ -108,14 +196,48 @@ def test_export_category_review_precedes_zip_destination_and_cancel_aborts(app: 
 
 
 def test_import_category_cancel_preserves_saved_and_pending_settings(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify import category cancel preserves saved and pending settings.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.preferences.save();before=app.preferences.snapshot()
 	contents={item.path:item.path.read_bytes() for item in app.preferences.configuration_files()}
 	path=tmp_path/'import.zip';export_settings(path,replace(before,workspace=replace(before.workspace,default_zoom=150)))
 	dialog=PreferencesDialog(app);dialog.zoom.set(180);dialog.commands.insert('1.0','draft')
 	order=[]
 	def open_file(**kwargs: object) -> str:
+		"""Open the file.
+
+		Parameters
+		----------
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		str
+			Fixture or simulated result consumed by the test.
+		"""
 		order.append('file');return str(path)
 	def cancel_categories(parent: object,categories: object,**kwargs: object) -> None:
+		"""Cancel the categories.
+
+		Parameters
+		----------
+		parent : object
+			Parent widget or controller that owns the created resource.
+		categories : object
+			Categories selected for export, import or display.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+		"""
 		order.append('categories');assert kwargs['importing'];return None
 	monkeypatch.setattr('tyx.ui.dialogs.settings_transfer.files.askopenfilename',open_file)
 	monkeypatch.setattr('tyx.ui.dialogs.settings_transfer.choose_categories',cancel_categories)
@@ -127,6 +249,17 @@ def test_import_category_cancel_preserves_saved_and_pending_settings(app: Applic
 
 
 def test_partial_import_leaves_unselected_dialog_edits_untouched(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify partial import leaves unselected dialog edits untouched.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	before=app.preferences.snapshot();colors=dict(before.appearance.editor_colors,background='#123456')
 	imported=replace(before,appearance=replace(before.appearance,editor_background='#123456',editor_colors=colors),editing=replace(before.editing,inline_commands=('note',)))
 	path=tmp_path/'selected.zip';export_settings(path,imported)

@@ -11,10 +11,13 @@ from tyx.services.rendering import Result, Renderer
 
 
 def test_import_prefix_reused_without_rescanning_declarations() -> None:
+	"""Verify import prefix reused without rescanning declarations."""
 	doc=Document('#import "helper.typ": *\n'+'#figure(caption:[])[Body]\n'*100)
 	first=doc.imports_before(doc.index.figures[0].span.start)
 	class Once(list):
-		def __iter__(self) -> None:raise AssertionError('Repeated declaration scan')
+		def __iter__(self) -> None:
+			"""Return an iterator over the values represented by this instance."""
+			raise AssertionError('Repeated declaration scan')
 	doc.index.declarations=Once(doc.index.declarations)
 	for figure in doc.index.figures:
 		assert doc.imports_before(figure.span.start) is first
@@ -23,6 +26,7 @@ def test_import_prefix_reused_without_rescanning_declarations() -> None:
 
 
 def test_import_cache_invalidates_for_inplace_index_edits_and_releases_old_index() -> None:
+	"""Verify import cache invalidates for inplace index edits."""
 	doc=Document('Prose\n#import "one.typ": *\nMore\n#import "two.typ": *\nEnd')
 	offset=doc.text.index('More')
 	assert doc.imports_before(offset)=='#import "one.typ": *'
@@ -35,6 +39,7 @@ def test_import_cache_invalidates_for_inplace_index_edits_and_releases_old_index
 
 
 def test_large_cached_preview_diagnostics_are_bounded() -> None:
+	"""Verify large cached preview diagnostics are bounded."""
 	renderer=Renderer()
 	result=Result('error',error='Useful first line\n'+'x'*1_000_000)
 	assert len(result.error)<8300 and result.error.startswith('Useful first line')

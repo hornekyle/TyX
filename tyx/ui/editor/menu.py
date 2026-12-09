@@ -22,6 +22,15 @@ from tyx.ui.menus import Menu
 
 class EditorMenu:
 	def __init__(self, widget: tk.Text, session: tyx.ui.components.fragments.FragmentSession|tyx.ui.components.folded.ReadOnlyPreview|tyx.ui.workspace.view.DocumentTab) -> None:
+		"""Initialize the editor menu.
+
+		Parameters
+		----------
+		widget : tk.Text
+			Widget to configure, inspect or associate with the operation.
+		session : tyx.ui.components.fragments.FragmentSession | tyx.ui.components.folded.ReadOnlyPreview | tyx.ui.workspace.view.DocumentTab
+			Shared document or editing session for this operation.
+		"""
 		self.widget, self.session = widget, session
 		self.root = session.root_application
 		self.menu = None
@@ -36,9 +45,23 @@ class EditorMenu:
 
 	@property
 	def projected(self) -> bool:
+		"""Return the projected for the editor menu.
+
+		Returns
+		-------
+		bool
+			The projected for the editor menu.
+		"""
 		return hasattr(self.widget, 'source_offset')
 
 	def run(self, command: Callable[[], object]) -> None:
+		"""Run the editor menu.
+
+		Parameters
+		----------
+		command : Callable[[], object]
+			Command name, callback or source command to process.
+		"""
 		if self.closed or not self.widget.winfo_exists():return
 		if self.menu is not None:self.menu.unpost()
 		view = self.session.document_tab
@@ -49,6 +72,18 @@ class EditorMenu:
 			if not getattr(self.root, '_closing', False):self.root.status.set(str(error))
 
 	def keyboard_popup(self, event: tk.Event | None=None) -> str:
+		"""Return the keyboard popup for the editor menu.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			The keyboard popup for the editor menu.
+		"""
 		box = self.widget.bbox('insert')
 		x, y = (box[0], box[1]+box[3]) if box else (4, 4)
 		from types import SimpleNamespace
@@ -56,6 +91,22 @@ class EditorMenu:
 			y_root=self.widget.winfo_rooty()+y), index=self.widget.index('insert'))
 
 	def popup(self, event: tk.Event|types.SimpleNamespace, spelling_item: tuple[int, int, str, list[str]] | None=None, *, index: _tkinter.Tcl_Obj|str|None=None) -> str:
+		"""Popup the editor menu.
+
+		Parameters
+		----------
+		event : tk.Event | types.SimpleNamespace
+			Event that triggered this handler; omitted for a direct call.
+		spelling_item : tuple[int, int, str, list[str]] | None, optional
+			Spelling item used by this operation.
+		index : _tkinter.Tcl_Obj | str | None, optional
+			Index identifying the requested item or source position.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		if self.closed:return 'break'
 		widget, session, root = self.widget, self.session, self.root
 		view = session.document_tab
@@ -72,6 +123,19 @@ class EditorMenu:
 		if self.menu is not None:self.menu.destroy()
 		menu = self.menu = Menu(widget, tearoff=False)
 		def add(label: str, command: Callable, enabled: bool=True, shortcut: str | None=None) -> None:
+			"""Add the popup.
+
+			Parameters
+			----------
+			label : str
+				Label identifying the item or reference target.
+			command : Callable
+				Command name, callback or source command to process.
+			enabled : bool, optional
+				Whether the associated feature is enabled.
+			shortcut : str | None, optional
+				Shortcut used by this operation.
+			"""
 			menu.add_command(label=label, command=lambda:self.run(command), state='normal' if enabled else 'disabled',
 				accelerator=root.shortcuts.label(shortcut) if shortcut else '')
 
@@ -118,6 +182,17 @@ class EditorMenu:
 		return menu.tk_popup(event.x_root, event.y_root)
 
 	def context_actions(self, index: _tkinter.Tcl_Obj|str, add: Callable[..., None], menu: Menu) -> None:
+		"""Populate context-sensitive editing and navigation menu actions.
+
+		Parameters
+		----------
+		index : _tkinter.Tcl_Obj | str
+			Index identifying the requested item or source position.
+		add : Callable[..., None]
+			Add used by this operation.
+		menu : Menu
+			Menu receiving the generated actions or state updates.
+		"""
 		widget, session, root = self.widget, self.session, self.root
 		if self.projected:
 			document = session.document
@@ -133,6 +208,7 @@ class EditorMenu:
 			name = label_or_reference.name
 			value = '@'+name if valid_label_name(name) else '#ref(<'+name+'>)'
 			def copy_reference() -> None:
+				"""Copy the reference."""
 				widget.clipboard_clear();widget.clipboard_append(value)
 			menu.add_separator()
 			add('Copy as Reference', copy_reference)
@@ -157,11 +233,13 @@ class EditorMenu:
 			name = {'equation':'equation', 'figure':'figure', 'custom_command':'command'}[component.kind]
 			menu.add_separator()
 			def edit() -> None:
+				"""Edit the context actions."""
 				if session.source_mode.get():
 					session.source_mode.set(False);session.toggle_source()
 				session.open_component(component)
 			add('Edit '+name, edit, session.draft is None and session.other_view_draft() is None)
 			def copy_source() -> None:
+				"""Copy the source."""
 				widget.clipboard_clear();widget.clipboard_append(source[component.start:component.end])
 			add('Copy '+name+' source', copy_source)
 			if component.kind == 'figure':
@@ -171,6 +249,7 @@ class EditorMenu:
 					label_name = figure.label.name
 					reference_text = '@'+label_name if valid_label_name(label_name) else '#ref(<'+label_name+'>)'
 					def copy_figure_reference() -> None:
+						"""Copy the figure reference."""
 						widget.clipboard_clear();widget.clipboard_append(reference_text)
 					add('Copy Reference', copy_figure_reference)
 		elif getattr(session, 'spell_readonly', False):
@@ -178,12 +257,27 @@ class EditorMenu:
 			add('Edit enclosing block', session.open_component)
 
 	def destroyed(self, event: tk.Event) -> None:
+		"""Release the editor menu after its owning widget is destroyed.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if event.widget is self.widget:self.close()
 
 	def projection_changed(self, event: tk.Event | None=None) -> None:
+		"""Handle changes to the projection.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.menu is not None and self.menu.winfo_ismapped():self.menu.unpost()
 
 	def close(self) -> None:
+		"""Close the editor menu and release its resources."""
 		if self.closed:return
 		self.closed = True
 		menu, self.menu = self.menu, None

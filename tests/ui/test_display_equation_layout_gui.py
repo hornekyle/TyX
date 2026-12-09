@@ -12,6 +12,15 @@ pytestmark=pytest.mark.skipif(not os.environ.get('DISPLAY'),reason='No Tk displa
 
 @pytest.mark.parametrize('prefix',['','Before '])
 def test_folded_display_equation_fills_editor_and_wraps_following_text(app: Application, prefix: str) -> None:
+	"""Verify folded display equation fills editor and wraps following text.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	prefix : str
+		Leading content or identifier prefix retained by the operation.
+	"""
 	source=prefix+'$ x^2 $After'
 	app.deiconify();set_document(app,source)
 	frame=next(iter(app.editor.component_views())).widget
@@ -26,6 +35,13 @@ def test_folded_display_equation_fills_editor_and_wraps_following_text(app: Appl
 
 
 def test_open_display_equation_wraps_instead_of_shrinking_after_prose(app: Application) -> None:
+	"""Verify open display equation wraps instead of shrinking after prose.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();source='Before $ x $After';set_document(app,source)
 	app.open_equation(app.document.index.equations[0]);draft=app.draft
 	wait_for(app,lambda: abs(draft.winfo_width()-(editor_content_width(app.editor)-4))<=2)
@@ -36,6 +52,13 @@ def test_open_display_equation_wraps_instead_of_shrinking_after_prose(app: Appli
 
 
 def test_inline_equation_stays_with_surrounding_prose(app: Application) -> None:
+	"""Verify inline equation stays with surrounding prose.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();source='Before $x$After';set_document(app,source)
 	frame=next(iter(app.editor.component_views())).widget
 	wait_for(app,lambda: frame.preview_binding.populated)
@@ -44,6 +67,13 @@ def test_inline_equation_stays_with_surrounding_prose(app: Application) -> None:
 
 
 def test_nested_body_display_equation_uses_local_editor_width(app: Application) -> None:
+	"""Verify nested body display equation uses local editor width.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();source='#figure(caption:[Caption])[Before $ x $After] <fig>';set_document(app,source)
 	app.open_component(app.document.index.figures[0].span);body=app.draft.body
 	frame=next(iter(body.editor.component_views())).widget
@@ -54,6 +84,13 @@ def test_nested_body_display_equation_uses_local_editor_width(app: Application) 
 
 
 def test_folded_caption_display_equation_wraps_and_keeps_its_image(app: Application) -> None:
+	"""Verify folded caption display equation wraps and keeps its image.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();source='#figure(caption:[Before $ x $After])[Body] <fig>';set_document(app,source)
 	block=next(iter(app.editor.component_views())).widget
 	caption=next(preview for preview in block.preview_sessions if 'Before' in preview.document.text)
@@ -66,6 +103,13 @@ def test_folded_caption_display_equation_wraps_and_keeps_its_image(app: Applicat
 
 
 def test_surrounding_typing_preserves_display_equation_widget_and_image(app: Application) -> None:
+	"""Verify surrounding typing preserves display equation widget and image.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'Before $ x $After')
 	frame=next(iter(app.editor.component_views())).widget
 	wait_for(app,lambda: frame.preview_binding.populated)
@@ -77,6 +121,13 @@ def test_surrounding_typing_preserves_display_equation_widget_and_image(app: App
 
 
 def test_display_equation_is_left_aligned_and_uses_its_background_preference(app: Application) -> None:
+	"""Verify display equation is left aligned and uses its background preference.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'Before $ x $After')
 	frame=next(iter(app.editor.component_views())).widget;label=frame.preview_binding.widget
 	wait_for(app,lambda: frame.preview_binding.populated)
@@ -88,6 +139,13 @@ def test_display_equation_is_left_aligned_and_uses_its_background_preference(app
 
 
 def test_nested_display_background_ignores_palette_background_changes(app: Application) -> None:
+	"""Verify nested display background ignores palette background changes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.editor_colors['equation_background']='#ccddaa'
 	app.deiconify();set_document(app,'#figure(caption:[Before $ x $After])[Body] <fig>')
 	block=next(iter(app.editor.component_views())).widget
@@ -103,6 +161,13 @@ def test_nested_display_background_ignores_palette_background_changes(app: Appli
 
 
 def test_display_draft_preview_uses_its_background_and_is_left_aligned(app: Application) -> None:
+	"""Verify display draft preview uses its background and is left aligned.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'$ x $');app.open_equation(app.document.index.equations[0])
 	draft=app.draft
 	wait_for(app,lambda: draft.preview_request is not None)
@@ -111,6 +176,13 @@ def test_display_draft_preview_uses_its_background_and_is_left_aligned(app: Appl
 
 
 def test_display_equation_has_a_gray_border_around_its_full_box(app: Application) -> None:
+	"""Verify display equation has a gray border around its full box.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tkinter import ttk
 	app.deiconify();set_document(app,'$ x $')
 	frame=next(iter(app.editor.component_views())).widget;label=frame.preview_binding.widget

@@ -29,6 +29,13 @@ class Change:
 
 	@property
 	def nbytes(self) -> int:
+		"""Return the retained source-byte estimate for this change.
+
+		Returns
+		-------
+		int
+			The retained source-byte estimate for this change.
+		"""
 		return sys.getsizeof(self)+sum(sys.getsizeof(value) for value in (self.before,self.after,self.removed,self.inserted))
 
 
@@ -37,9 +44,31 @@ class EditBatch:
 	changes: tuple[Change, ...]
 
 	@property
-	def nbytes(self) -> int:return sys.getsizeof(self)+sys.getsizeof(self.changes)+sum(change.nbytes for change in self.changes)
+	def nbytes(self) -> int:
+		"""Return the retained source-byte estimate for this edit batch.
+
+		Returns
+		-------
+		int
+			The retained source-byte estimate for this edit batch.
+		"""
+		return sys.getsizeof(self)+sys.getsizeof(self.changes)+sum(change.nbytes for change in self.changes)
 
 	def apply(self,text: str,reverse: bool=False) -> str:
+		"""Apply the batch edits to a source string in the requested direction.
+
+		Parameters
+		----------
+		text : str
+			Text to inspect, display or transform.
+		reverse : bool, optional
+			Whether to traverse or apply values in reverse order.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		edits=((c.after,c.after+len(c.inserted),c.removed) if reverse else (c.before,c.before+len(c.removed),c.inserted) for c in self.changes)
 		return apply_edits(text,edits)
 
@@ -144,12 +173,27 @@ class UndoStep:
 	nbytes: int=256
 
 	def __post_init__(self) -> None:
+		"""Initialize the undo step accounting after dataclass construction."""
 		self.nbytes+=self.metadata_bytes()
 
 	def metadata_bytes(self) -> int:
+		"""Estimate the memory retained by undo-step metadata.
+
+		Returns
+		-------
+		int
+			Estimated number of retained bytes.
+		"""
 		return sys.getsizeof(self.renames)+sum(sys.getsizeof(k)+sys.getsizeof(v) for k,v in self.renames.items())
 
 	def append(self,batch: EditBatch) -> None:
+		"""Append an edit batch and update the undo-step accounting.
+
+		Parameters
+		----------
+		batch : EditBatch
+			Batch used by this operation.
+		"""
 		if self.batches and len(self.batches[-1].changes)==len(batch.changes)==1:
 			merged=merged_change(self.batches[-1].changes[0],batch.changes[0])
 			if merged is not None:
@@ -158,5 +202,19 @@ class UndoStep:
 		self.batches.append(batch);self.nbytes+=batch.nbytes+8
 
 	def apply(self,text: str,reverse: bool=False) -> str:
+		"""Replay the undo step against the supplied source and metadata.
+
+		Parameters
+		----------
+		text : str
+			Text to inspect, display or transform.
+		reverse : bool, optional
+			Whether to traverse or apply values in reverse order.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		for batch in reversed(self.batches) if reverse else self.batches:text=batch.apply(text,reverse)
 		return text

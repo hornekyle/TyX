@@ -11,6 +11,13 @@ pytestmark=pytest.mark.skipif(not os.environ.get('DISPLAY'),reason='No Tk displa
 
 
 def test_color_tree_groups_each_role_and_category_rows_are_not_editable(app: Application) -> None:
+	"""Verify color tree groups each role and category rows are not editable.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=app.show_preferences('Colors');app.update()
 	assert len(dialog.color_tree.get_children(''))==len(COLOR_CATEGORIES)
 	for category,roles in COLOR_CATEGORIES.items():
@@ -24,6 +31,13 @@ def test_color_tree_groups_each_role_and_category_rows_are_not_editable(app: App
 
 
 def test_larger_example_contains_all_colors_equations_and_an_inline_element(app: Application) -> None:
+	"""Verify larger example contains all colors equations and an inline element.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();dialog=app.show_preferences('Colors');app.update()
 	example=dialog.color_example
 	shown=set(example.widget_roles)|{'gutter_foreground'}
@@ -37,6 +51,13 @@ def test_larger_example_contains_all_colors_equations_and_an_inline_element(app:
 
 
 def test_unsaved_colors_update_every_sample_without_changing_document(app: Application) -> None:
+	"""Verify unsaved colors update every sample without changing document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'= Original\n$x$');before=app.editor_colors.copy();app.deiconify()
 	dialog=app.show_preferences('Colors');example=dialog.color_example
 	colors={role:f'#{number+0x112230:06x}' for number,role in enumerate(COLOR_ROLES)}

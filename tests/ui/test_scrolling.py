@@ -18,12 +18,33 @@ pytestmark=pytest.mark.skipif(not os.environ.get('DISPLAY'),reason='No Tk displa
 
 
 def offset(editor: WritingText) -> Any:
+	"""Return the offset for the scrolling.
+
+	Parameters
+	----------
+	editor : WritingText
+		Text editor that owns the source-to-display projection.
+
+	Returns
+	-------
+	object
+		The offset for the scrolling.
+	"""
 	pixels=editor.tk.call(editor._w,'count','-update','-ypixels','1.0','end')
 	return editor.yview()[0]*int(pixels)
 
 
 @pytest.mark.parametrize('kind',['figure','equation'])
 def test_wheel_moves_fixed_pixels_inside_tall_inline_editor(app: Application,kind: str) -> None:
+	"""Verify wheel moves fixed pixels inside tall inline editor.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	kind : str
+		Category identifying the source construct or requested operation.
+	"""
 	app.deiconify();app.geometry('900x520')
 	component='#figure(caption:[Caption])['+'Body\n'*50+']' if kind=='figure' else '$' + 'x +\n' * 50 + 'y$'
 	set_document(app,'Before\n'+component+'\n'+'After\n'*150)
@@ -49,6 +70,13 @@ def test_wheel_moves_fixed_pixels_inside_tall_inline_editor(app: Application,kin
 
 
 def test_small_wheel_deltas_and_direction_changes_are_pixel_based(app: Application) -> None:
+	"""Verify small wheel deltas and direction changes are pixel based.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'Line\n'*300)
 	app.editor.yview_moveto(0);app.update()
 	before=offset(app.editor)
@@ -61,6 +89,13 @@ def test_small_wheel_deltas_and_direction_changes_are_pixel_based(app: Applicati
 
 
 def test_partial_nested_scroll_bubbles_only_remaining_pixels(app: Application) -> None:
+	"""Verify partial nested scroll bubbles only remaining pixels.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	set_document(app,'#figure(caption:[Caption])['+'Body\n'*100+']\n'+'After\n'*100)
 	app.open_component(app.document.index.figures[0].span);app.update()

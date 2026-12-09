@@ -19,6 +19,7 @@ End prose.
 
 
 def test_plain_edits_match_fresh_index_including_all_nested_offsets() -> None:
+	"""Verify plain edits match fresh index including all nested offsets."""
 	randomizer = random.Random(71)
 	fast = 0
 	for _ in range(700):
@@ -37,6 +38,7 @@ def test_plain_edits_match_fresh_index_including_all_nested_offsets() -> None:
 
 
 def test_deletions_that_create_new_syntax_take_the_full_parser_path() -> None:
+	"""Verify deletions that create new syntax take the full parser path."""
 	for source, a, b in [('Text /a/ comment', 6, 7), ('Text # word', 6, 7), ('a1. item', 0, 1), ('Text _word_', 6, 7)]:
 		document = Document(source)
 		_ = document.index
@@ -46,6 +48,7 @@ def test_deletions_that_create_new_syntax_take_the_full_parser_path() -> None:
 
 
 def test_dirty_regions_shift_and_include_changed_syntax_context() -> None:
+	"""Verify dirty regions shift and include changed syntax context."""
 	assert move_ranges([(10, 20)], 2, 2, 'abc') == [(13, 23)]
 	assert lines_covering('one\ntwo\nthree', [(5, 6)]) == [(4, 8)]
 	assert eligibility_changes([(0, 20)], [(0, 5)]) == [(5, 20)]
@@ -70,6 +73,7 @@ NEWLINE_SOURCES = [
 
 
 def test_safe_newlines_match_full_parse_at_every_source_position() -> None:
+	"""Verify safe newlines match full parse at every source position."""
 	fast=0
 	for source in NEWLINE_SOURCES:
 		for position in range(len(source)+1):
@@ -85,6 +89,7 @@ def test_safe_newlines_match_full_parse_at_every_source_position() -> None:
 
 
 def test_repeated_blank_lines_and_list_splits_stay_incremental() -> None:
+	"""Verify repeated blank lines and list splits stay incremental."""
 	for source,position in [('Paragraph words',len('Paragraph words')),('Words\n\nMore',6),('- Item body words',len('- Item body'))]:
 		document=Document(source)
 		_=document.index

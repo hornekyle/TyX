@@ -14,6 +14,17 @@ if TYPE_CHECKING:
 
 @pytest.mark.parametrize('suffix',['png','svg'])
 def test_image_tabs_are_read_only_and_use_native_pixel_zoom(app: Application,tmp_path: Path,suffix: str) -> None:
+	"""Verify image tabs are read only and use native pixel zoom.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	suffix : str
+		Trailing content or identifier suffix retained by the operation.
+	"""
 	path=tmp_path/('image.'+suffix)
 	if suffix=='svg':path.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="red"/></svg>')
 	else:make_image(path,(320,240))
@@ -31,6 +42,15 @@ def test_image_tabs_are_read_only_and_use_native_pixel_zoom(app: Application,tmp
 
 
 def test_image_split_zoom_is_local_and_ctrl_wheel_debounces(app: Application,tmp_path: Path) -> None:
+	"""Verify image split zoom is local and ctrl wheel debounces.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'image.png';make_image(path,(1600,1200));app.deiconify();tab=app.open_path(path);first=tab.image_pane
 	wait_for(app,lambda:bool(first.photos));first.set_zoom(100);first.relayout()
 	app.workspace.split('horizontal');app.update();second=app.active_view.image_pane
@@ -44,6 +64,15 @@ def test_image_split_zoom_is_local_and_ctrl_wheel_debounces(app: Application,tmp
 
 
 def test_image_external_update_and_invalid_replacement_preserve_last_view(app: Application,tmp_path: Path) -> None:
+	"""Verify image external update and invalid replacement preserve last view.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'image.png';make_image(path,(80,60));app.deiconify();tab=app.open_path(path);pane=tab.image_pane
 	wait_for(app,lambda:bool(pane.photos));pane.set_zoom(100);pane.relayout();version=pane.service.version
 	path.write_bytes(b'invalid image');pane.service.reload()
@@ -55,6 +84,15 @@ def test_image_external_update_and_invalid_replacement_preserve_last_view(app: A
 
 
 def test_archive_image_opens_as_normal_viewer_tab(app: Application,tmp_path: Path) -> None:
+	"""Verify archive image opens as normal viewer tab.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	asset=tmp_path/'image.png';make_image(asset,(80,60));path=tmp_path/'sample.typz'
 	values=make_archive(path);values['assets/image.png']=asset.read_bytes();make_archive(path,members=values)
 	app.deiconify();app.open_path(path);wait_for(app,lambda:app.active_tab.session.archive is not None)

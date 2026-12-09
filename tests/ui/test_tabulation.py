@@ -14,6 +14,13 @@ from tyx.ui.editor.tabulation import indent_columns
 
 
 def test_tab_width_default_validation_and_persistence(tmp_path: Path) -> None:
+	"""Verify tab width default validation and persistence.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'settings.json'
 	prefs=Preferences(path);assert prefs.tab_width==2
 	prefs.save(tab_width=2.5);prefs.save(mode='text')
@@ -28,6 +35,13 @@ def test_tab_width_default_validation_and_persistence(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize('width',[2,4,6,8])
 def test_outdent_removes_one_configured_unit_including_mixed_whitespace(width: int) -> None:
+	"""Verify outdent removes one configured unit including mixed whitespace.
+
+	Parameters
+	----------
+	width : int
+		Available or requested horizontal extent.
+	"""
 	for prefix in [' '*(width*2),'\t',' \t',' '*(width*2)+'  ','\t  ',' \t\t']:
 		source=prefix+'text'
 		edits,_,_=indented_edits(source,0,len(source),True,tab_width=width)
@@ -37,6 +51,13 @@ def test_outdent_removes_one_configured_unit_including_mixed_whitespace(width: i
 
 
 def test_legacy_space_count_migrates_once(tmp_path: Path) -> None:
+	"""Verify legacy space count migrates once.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'settings.json'
 	path.write_text(json.dumps({'tab_width':6}))
 	prefs=Preferences(path)
@@ -47,6 +68,7 @@ def test_legacy_space_count_migrates_once(tmp_path: Path) -> None:
 
 
 def test_fractional_em_outdent_uses_measured_space_width() -> None:
+	"""Verify fractional em outdent uses measured space width."""
 	source='     text'
 	edits,_,_=indented_edits(source,0,len(source),True,tab_width=2.5,space_width=0.6)
 	assert edits==[(0,5,'')]

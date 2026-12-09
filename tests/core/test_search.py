@@ -6,12 +6,14 @@ from tyx.core.document import Document
 
 
 def test_escapes_preserve_unicode_and_support_c_codes() -> None:
+	"""Verify escapes preserve unicode and support c codes."""
 	assert decode_escapes(r'α\n\t\r\\\x41\101\u03b2')=='α\n\t\r\\AAβ'
 	assert decode_escapes(r'\alpha')=='\a'+'lpha'
 	assert decode_escapes(r'\q')==r'\q'
 
 
 def test_literal_and_regex_search_replacements_and_selection() -> None:
+	"""Verify literal and regex search replacements and selection."""
 	source='Cat cat scatter\ncat CAT'
 	assert len(find_matches(source,'cat'))==5
 	assert len(find_matches(source,'cat',whole_word=True))==4
@@ -27,6 +29,7 @@ def test_literal_and_regex_search_replacements_and_selection() -> None:
 
 
 def test_zero_width_invalid_patterns_and_atomic_replace_all() -> None:
+	"""Verify zero width invalid patterns and atomic replace all."""
 	assert len(find_matches('aa',r'(?=a)',regex=True))==2
 	for query,options in [('',{}),('[',{'regex':True})]:
 		with pytest.raises(ValueError):find_matches('source',query,**options)

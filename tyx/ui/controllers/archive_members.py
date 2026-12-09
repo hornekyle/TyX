@@ -19,6 +19,13 @@ class ArchiveMembers:
 		Project owner and persistence coordinator.
 	"""
 	def __init__(self, archives: ArchiveController) -> None:
+		"""Initialize the archive members.
+
+		Parameters
+		----------
+		archives : ArchiveController
+			Archives used by this operation.
+		"""
 		self.archives=archives;self.app=archives.app
 
 	def refresh(self, project: ArchiveProject, name: str='') -> None:

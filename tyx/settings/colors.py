@@ -44,9 +44,33 @@ DEFAULT_COLORS = {key: value[1] for key, value in COLOR_ROLES.items()}
 TAG_COLORS = {'comment': 'comment', 'typst_command': 'commands', 'typst_label': 'labels', 'heading': 'headings', 'list_marker': 'lists', 'definition_term': 'lists', 'h1': 'headings', 'h2': 'headings', 'h3': 'headings', 'raw_inline': 'raw_inline', 'raw_block': 'raw_block'}
 
 def valid_color(value: str | None) -> bool:
+	"""Report whether a value is a six-digit hexadecimal editor color.
+
+	Parameters
+	----------
+	value : str | None
+		Candidate hexadecimal color value.
+
+	Returns
+	-------
+	bool
+		Whether a value is a six-digit hexadecimal editor color.
+	"""
 	return isinstance(value, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', value) is not None
 
 def validate_colors(values: dict[str, str]) -> dict[str, str]:
+	"""Validate palette roles and fill omitted colors from the defaults.
+
+	Parameters
+	----------
+	values : dict[str, str]
+		Values supplied for validation, lookup or assignment.
+
+	Returns
+	-------
+	dict[str, str]
+		Validated values with supported defaults and normalization applied.
+	"""
 	if not isinstance(values, dict) or set(values)-DEFAULT_COLORS.keys():
 		raise ValueError('Unknown editor color setting.')
 	result = {**DEFAULT_COLORS, **values}

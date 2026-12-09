@@ -5,6 +5,7 @@ APP_ID='org.tyx.TyX'
 
 
 def set_windows_app_id() -> None:
+	"""Set the windows app id."""
 	import ctypes
 	from ctypes import wintypes
 	function=ctypes.WinDLL('shell32',use_last_error=True).SetCurrentProcessExplicitAppUserModelID

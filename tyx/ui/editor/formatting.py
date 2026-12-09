@@ -21,6 +21,13 @@ class DocumentFormatting:
 		Immediately updated source projection receiving display-only tags.
 	"""
 	def __init__(self, editor: WritingText) -> None:
+		"""Initialize the document formatting.
+
+		Parameters
+		----------
+		editor : WritingText
+			Text editor that owns the source-to-display projection.
+		"""
 		self.editor=editor;self.timer: str | None=None;self.closed=False
 
 	def request(self, *, immediate: bool=False) -> None:

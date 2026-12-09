@@ -19,6 +19,13 @@ from tyx.settings.preferences import Preferences
 
 @pytest.mark.parametrize('package', ['core', 'settings', 'services','application'])
 def test_runtime_dependencies_respect_package_boundaries(package: str) -> None:
+	"""Verify runtime dependencies respect package boundaries.
+
+	Parameters
+	----------
+	package : str
+		Test case package supplied to this regression check.
+	"""
 	from tools.check_boundaries import check_file
 	root=Path(__file__).parents[2]
 	errors=[error for path in (root/'tyx'/package).rglob('*.py') for error in check_file(path,root)]
@@ -26,6 +33,7 @@ def test_runtime_dependencies_respect_package_boundaries(package: str) -> None:
 
 
 def test_boundary_checker_sees_nested_imports_and_type_checking_else() -> None:
+	"""Verify boundary checker sees nested imports and type checking else."""
 	from tools.check_boundaries import runtime_imports
 	source='''from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -46,6 +54,7 @@ def deferred():
 
 
 def test_action_catalog_aliases_share_one_settings_owned_definition() -> None:
+	"""Verify action catalog aliases share one settings owned definition."""
 	import tyx.actions as legacy
 	import tyx.application.actions as application
 	from tyx.settings import action_catalog, keybindings
@@ -55,6 +64,7 @@ def test_action_catalog_aliases_share_one_settings_owned_definition() -> None:
 
 
 def test_component_widgets_delegate_image_resources_to_preview_owner() -> None:
+	"""Verify component widgets delegate image resources to preview owner."""
 	root=Path(__file__).parents[2]/'tyx/ui/components'
 	private={'_equation_photo','_equation_photo_key','_equation_image_name'}
 	for name in ('widgets.py','equation.py','blocks.py','arguments.py'):
@@ -63,6 +73,13 @@ def test_component_widgets_delegate_image_resources_to_preview_owner() -> None:
 
 
 def test_settings_and_models_work_without_loading_gui(tmp_path: Path) -> None:
+	"""Verify settings and models work without loading GUI.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	code = '''import sys
 from dataclasses import replace
 from pathlib import Path
@@ -79,9 +96,25 @@ assert not any(name == 'tkinter' or name.startswith(('tkinter.', 'tyx.ui.', 'PIL
 
 
 def test_settings_write_failure_preserves_memory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify settings write failure preserves memory.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	prefs = Preferences(tmp_path / 'prefs.json')
 	before = prefs.snapshot()
 	def fail(values: object) -> None:
+		"""Raise the failure required by this regression case.
+
+		Parameters
+		----------
+		values : object
+			Values supplied for validation, lookup or assignment.
+		"""
 		raise OSError('read only')
 	monkeypatch.setattr(prefs.store, 'write', fail)
 	with pytest.raises(OSError): prefs.update(build=replace(before.build, render_threads=6))
@@ -89,6 +122,13 @@ def test_settings_write_failure_preserves_memory(tmp_path: Path, monkeypatch: py
 
 
 def test_settings_group_updates_preserve_other_groups(tmp_path: Path) -> None:
+	"""Verify settings group updates preserve other groups.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	prefs = Preferences(tmp_path / 'prefs.json'); before = prefs.snapshot()
 	prefs.update(build=replace(before.build, render_threads=6))
 	after = prefs.snapshot()
@@ -98,6 +138,7 @@ def test_settings_group_updates_preserve_other_groups(tmp_path: Path) -> None:
 
 
 def test_settings_migration_is_idempotent_and_keeps_user_choices() -> None:
+	"""Verify settings migration is idempotent and keeps user choices."""
 	values = {'tab_width': 8, 'theme': 'KDE Union', 'preview_root': '/chosen', 'render_threads': 6,
 		'shortcuts': {'toggle_outline': '<Control-F8>'}}
 	migrated = migrate_settings(values)
@@ -107,6 +148,13 @@ def test_settings_migration_is_idempotent_and_keeps_user_choices() -> None:
 
 
 def test_document_registry_and_view_membership(tmp_path: Path) -> None:
+	"""Verify document registry and view membership.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	session = DocumentSession(Document('shared', tmp_path / 'doc.typ'), 3)
 	workspace = DocumentWorkspace(); workspace.add(session)
 	first = SimpleNamespace(session=session, name='first'); second = SimpleNamespace(session=session, name='second')
@@ -120,12 +168,14 @@ def test_document_registry_and_view_membership(tmp_path: Path) -> None:
 
 
 def test_legacy_imports_resolve_to_canonical_modules() -> None:
+	"""Verify legacy imports resolve to canonical modules."""
 	import tyx.document as legacy
 	import tyx.core.document as canonical
 	assert legacy is canonical
 
 
 def test_model_view_registration_uses_no_concrete_gui_types() -> None:
+	"""Verify model view registration uses no concrete GUI types."""
 	root=Path(__file__).parents[2]/'tyx/application'
 	for name in ('documents.py','workspace.py','view_contracts.py'):
 		tree=ast.parse((root/name).read_text())
@@ -135,6 +185,7 @@ def test_model_view_registration_uses_no_concrete_gui_types() -> None:
 
 
 def test_component_implementations_do_not_import_the_compatibility_facade() -> None:
+	"""Verify component implementations do not import the compatibility facade."""
 	root=Path(__file__).parents[2]/'tyx/ui'
 	for path in root.rglob('*.py'):
 		if path==root/'components/widgets.py':continue
@@ -145,6 +196,7 @@ def test_component_implementations_do_not_import_the_compatibility_facade() -> N
 
 
 def test_minimal_registered_view_preserves_membership_and_rejects_wrong_owner() -> None:
+	"""Verify minimal registered view retains membership and rejects wrong owner."""
 	from dataclasses import dataclass
 	@dataclass
 	class Pane:

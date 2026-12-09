@@ -97,6 +97,7 @@ def build_diagnostic(error: Exception, root: Path | None=None) -> str:
 class NativeBuildRunner:
 	"""Own one cancellable compiler process and its temporary extraction files."""
 	def __init__(self) -> None:
+		"""Initialize the native build runner."""
 		self.process: BaseProcess | None=None;self.receiver: Connection | None=None
 		self.workspace: tempfile.TemporaryDirectory[str] | None=None
 		self.result: NativeBuildResult | None=None;self.stopping=0.0;self.closed=False

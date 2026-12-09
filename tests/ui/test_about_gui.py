@@ -15,6 +15,13 @@ from tyx.ui.splash.window import SplashScreen
 
 
 def test_about_shares_logo_and_shows_brief_history(app: Application) -> None:
+	"""Verify about shares logo and shows brief history.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog = AboutDialog(app)
 	assert dialog.title() == 'About TyX'
 	assert dialog.logo is app.application_icons[-1]
@@ -31,8 +38,29 @@ def test_about_shares_logo_and_shows_brief_history(app: Application) -> None:
 
 
 def test_help_about_opens_modal_and_closes_normally(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify help about opens modal and closes normally.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify(); app.update()
 	def close_when_open(dialog: Any) -> Any:
+		"""Close the when open.
+
+		Parameters
+		----------
+		dialog : object
+			Test case dialog supplied to this regression check.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		assert dialog.logo is app.application_icons[-1]
 		dialog.after(20, dialog.cancel)
 		return original(dialog)
@@ -44,6 +72,13 @@ def test_help_about_opens_modal_and_closes_normally(app: Application, monkeypatc
 
 
 def test_splash_has_no_extra_frame_behind_logo(app: Application) -> None:
+	"""Verify splash has no extra frame behind logo.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	window = tk.Toplevel(app); window.withdraw()
 	screen = SplashScreen(window)
 	try:

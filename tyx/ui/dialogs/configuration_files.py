@@ -10,6 +10,15 @@ if TYPE_CHECKING:
 
 class ConfigurationFiles:
 	def __init__(self, parent: ttk.Frame, preferences: Preferences) -> None:
+		"""Initialize the configuration files.
+
+		Parameters
+		----------
+		parent : ttk.Frame
+			Parent widget or controller that owns the created resource.
+		preferences : Preferences
+			Persistent application preferences used by the owner.
+		"""
 		self.preferences=preferences
 		parent.columnconfigure(0,weight=0);parent.columnconfigure(1,weight=0);parent.columnconfigure(2,weight=1)
 		parent.rowconfigure(1,weight=1);parent.rowconfigure(3,weight=3)
@@ -35,6 +44,7 @@ class ConfigurationFiles:
 		self.items={}
 
 	def refresh(self) -> None:
+		"""Refresh the configuration files from its current state."""
 		selected=self.tree.selection()
 		self.items={item.category:item for item in self.preferences.configuration_files()}
 		for name,item in self.items.items():
@@ -45,6 +55,13 @@ class ConfigurationFiles:
 		self.show()
 
 	def show(self, event: tk.Event | None=None) -> None:
+		"""Show the configuration files.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		selection=self.tree.selection()
 		if not selection or selection[0] not in self.items:return
 		item=self.items[selection[0]]

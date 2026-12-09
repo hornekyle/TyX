@@ -12,6 +12,17 @@ if TYPE_CHECKING:
 
 
 def test_create_add_and_delete_through_archive_buttons(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify create add and delete through archive buttons.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=tmp_path/'new.typz';app.deiconify();panel=app.dock_host.panels['archive']
 	monkeypatch.setattr('tyx.ui.dialogs.files.asksaveasfilename',lambda **kwargs:str(path))
 	panel.buttons['New project…'].invoke();wait_for(app,lambda:app.active_tab.session.archive is not None)
@@ -38,6 +49,15 @@ def test_create_add_and_delete_through_archive_buttons(app: Application,tmp_path
 
 
 def test_real_drag_preserves_unsaved_shared_tab_and_split_views(app: Application,tmp_path: Path) -> None:
+	"""Verify real drag preserves unsaved shared tab and split views.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'sample.typz';make_archive(path);app.deiconify();app.geometry('1200x900');app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive
 	tab=app.files.archives.open_member(project,'shared.typ');tab.editor.insert('end-1c','\nUnsaved');app.update()
@@ -62,6 +82,15 @@ def test_real_drag_preserves_unsaved_shared_tab_and_split_views(app: Application
 
 
 def test_entrypoint_move_preserves_dirty_manifest_and_project_navigation(app: Application,tmp_path: Path) -> None:
+	"""Verify entrypoint move preserves dirty manifest and project navigation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'sample.typz';make_archive(path);app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive;main=app.active_tab
 	manifest=app.files.archives.open_member(project,'typst.toml');manifest.editor.insert('end-1c','\n# Keep editor changes\n');app.update()
@@ -75,6 +104,17 @@ def test_entrypoint_move_preserves_dirty_manifest_and_project_navigation(app: Ap
 
 
 def test_structure_only_save_all_and_close_prompts(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify structure only save all and close prompts.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=tmp_path/'sample.typz';make_archive(path);app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive
 	project.changes.mkdir('empty');app.close_tab();assert all(tab.session.archive is None for tab in app.tabs)
@@ -89,6 +129,17 @@ def test_structure_only_save_all_and_close_prompts(app: Application,tmp_path: Pa
 
 
 def test_delete_cancel_and_invalid_cross_project_drop_keep_files(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify delete cancel and invalid cross project drop keep files.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=tmp_path/'sample.typz';make_archive(path);app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive
 	monkeypatch.setattr('tyx.ui.controllers.archive_members.messagebox.askyesno',lambda *args,**kwargs:False)
@@ -100,6 +151,15 @@ def test_delete_cancel_and_invalid_cross_project_drop_keep_files(app: Applicatio
 
 
 def test_multiple_file_picker_returns_selected_files(app: Application,tmp_path: Path) -> None:
+	"""Verify multiple file picker returns selected files.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tyx.ui.dialogs.files import FileDialog
 	one=tmp_path/'one.txt';one.write_text('One');two=tmp_path/'two.txt';two.write_text('Two')
 	dialog=FileDialog(app,initialdir=tmp_path,multiple=True);dialog.deiconify()
@@ -110,6 +170,15 @@ def test_multiple_file_picker_returns_selected_files(app: Application,tmp_path: 
 
 
 def test_moving_open_image_updates_viewer_source_and_preserves_archive_bytes(app: Application,tmp_path: Path) -> None:
+	"""Verify moving open image updates viewer source and preserves archive bytes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tests.services.test_images import make_image
 	asset=tmp_path/'image.png';make_image(asset,(80,60));path=tmp_path/'sample.typz'
 	values=make_archive(path);values['assets/image.png']=asset.read_bytes();make_archive(path,members=values)
@@ -124,6 +193,15 @@ def test_moving_open_image_updates_viewer_source_and_preserves_archive_bytes(app
 
 
 def test_folder_drop_moves_subtree_and_manifest_entrypoint(app: Application,tmp_path: Path) -> None:
+	"""Verify folder drop moves subtree and manifest entrypoint.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'sample.typz';make_archive(path);app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive
 	project.changes.mkdir('target');app.files.archives.members.refresh(project)
@@ -134,6 +212,17 @@ def test_folder_drop_moves_subtree_and_manifest_entrypoint(app: Application,tmp_
 
 
 def test_application_close_cannot_discard_structure_changes_silently(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify application close cannot discard structure changes silently.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=tmp_path/'sample.typz';make_archive(path);app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive
 	project.changes.mkdir('pending');app.close_tab()

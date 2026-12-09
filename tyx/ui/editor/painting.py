@@ -12,11 +12,37 @@ from tkinter import Toplevel
 
 
 def intersect(first: tuple[int, int, int, int], second: tuple[int, int, int, int]) -> tuple[int, int, int, int] | None:
+	"""Return the intersect for the painting.
+
+	Parameters
+	----------
+	first : tuple[int, int, int, int]
+		First value or interval in the operation.
+	second : tuple[int, int, int, int]
+		Second used by this operation.
+
+	Returns
+	-------
+	tuple[int, int, int, int] | None
+		The intersect for the painting.
+	"""
 	box = (max(first[0], second[0]), max(first[1], second[1]), min(first[2], second[2]), min(first[3], second[3]))
 	return box if box[2] > box[0] and box[3] > box[1] else None
 
 
 def bounds(widget: tkinter.Widget) -> tuple[int, int, int, int]:
+	"""Return the bounds for the painting.
+
+	Parameters
+	----------
+	widget : tkinter.Widget
+		Widget to configure, inspect or associate with the operation.
+
+	Returns
+	-------
+	tuple[int, int, int, int]
+		The bounds for the painting.
+	"""
 	x, y = widget.winfo_rootx(), widget.winfo_rooty()
 	return x, y, x+widget.winfo_width(), y+widget.winfo_height()
 
@@ -73,10 +99,18 @@ class ViewportPaint:
 	"""
 
 	def __init__(self, editor: WritingText) -> None:
+		"""Initialize the viewport paint.
+
+		Parameters
+		----------
+		editor : WritingText
+			Text editor that owns the source-to-display projection.
+		"""
 		self.editor = editor
 		self.timer = None
 
 	def request(self) -> None:
+		"""Request the viewport paint."""
 		if not self.editor.winfo_ismapped():
 			return
 		box = visible_bounds(self.editor)
@@ -89,6 +123,7 @@ class ViewportPaint:
 			self.timer = self.editor.after_idle(self.paint)
 
 	def paint(self) -> None:
+		"""Paint the viewport paint."""
 		self.timer = None
 		if not self.editor.winfo_exists() or not self.editor.winfo_ismapped():
 			return
@@ -97,6 +132,15 @@ class ViewportPaint:
 			self.paint_children(self.editor, box)
 
 	def paint_children(self, parent: tkinter.Misc, clip: tuple[int, ...]) -> None:
+		"""Paint the children.
+
+		Parameters
+		----------
+		parent : tkinter.Misc
+			Parent widget or controller that owns the created resource.
+		clip : tuple[int, ...]
+			Clip used by this operation.
+		"""
 		for widget in parent.winfo_children():
 			if isinstance(widget, Toplevel) or getattr(widget,'is_menu_model',False) or not widget.winfo_ismapped():
 				continue
@@ -106,6 +150,7 @@ class ViewportPaint:
 				self.paint_children(widget, box)
 
 	def close(self) -> None:
+		"""Close the viewport paint and release its resources."""
 		if self.timer is not None:
 			self.editor.after_cancel(self.timer)
 			self.timer = None

@@ -15,6 +15,13 @@ from tyx.settings.preferences import Preferences
 
 
 def test_edge_tabs_collapse_and_restore_panel_and_reclaim_width(app: Application) -> None:
+	"""Verify edge tabs collapse and restore panel and reclaim width.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update()
 	host=app.dock_host;panel=host.panels['references'];button=host.edge_buttons['references']
 	width=host.center.winfo_width();size=host.sizes['left']
@@ -30,6 +37,13 @@ def test_edge_tabs_collapse_and_restore_panel_and_reclaim_width(app: Application
 
 
 def test_moved_hidden_panel_restores_its_edge_and_persists(app: Application) -> None:
+	"""Verify moved hidden panel restores its edge and persists.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	panel=app.dock_host.panels['outline']
 	for edge in ('left','top','right','bottom'):
 		panel.dock(edge);panel.toggle();app.update()
@@ -43,6 +57,13 @@ def test_moved_hidden_panel_restores_its_edge_and_persists(app: Application) -> 
 
 
 def test_float_removes_tab_and_close_restores_it_without_losing_content(app: Application) -> None:
+	"""Verify float removes tab and close restores it without losing content.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update()
 	panel=app.build_panel
 	panel.dock('right');panel.set_output('Retained output')
@@ -56,6 +77,13 @@ def test_float_removes_tab_and_close_restores_it_without_losing_content(app: App
 
 
 def test_find_border_tab_and_keyboard_and_typing_do_not_rebuild_tabs(app: Application) -> None:
+	"""Verify find border tab and keyboard and typing do not rebuild tabs.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'Text')
 	host=app.dock_host;button=host.edge_buttons['find_replace']
 	button.activate();app.update()
@@ -71,6 +99,13 @@ def test_find_border_tab_and_keyboard_and_typing_do_not_rebuild_tabs(app: Applic
 
 
 def test_edge_tab_theme_font_updates_and_focus_survives_hiding(app: Application) -> None:
+	"""Verify edge tab theme font updates and focus survives hiding.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.style.theme_use('KDE Plasma');app.update()
 	button=app.dock_host.edge_buttons['references']
 	before=button.winfo_reqwidth()

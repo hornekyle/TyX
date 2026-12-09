@@ -17,6 +17,15 @@ SOURCE='# Heading\n\n**bold** *italic* [label](https://example.test)\n- List ite
 
 
 def test_markdown_opens_with_styles_outline_and_no_typst_objects(app: Application,tmp_path: Path) -> None:
+	"""Verify markdown opens with styles outline and no Typst objects.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'notes.MD';path.write_text(SOURCE)
 	app.deiconify();tab=app.open_path(path)
 	assert isinstance(app.document,MarkdownDocument) and isinstance(app.editor,MarkdownText)
@@ -32,6 +41,15 @@ def test_markdown_opens_with_styles_outline_and_no_typst_objects(app: Applicatio
 
 
 def test_markdown_edit_split_paste_undo_and_save_preserve_source(app: Application,tmp_path: Path) -> None:
+	"""Verify markdown edit split paste undo and save preserve source.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'notes.md';path.write_text('# Start\nHello 😀 world\n')
 	app.deiconify();tab=app.open_path(path);first=app.editor
 	app.workspace.split('horizontal');app.update();second=app.editor
@@ -49,6 +67,17 @@ def test_markdown_edit_split_paste_undo_and_save_preserve_source(app: Applicatio
 
 
 def test_markdown_view_controls_and_save_as_use_markdown(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify markdown view controls and save as use markdown.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui.dialogs import files
 	path=tmp_path/'notes.md';path.write_text('')
 	tab=app.open_path(path)
@@ -57,13 +86,35 @@ def test_markdown_view_controls_and_save_as_use_markdown(app: Application,tmp_pa
 	app.active_view.insert_heading();assert '# Heading' in app.document.text
 	app.active_view.insert_table();assert '| --- | --- |' in app.document.text and '#table' not in app.document.text
 	options={};path=tmp_path/'saved.md'
-	def choose(**kwargs: object) -> str:options.update(kwargs);return str(path)
+	def choose(**kwargs: object) -> str:
+		"""Choose the markdown GUI.
+
+		Parameters
+		----------
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		str
+			Fixture or simulated result consumed by the test.
+		"""
+		options.update(kwargs);return str(path)
 	monkeypatch.setattr(files,'asksaveasfilename',choose)
 	assert app.save_as() and options['defaultextension']=='.md'
 	assert path.read_text()==app.document.text
 
 
 def test_markdown_external_reload_and_debounced_outline(app: Application,tmp_path: Path) -> None:
+	"""Verify markdown external reload and debounced outline.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'reload.md';path.write_text('# Before\nBody\n')
 	app.deiconify();tab=app.open_path(path)
 	app.editor.replace('1.2','1.end','After')
@@ -76,10 +127,28 @@ def test_markdown_external_reload_and_debounced_outline(app: Application,tmp_pat
 
 
 def test_markdown_typing_coalesces_analysis(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify markdown typing coalesces analysis.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=tmp_path/'typing.md';path.write_text('# Heading\nParagraph\n')
 	app.deiconify();app.open_path(path);document=app.document
 	calls=[];build=document.build_index
 	def analyze() -> Index:
+		"""Return the analyze for the markdown GUI.
+
+		Returns
+		-------
+		Index
+			The analyze for the markdown GUI.
+		"""
 		calls.append(1);return build()
 	monkeypatch.setattr(document,'build_index',analyze)
 	for value in ('a','b','c'):app.editor.insert('2.2',value)
@@ -89,6 +158,15 @@ def test_markdown_typing_coalesces_analysis(app: Application,tmp_path: Path,monk
 
 
 def test_markdown_image_previews_preserve_source_mapping_and_edits(app: Application,tmp_path: Path) -> None:
+	"""Verify markdown image previews preserve source mapping and edits.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from PIL import Image
 	Image.new('RGB',(40,20),'red').save(tmp_path/'red image.png')
 	source='Before 😀 ![red](red%20image.png) after\n![missing](absent.png)\n![again][photo]\n[photo]: <red image.png> "Title"\n`![code](absent.png)`\n'
@@ -116,6 +194,15 @@ def test_markdown_image_previews_preserve_source_mapping_and_edits(app: Applicat
 
 
 def test_markdown_source_view_is_local_and_preserves_source(app: Application,tmp_path: Path) -> None:
+	"""Verify markdown source view is local and preserves source.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from PIL import Image
 	Image.new('RGB',(20,20),'red').save(tmp_path/'photo.png')
 	source='# Heading\n**bold** ![photo](photo.png)\n'
@@ -137,6 +224,13 @@ def test_markdown_source_view_is_local_and_preserves_source(app: Application,tmp
 
 
 def test_new_is_typst_and_source_controls_are_in_typst_panes(app: Application) -> None:
+	"""Verify new is Typst and source controls are in Typst panes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	assert 'New Markdown' not in [item.get('label') for item in app.file_menu.items]
 	assert 'Source view' not in app.toolbar_buttons
 	assert not hasattr(app.files,'new_markdown')

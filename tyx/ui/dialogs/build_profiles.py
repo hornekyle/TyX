@@ -30,6 +30,15 @@ class BuildProfiles:
 		Build-page container.
 	"""
 	def __init__(self, dialog: PreferencesDialog, frame: ttk.Frame) -> None:
+		"""Initialize the build profiles.
+
+		Parameters
+		----------
+		dialog : PreferencesDialog
+			Dialog used by this operation.
+		frame : ttk.Frame
+			Container widget for the controls or rendered content.
+		"""
 		self.dialog=dialog;self.profiles=deepcopy(dialog.app.preferences.build_configurations)
 		self.current=dialog.app.preferences.active_build_configuration
 		self.method=tk.StringVar(dialog,value=next(label for label,value in METHODS.items() if value==dialog.app.preferences.build_method))

@@ -11,6 +11,13 @@ from tyx.core.project import ProjectIndex, includes
 
 
 def test_recursive_includes_live_buffers_and_cycles(tmp_path: Path) -> None:
+	"""Verify recursive includes live buffers and cycles.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	(tmp_path/'parts').mkdir()
 	main = tmp_path/'main.typ'
 	child = tmp_path/'parts'/'child.typ'
@@ -25,6 +32,13 @@ def test_recursive_includes_live_buffers_and_cycles(tmp_path: Path) -> None:
 
 
 def test_comments_strings_dynamic_and_missing_includes(tmp_path: Path) -> None:
+	"""Verify comments strings dynamic and missing includes.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	source = '// #include "skip.typ"\n`#include "skip.typ"`\n#include "missing.typ"\n#include path\n'
 	doc = Document(source,tmp_path/'main.typ')
 	assert [value for _,value in includes(doc)]==['missing.typ',None]
@@ -34,6 +48,13 @@ def test_comments_strings_dynamic_and_missing_includes(tmp_path: Path) -> None:
 
 
 def test_included_disk_file_refreshes_and_duplicate_is_indexed_once(tmp_path: Path) -> None:
+	"""Verify included disk file refreshes and duplicate is indexed once.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	child = tmp_path/'child.typ'; child.write_text('= Old')
 	main = Document('#include "child.typ"\n#include "child.typ"',tmp_path/'main.typ')
 	project = ProjectIndex()
@@ -43,10 +64,23 @@ def test_included_disk_file_refreshes_and_duplicate_is_indexed_once(tmp_path: Pa
 
 
 def test_include_discovery_does_not_copy_unrelated_command_bodies() -> None:
+	"""Verify include discovery does not copy unrelated command bodies."""
 	from types import SimpleNamespace
 	from tyx.core.source_types import Span
 	class Source(str):
 		def __getitem__(self, key: int | slice) -> str:
+			"""Return the value associated with the requested index or key.
+
+			Parameters
+			----------
+			key : int | slice
+				Key identifying the requested item or cached result.
+
+			Returns
+			-------
+			str
+				The value associated with the requested index or key.
+			"""
 			if isinstance(key,slice):raise AssertionError('Copied an unrelated command body')
 			return super().__getitem__(key)
 	source=Source('#block['+'x'*100000+']')

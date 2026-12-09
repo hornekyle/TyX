@@ -15,6 +15,13 @@ from tyx.settings.preferences import Preferences
 
 
 def test_configured_names_and_persistent_settings(tmp_path: Path) -> None:
+	"""Verify configured names and persistent settings.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	assert normalize_commands(['#note', 'warning-box', 'note', 'clues.question']) == ('note', 'warning-box', 'clues.question')
 	for names in (['let'], ['figure'], ['bad name'], ['2bad'], ['##bad'], 'note', [None]):
 		with pytest.raises(ValueError):
@@ -36,6 +43,13 @@ def test_configured_names_and_persistent_settings(tmp_path: Path) -> None:
 	'target: <eq>, text: "A ) ] bracket and \\"quote\\""',
 ])
 def test_arbitrary_argument_lists(arguments: Any) -> None:
+	"""Verify arbitrary argument lists.
+
+	Parameters
+	----------
+	arguments : object
+		Arguments supplied to the command or component.
+	"""
 	source = '#note('+arguments+')[Body $y$] <note>'
 	index = Index(source, ('note',))
 	command = index.custom_commands[0]
@@ -48,6 +62,7 @@ def test_arbitrary_argument_lists(arguments: Any) -> None:
 
 
 def test_multiline_nested_commands_and_arguments_references() -> None:
+	"""Verify multiline nested commands and arguments references."""
 	source = '''#note /*before*/ (
   title: compute("Title"), // retained
   target: <inner>, content: [Argument text with a "quote ( and @inner],
@@ -65,6 +80,13 @@ def test_multiline_nested_commands_and_arguments_references() -> None:
 
 @pytest.mark.parametrize('source', ['#note[Body]', '#note /*trivia*/ \n [Body]', '#note()[Body]', '#note(  \n )[Body]'])
 def test_no_arguments_and_empty_groups(source: str) -> None:
+	"""Verify no arguments and empty groups.
+
+	Parameters
+	----------
+	source : str
+		Source text or source resource consumed by the operation.
+	"""
 	command = command_at(source, 0, ('note',))
 	assert command is not None
 	doc = Document(source, inline_commands=('note',))
@@ -80,10 +102,18 @@ def test_no_arguments_and_empty_groups(source: str) -> None:
 	'// #note(a: 1)[Body]', '`#note(a: 1)[Body]`',
 ])
 def test_malformed_or_opaque_calls_stay_source(source: str) -> None:
+	"""Verify malformed or opaque calls stay source.
+
+	Parameters
+	----------
+	source : str
+		Source text or source resource consumed by the operation.
+	"""
 	assert not Index(source, ('note',)).custom_commands
 
 
 def test_raw_argument_edits_preserve_source_and_undo() -> None:
+	"""Verify raw argument edits preserve source and undo."""
 	source = '#note /*a*/ (\n\t1, title : "A \\u{3b1} title",\n) /*b*/ [\n\tBody\n] <box>\nSee @box'
 	doc = Document(source, inline_commands=('note',))
 	command = doc.index.custom_commands[0]
@@ -101,6 +131,7 @@ def test_raw_argument_edits_preserve_source_and_undo() -> None:
 
 
 def test_add_and_clear_arguments_preserves_surrounding_trivia() -> None:
+	"""Verify add and clear arguments preserves surrounding trivia."""
 	source = '#note /* keep */ [Body] <box>'
 	doc = Document(source, inline_commands=('note',))
 	doc.edit_command(doc.index.custom_commands[0], '1, title: "Text"', 'Body', 'box')
@@ -114,6 +145,7 @@ def test_add_and_clear_arguments_preserves_surrounding_trivia() -> None:
 
 
 def test_recursive_renames_update_argument_labels_but_not_strings() -> None:
+	"""Verify recursive renames update argument labels but not strings."""
 	source = '#note(target:<inner>, title:"@inner and <inner> stay literal")[#note[Body] <inner> See @inner] <outer>\n#ref(<inner>)'
 	doc = Document(source, inline_commands=('note',))
 	outer = doc.index.custom_commands[0]
@@ -130,6 +162,13 @@ def test_recursive_renames_update_argument_labels_but_not_strings() -> None:
 
 @pytest.mark.parametrize('arguments', ['x: (1,2]', 'title: "unclosed', 'x: 1) [unwanted]', 'value: 1 // swallowed close'])
 def test_invalid_arguments_do_not_apply(arguments: Any) -> None:
+	"""Verify invalid arguments do not apply.
+
+	Parameters
+	----------
+	arguments : object
+		Arguments supplied to the command or component.
+	"""
 	source = '#note(title:"Original")[Body]'
 	doc = Document(source, inline_commands=('note',))
 	with pytest.raises(ValueError):
@@ -138,6 +177,13 @@ def test_invalid_arguments_do_not_apply(arguments: Any) -> None:
 
 
 def test_arguments_round_trip_compile_with_native_typst(tmp_path: Path) -> None:
+	"""Verify arguments round trip compile with native Typst.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tyx.services.compilation import compile_source
 	prefix = '#let note(level: 1, title: "", body) = [#level #title #body]\n'
 	doc = Document(prefix+'#note(level: 2, title: str(3))[Body]', inline_commands=('note',))

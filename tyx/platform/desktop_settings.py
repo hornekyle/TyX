@@ -13,6 +13,13 @@ DEFAULTS=dict(window='#eff0f1',text='#232629',view='#ffffff',view_text='#232629'
 COLOR_KEYS={'window':('Window','BackgroundNormal'),'text':('Window','ForegroundNormal'),'view':('View','BackgroundNormal'),'view_text':('View','ForegroundNormal'),'alternate':('View','BackgroundAlternate'),'button':('Button','BackgroundNormal'),'button_text':('Button','ForegroundNormal'),'highlight':('Selection','BackgroundNormal'),'highlight_text':('Selection','ForegroundNormal'),'disabled':('Window','ForegroundInactive'),'tooltip':('Tooltip','BackgroundNormal'),'tooltip_text':('Tooltip','ForegroundNormal'),'border':('Window','DecorationFocus'),'link':('View','ForegroundLink')}
 
 def locations() -> tuple[list[pathlib.Path], list[pathlib.Path]]:
+	"""Return the locations for the desktop settings.
+
+	Returns
+	-------
+	tuple[list[pathlib.Path], list[pathlib.Path]]
+		The locations for the desktop settings.
+	"""
 	config=[Path(p) for p in os.environ.get('XDG_CONFIG_DIRS','/etc/xdg').split(os.pathsep) if p]
 	config.insert(0,Path(os.environ.get('XDG_CONFIG_HOME',Path.home()/'.config')))
 	data=[Path(p) for p in os.environ.get('XDG_DATA_DIRS','/usr/local/share:/usr/share').split(os.pathsep) if p]
@@ -20,6 +27,18 @@ def locations() -> tuple[list[pathlib.Path], list[pathlib.Path]]:
 	return config,data
 
 def parser(paths: list[pathlib.Path]) -> configparser.ConfigParser:
+	"""Return the parser for the desktop settings.
+
+	Parameters
+	----------
+	paths : list[pathlib.Path]
+		Resolved file locations used by the operation.
+
+	Returns
+	-------
+	configparser.ConfigParser
+		The parser for the desktop settings.
+	"""
 	result=configparser.ConfigParser(interpolation=None,strict=False,delimiters=('=',))
 	result.optionxform=str
 	for path in reversed(paths):
@@ -29,6 +48,20 @@ def parser(paths: list[pathlib.Path]) -> configparser.ConfigParser:
 	return result
 
 def color(value: str,default: str) -> str:
+	"""Color the desktop settings.
+
+	Parameters
+	----------
+	value : str
+		Value to validate, assign or convert.
+	default : str
+		Fallback or initial value when no explicit choice is available.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	try:
 		if value.startswith('#') and len(value)==7:int(value[1:],16);return value.lower()
 		parts=[int(v.strip()) for v in value.split(',')]
@@ -37,6 +70,13 @@ def color(value: str,default: str) -> str:
 	except (AttributeError,TypeError,ValueError):return default
 
 def palette_snapshot() -> PaletteSnapshot:
+	"""Return the palette snapshot for the desktop settings.
+
+	Returns
+	-------
+	PaletteSnapshot
+		The palette snapshot for the desktop settings.
+	"""
 	configs,data=locations();paths=[p/'kdeglobals' for p in configs]
 	settings=parser(paths);scheme=settings.get('General','ColorScheme',fallback='')
 	base=configparser.ConfigParser(interpolation=None);base.optionxform=str

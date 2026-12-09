@@ -4,11 +4,14 @@ Use tabs for Python block and continuation indentation. The editor configuration
 uses four-column display tabs. Whitespace inside embedded scripts, document
 fixtures and other string data is part of the data and must be preserved.
 
-Use NumPy-style docstrings for documented modules, classes and functions:
+Use NumPy-style docstrings for every named Python function and method, including
+constructors, private helpers, nested callbacks, test functions and fixtures.
+Existing module and class documentation follows the same format:
 
 - Start with a concise, one-line summary ending with a period.
 - Document function inputs under `Parameters`, with types and useful descriptions.
-- Put class constructor parameters in the class docstring.
+- Document constructor parameters in the `__init__` docstring; a class
+  docstring may additionally describe how the complete instance is used.
 - Describe nontrivial results under `Returns`; use `Yields` for generators.
 - Keep longer explanations under the extended summary or `Notes`. Preserve
   examples and describe exceptions under `Raises` when useful.
@@ -26,9 +29,12 @@ python -m pytest -q
 GUI tests require a Tk display, such as a local desktop or Xvfb. Application users
 do not need NumPy or numpydoc installed; numpydoc is a development-only dependency.
 
-This migration reformats existing documentation. It does not add boilerplate to
-undocumented private callbacks or tests. New or substantially changed public
-interfaces should receive complete NumPy-style documentation.
+Keep the purpose summary brief and specific to the implementation. Document all
+parameters except `self` and `cls`, and include Returns for non-None return
+contracts or Yields for generator fixtures and traversals. Lambda expressions
+and source strings used as test data are outside the named-function inventory.
+The style checker rejects missing function docstrings and incomplete sections.
+See `DOCSTRING_INVENTORY.md` for the completed baseline documentation pass.
 
 ## Type annotations
 

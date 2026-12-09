@@ -11,6 +11,13 @@ from tyx.settings.color_sequence import TAB10, color_variants
 
 
 def test_palette_has_three_selectable_bordered_variants_per_color(app: Application) -> None:
+	"""Verify palette has three selectable bordered variants per color.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=ColorDialog(app,'Color','#112233')
 	try:
 		assert len(dialog.palette_buttons)==39
@@ -28,6 +35,13 @@ def test_palette_has_three_selectable_bordered_variants_per_color(app: Applicati
 
 
 def test_hex_input_and_hsv_sliders_stay_in_sync(app: Application) -> None:
+	"""Verify hex input and HSV sliders stay in sync.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=ColorDialog(app,'Color','#00ff00')
 	try:
 		assert [round(channel.get()) for channel in dialog.channels]==[120,100,100]
@@ -45,6 +59,13 @@ def test_hex_input_and_hsv_sliders_stay_in_sync(app: Application) -> None:
 
 
 def test_hue_and_saturation_survive_slider_changes_through_black(app: Application) -> None:
+	"""Verify hue and saturation survive slider changes through black.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=ColorDialog(app,'Color','#00ff00')
 	try:
 		dialog.channels[2].set(0);dialog.sliders()
@@ -60,6 +81,13 @@ def test_hue_and_saturation_survive_slider_changes_through_black(app: Applicatio
 
 
 def test_cancel_after_hsv_edit_preserves_cancel_result(app: Application) -> None:
+	"""Verify cancel after HSV edit preserves cancel result.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=ColorDialog(app,'Color','#112233')
 	dialog.channels[0].set(180);dialog.sliders();dialog.cancel()
 	assert dialog.result==(None,None)

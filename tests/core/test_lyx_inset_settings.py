@@ -8,6 +8,13 @@ from tests.core.test_lyx_import import convert, inset, paragraph
 
 
 def test_deferred_inset_settings_are_filtered_by_structural_context(tmp_path: Path) -> None:
+	"""Verify deferred inset settings are filtered by structural context.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	box=inset('Box Boxed','position "t"\nhor_pos "c"\nwidth "100col%"\nheight "1in"\nuse_parbox 0\nfuture-property important\n'+paragraph('Plain Layout','Box content'))
 	note=inset('Note Note','status collapsed\n'+paragraph('Plain Layout','status collapsed\n'+box))
 	source=native(paragraph('Standard',note))
@@ -21,6 +28,13 @@ def test_deferred_inset_settings_are_filtered_by_structural_context(tmp_path: Pa
 
 
 def test_math_and_latex_payload_lines_resembling_settings_remain_exact(tmp_path: Path) -> None:
+	"""Verify math and latex payload lines resembling settings remain exact.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	formula=inset('Formula \\[','\\unknownmacro\nstatus collapsed\ndisplay false\n\\]')
 	latex=inset('ERT','status open\n'+paragraph('Plain Layout','status open\nlyxscale 50\ndisplay false'))
 	result=convert(paragraph('Standard',formula+latex))
@@ -31,6 +45,7 @@ def test_math_and_latex_payload_lines_resembling_settings_remain_exact(tmp_path:
 
 
 def test_graphics_drop_display_settings_and_defaults_without_warnings() -> None:
+	"""Verify graphics drop display settings and defaults without warnings."""
 	graphics=inset('Graphics','filename diagram.png\nwidth 50col%\nlyxscale 75\ndisplay false\ngroupId screenshots\nstatus collapsed\nrotateAngle 0\nscale 100\nclip false\ndraft false\nnoUnzip 0')
 	result=convert(paragraph('Standard',graphics))
 	assert '#image("diagram.png", width: 50%)' in result.text
@@ -41,6 +56,7 @@ def test_graphics_drop_display_settings_and_defaults_without_warnings() -> None:
 
 
 def test_graphics_comments_only_unmapped_options_and_keep_unknown_values() -> None:
+	"""Verify graphics comments only unmapped options and keep unknown values."""
 	graphics=inset('Graphics','filename diagram.png\nwidth 20mm\nheight unsupported\nlyxscale 75\nrotateAngle 90\nfuture-option first\nfuture-option second')
 	result=convert(paragraph('Standard',graphics))
 	assert result.text.count('diagram.png')==1 and result.text.count('20mm')==1
@@ -51,6 +67,13 @@ def test_graphics_comments_only_unmapped_options_and_keep_unknown_values() -> No
 
 
 def test_table_comments_keep_unknown_properties_without_repeating_cells(tmp_path: Path) -> None:
+	"""Verify table comments keep unknown properties without repeating cells.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	table=inset('Tabular','<lyxtabular version="3" rows="1" columns="1">\n<features tabularvalignment="middle">\n<column alignment="left" width="2cm">\n<row>\n<cell alignment="left" topline="true" usebox="none" multicolumn="1" future-cell="value">\n'+inset('Text','status collapsed\n'+paragraph('Plain Layout','Unique cell contents'))+'</cell>\n</row>\n</lyxtabular>')
 	result=convert(paragraph('Standard',table))
 	assert result.text.count('Unique cell contents')==1
@@ -63,6 +86,13 @@ def test_table_comments_keep_unknown_properties_without_repeating_cells(tmp_path
 
 
 def test_plain_table_needs_no_formatting_comment_or_warning(tmp_path: Path) -> None:
+	"""Verify plain table needs no formatting comment or warning.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	table=inset('Tabular','<lyxtabular version="3" rows="1" columns="1">\n<features tabularvalignment="middle">\n<column alignment="left">\n<row>\n<cell multicolumn="0" multirow="0" valignment="top">\n'+inset('Text',paragraph('Plain Layout','Cell'))+'</cell>\n</row>\n</lyxtabular>')
 	result=convert(paragraph('Standard',table))
 	assert 'table properties' not in result.text

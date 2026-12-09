@@ -17,6 +17,13 @@ import pytest
 	'#table\n(columns: 2, [A], [B])',
 ])
 def test_table_anywhere_in_figure_body(body: Any) -> None:
+	"""Verify table anywhere in figure body.
+
+	Parameters
+	----------
+	body : object
+		Body content or syntax node being processed.
+	"""
 	document = Document('#figure(caption: [Table caption])[\n' + body + '\n] <tab>')
 	counts = document_statistics(document)
 	assert counts['tables'] == 1 and counts['figures'] == 0
@@ -24,6 +31,7 @@ def test_table_anywhere_in_figure_body(body: Any) -> None:
 
 
 def test_nested_table_figure_and_standalone_table_count_separately() -> None:
+	"""Verify nested table figure and standalone table count separately."""
 	document = Document('#note()[#figure(caption:[Caption])[\n'
 		'#set text(size:10pt)\n#table(columns:2,[A],[B])\n] <tab>]\n'
 		'#figure(caption:[Other])[#image("image.png")]\n'
@@ -40,11 +48,19 @@ def test_nested_table_figure_and_standalone_table_count_separately() -> None:
 	'#table.header[Header text]',
 ])
 def test_table_examples_and_member_commands_are_not_table_objects(body: Any) -> None:
+	"""Verify table examples and member commands are not table objects.
+
+	Parameters
+	----------
+	body : object
+		Body content or syntax node being processed.
+	"""
 	counts = document_statistics(Document('#figure(caption:[Caption])[' + body + ']'))
 	assert counts['tables'] == 0 and counts['figures'] == 1
 
 
 def test_counts_nested_elements_and_distinguishes_wrapped_tables() -> None:
+	"""Verify counts nested elements and distinguishes wrapped tables."""
 	source = '''= Heading <head>
 Hello well-known café don't 42. $x$ <eq> See @eq and @head.
 #figure(caption:[A caption $y$])[Body words.] <fig>
@@ -60,6 +76,7 @@ Hello well-known café don't 42. $x$ <eq> See @eq and @head.
 
 
 def test_counts_occurrences_and_each_present_command_name() -> None:
+	"""Verify counts occurrences and each present command name."""
 	document = Document('$x$ <dup> $y$ <dup> @dup @dup #ref(<dup>)\n'
 		'#note()[Outer #note()[Inner] #warning()[Warning]]', inline_commands=('note', 'warning', 'unused'))
 	counts = document_statistics(document)
@@ -69,6 +86,13 @@ def test_counts_occurrences_and_each_present_command_name() -> None:
 
 
 def test_word_count_clips_to_selection_and_reuses_existing_index(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify word count clips to selection and reuses existing index.
+
+	Parameters
+	----------
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	document = Document('One café well-known $x + y$ `raw` last word.\n// ignored\n#let x = "hidden"')
 	index = document.index
 	import tyx.core.document as module

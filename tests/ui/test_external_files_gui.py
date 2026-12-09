@@ -15,16 +15,52 @@ from tyx.ui.dialogs.external import ExternalReview
 
 
 def loaded(app: Application,tmp_path: Path,text: str='First\nSecond\n') -> Any:
+	"""Return the loaded for the external files GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	text : str, optional
+		Text to inspect, display or transform.
+
+	Returns
+	-------
+	object
+		The loaded for the external files GUI.
+	"""
 	path=tmp_path/'main.typ';path.write_text(text);app.open_path(path)
 	app.deiconify();app.update();return path
 
 
 def changed(app: Application,path: str | Path,text: str) -> None:
+	"""Propagate external files GUI changes to dependent state and views.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	path : str | Path
+		Filesystem path of the file or directory being processed.
+	text : str
+		Text to inspect, display or transform.
+	"""
 	path.write_text(text);app.external_files.check_now()
 	wait_for(app,lambda: app.active_tab.external_change is not None)
 
 
 def test_background_notice_keep_editing_and_reload_undo(app: Application,tmp_path: Path) -> None:
+	"""Verify background notice keep editing and reload undo.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=loaded(app,tmp_path);tab=app.active_tab
 	changed(app,path,'External\nSecond\n')
 	assert app.document.text=='First\nSecond\n' and not app.document.dirty
@@ -38,6 +74,17 @@ def test_background_notice_keep_editing_and_reload_undo(app: Application,tmp_pat
 
 
 def test_dirty_reload_decline_and_inline_draft_are_preserved(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify dirty reload decline and inline draft are preserved.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui import app as module
 	path=loaded(app,tmp_path,'First $x$ end')
 	app.editor.insert('1.2','local');local=app.document.text
@@ -53,6 +100,15 @@ def test_dirty_reload_decline_and_inline_draft_are_preserved(app: Application,tm
 
 
 def test_review_merge_preserves_enter_and_requires_save(app: Application,tmp_path: Path) -> None:
+	"""Verify review merge preserves enter and requires save.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=loaded(app,tmp_path,'one\ntwo\nthree\n');tab=app.active_tab
 	app.document.replace(0,3,'ONE');app.changed(0)
 	path.write_text('one\ntwo\nTHREE\n')
@@ -68,6 +124,15 @@ def test_review_merge_preserves_enter_and_requires_save(app: Application,tmp_pat
 
 
 def test_review_rechecks_disk_and_refresh_preserves_manual_merge(app: Application,tmp_path: Path) -> None:
+	"""Verify review rechecks disk and refresh preserves manual merge.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=loaded(app,tmp_path,'a\nb\nc\n');tab=app.active_tab
 	app.document.replace(0,1,'A');app.changed(0);path.write_text('a\nB\nc\n')
 	dialog=ExternalReview(app,tab,read_snapshot(path));dialog.deiconify();app.update()
@@ -84,6 +149,15 @@ def test_review_rechecks_disk_and_refresh_preserves_manual_merge(app: Applicatio
 
 
 def test_overlapping_merge_cannot_be_applied_with_markers(app: Application,tmp_path: Path) -> None:
+	"""Verify overlapping merge cannot be applied with markers.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=loaded(app,tmp_path,'old\n');app.document.replace(0,3,'mine');app.changed(0);path.write_text('theirs\n')
 	dialog=ExternalReview(app,app.active_tab,read_snapshot(path));dialog.deiconify();app.update()
 	dialog.accept();assert dialog.winfo_exists() and not dialog.busy
@@ -94,6 +168,15 @@ def test_overlapping_merge_cannot_be_applied_with_markers(app: Application,tmp_p
 
 
 def test_unopened_include_index_updates_and_self_save_is_not_reported(app: Application,tmp_path: Path) -> None:
+	"""Verify unopened include index updates and self save is not reported.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	part=tmp_path/'part.typ';part.write_text('= Old <old>\n')
 	path=loaded(app,tmp_path,'#include "part.typ"\nMain\n')
 	part.write_text('= New <new>\n');app.external_files.check_now()
@@ -106,6 +189,17 @@ def test_unopened_include_index_updates_and_self_save_is_not_reported(app: Appli
 
 
 def test_removed_file_requires_explicit_recreate(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify removed file requires explicit recreate.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui import app as module
 	path=loaded(app,tmp_path,'keep me');tab=app.active_tab;path.unlink();app.external_files.check_now()
 	wait_for(app,lambda:tab.external_change is not None and tab.external_change.missing)
@@ -116,6 +210,15 @@ def test_removed_file_requires_explicit_recreate(app: Application,tmp_path: Path
 
 
 def test_inactive_tab_notice_does_not_change_active_document(app: Application,tmp_path: Path) -> None:
+	"""Verify inactive tab notice does not change active document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	one=loaded(app,tmp_path,'first');first=app.active_tab
 	two=tmp_path/'other.typ';two.write_text('second');app.open_path(two);second=app.active_tab
 	one.write_text('external first');app.external_files.check_now()
@@ -126,6 +229,15 @@ def test_inactive_tab_notice_does_not_change_active_document(app: Application,tm
 
 
 def test_invalid_utf8_notice_recovers_without_replacing_buffer(app: Application,tmp_path: Path) -> None:
+	"""Verify invalid utf8 notice recovers without replacing buffer.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=loaded(app,tmp_path,'safe text');tab=app.active_tab
 	path.write_bytes(b'\xff');app.external_files.check_now()
 	wait_for(app,lambda:tab.external_change is not None and bool(tab.external_change.error))
@@ -135,10 +247,33 @@ def test_invalid_utf8_notice_recovers_without_replacing_buffer(app: Application,
 
 
 def test_slow_disk_read_runs_off_ui_thread_and_stale_tab_callbacks_are_dropped(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify slow disk read runs off UI thread.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	import threading
 	from tyx.ui.controllers import external_files as module
 	loaded(app,tmp_path,'saved');started=threading.Event();release=threading.Event();read=module.read_snapshot
 	def slow(path: str | Path) -> Any:
+		"""Return the slow for the external files GUI.
+
+		Parameters
+		----------
+		path : str | Path
+			Filesystem path of the file or directory being processed.
+
+		Returns
+		-------
+		object
+			The slow for the external files GUI.
+		"""
 		assert threading.current_thread() is not threading.main_thread()
 		started.set();release.wait(5);return read(path)
 	monkeypatch.setattr(module,'read_snapshot',slow);received=[]
@@ -154,6 +289,15 @@ def test_slow_disk_read_runs_off_ui_thread_and_stale_tab_callbacks_are_dropped(a
 
 
 def test_action_read_does_not_apply_old_path_after_save_as(app: Application,tmp_path: Path) -> None:
+	"""Verify action read does not apply old path after save as.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	loaded(app,tmp_path,'saved');received=[]
 	app.external_files.read(app.active_tab,received.append)
 	new=tmp_path/'new.typ';assert app.save_to(new)
@@ -163,6 +307,15 @@ def test_action_read_does_not_apply_old_path_after_save_as(app: Application,tmp_
 
 
 def test_review_cannot_apply_to_document_renamed_after_review_started(app: Application,tmp_path: Path) -> None:
+	"""Verify review cannot apply to document renamed after review started.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=loaded(app,tmp_path,'saved\n');tab=app.active_tab
 	dialog=ExternalReview(app,tab,read_snapshot(path));dialog.deiconify();app.update()
 	dialog.merged.insert('end-1c','manual merge\n')
@@ -175,9 +328,32 @@ def test_review_cannot_apply_to_document_renamed_after_review_started(app: Appli
 
 
 def test_file_menu_review_is_single_modal_and_monitor_callbacks_keep_running(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify file menu review is single modal and monitor callbacks keep running.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=loaded(app,tmp_path,'saved\n');tab=app.active_tab;shown=[]
 	original=ExternalReview.show
 	def show(window: tk.Misc) -> Any:
+		"""Show the external files GUI.
+
+		Parameters
+		----------
+		window : tk.Misc
+			Test case window supplied to this regression check.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		shown.append(window)
 		app.after(30,lambda:app.external_files.read(tab,lambda snapshot:window.cancel()))
 		return original(window)

@@ -48,6 +48,25 @@ def python_name(name: str) -> str | None:
 
 
 def _group(source: str, position: int, opening: str, closing: str) -> tuple[str,int] | None:
+	"""Read a balanced argument group from PythonTeX source.
+
+	Parameters
+	----------
+	source : str
+		LyX or LaTeX source being parsed or translated.
+	position : int
+		Position at which the operation applies.
+	opening : str
+		Opening delimiter or beginning of the source construct.
+	closing : str
+		Closing delimiter or end of the source construct.
+
+	Returns
+	-------
+	tuple[str, int] | None
+		Collected values in the order and structure defined by this
+		operation.
+	"""
 	if position>=len(source) or source[position]!=opening:return None
 	start=position+1;depth=1;position=start
 	while position<len(source):

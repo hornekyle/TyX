@@ -15,6 +15,13 @@ from tyx.core.merge import has_conflicts
 
 class MergeChoices(ttk.LabelFrame):
 	def __init__(self, review: tyx.ui.dialogs.external.ExternalReview) -> None:
+		"""Initialize the merge choices.
+
+		Parameters
+		----------
+		review : tyx.ui.dialogs.external.ExternalReview
+			Review used by this operation.
+		"""
 		super().__init__(review.content, text='Changes: select a row, then keep the editor or disk version', padding=2)
 		self.review = review; self.text = review.merged; self.regions = {}; self.timer = None; self.closed = False
 		self.tree = ttk.Treeview(self,columns=('change','lines','result'),show='headings',height=4,selectmode='browse')
@@ -31,6 +38,13 @@ class MergeChoices(ttk.LabelFrame):
 		self.text.bind('<<Modified>>',self.modified,add=True)
 
 	def present(self, parts: list[tyx.ui.controllers.external_files.MergePart]) -> None:
+		"""Display the merge regions and their selected source versions.
+
+		Parameters
+		----------
+		parts : list[tyx.ui.controllers.external_files.MergePart]
+			Ordered fragments that make up the source or result.
+		"""
 		if self.timer is not None:self.after_cancel(self.timer);self.timer=None
 		for row in self.regions:
 			self.text.mark_unset('merge_first_'+row,'merge_last_'+row)
@@ -44,6 +58,20 @@ class MergeChoices(ttk.LabelFrame):
 				self.text.mark_set('merge_last_'+row,last);self.text.mark_gravity('merge_last_'+row,'left')
 				self.regions[row]=(part,editor_line,disk_line)
 				def lines(start: int,value: str) -> str:
+					"""Return the lines for the present.
+
+					Parameters
+					----------
+					start : int
+						Inclusive start of the affected range.
+					value : str
+						Value to validate, assign or convert.
+
+					Returns
+					-------
+					str
+						The lines for the present.
+					"""
 					count=len(value.splitlines())
 					return f'{start}-{start+count-1}' if count>1 else str(start) if count else f'at {start} (empty)'
 				self.tree.insert('', 'end',iid=row,values=(row,lines(editor_line,part.editor)+' / '+lines(disk_line,part.disk),''))
@@ -55,13 +83,41 @@ class MergeChoices(ttk.LabelFrame):
 		self.text.edit_reset();self.text.edit_modified(False);self.update_status()
 
 	def bounds(self, row: str) -> tuple[str, str]:
+		"""Return the bounds for the merge choices.
+
+		Parameters
+		----------
+		row : str
+			Row index or item identifier used by the layout.
+
+		Returns
+		-------
+		tuple[str, str]
+			The bounds for the merge choices.
+		"""
 		return self.text.index('merge_first_'+row),self.text.index('merge_last_'+row)
 
 	def choose_selected(self,side: str) -> None:
+		"""Choose the selected.
+
+		Parameters
+		----------
+		side : str
+			Side used by this operation.
+		"""
 		selection=self.tree.selection()
 		if selection:self.choose(selection[0],side)
 
 	def choose(self,row: str,side: str) -> None:
+		"""Choose the merge choices.
+
+		Parameters
+		----------
+		row : str
+			Row index or item identifier used by the layout.
+		side : str
+			Side used by this operation.
+		"""
 		if self.closed or self.review.busy or row not in self.regions:return
 		if side not in ('editor','disk'):raise ValueError('Choose editor or disk.')
 		first,last=self.bounds(row)
@@ -83,6 +139,13 @@ class MergeChoices(ttk.LabelFrame):
 		self.review.message.configure(text=f'Change {row}: kept the {side} version in Merge. The document and disk file have not been changed.')
 
 	def reveal(self,event: tk.Event | None=None) -> None:
+		"""Reveal the merge choices.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		selection=self.tree.selection()
 		if not selection or selection[0] not in self.regions:return
 		_,editor,disk=self.regions[selection[0]]
@@ -90,12 +153,20 @@ class MergeChoices(ttk.LabelFrame):
 		self.review.comparison.schedule(0)
 
 	def modified(self,event: tk.Event | None=None) -> None:
+		"""Handle edits to the current source field.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.closed or not self.text.edit_modified():return
 		self.text.edit_modified(False)
 		if self.timer is not None:self.after_cancel(self.timer)
 		self.timer=self.after(120,self.update_status)
 
 	def update_status(self) -> None:
+		"""Update the status."""
 		if self.closed:return
 		if self.timer is not None:self.after_cancel(self.timer);self.timer=None
 		for row,(part,_,_) in self.regions.items():
@@ -104,8 +175,16 @@ class MergeChoices(ttk.LabelFrame):
 			if self.tree.set(row,'result')!=status:self.tree.set(row,'result',status)
 
 	def set_busy(self,value: bool) -> None:
+		"""Set the busy.
+
+		Parameters
+		----------
+		value : bool
+			Value to validate, assign or convert.
+		"""
 		for button in (self.editor_button,self.disk_button):button.state(['disabled'] if value else ['!disabled'])
 
 	def close(self) -> None:
+		"""Close the merge choices and release its resources."""
 		self.closed=True
 		if self.timer is not None:self.after_cancel(self.timer);self.timer=None

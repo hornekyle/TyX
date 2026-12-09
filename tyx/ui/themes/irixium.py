@@ -22,6 +22,24 @@ TAB_BORDER=(9,9,9,3)
 
 
 def bevel(size: tuple[int, int]=(25,25),pressed: bool=False,active: bool=False,disabled: bool=False) -> Image.Image:
+	"""Return the bevel for the irixium.
+
+	Parameters
+	----------
+	size : tuple[int, int], optional
+		Requested size of the value or rendered resource.
+	pressed : bool, optional
+		Whether to enable pressed for this operation.
+	active : bool, optional
+		Whether to enable active for this operation.
+	disabled : bool, optional
+		Whether to enable disabled for this operation.
+
+	Returns
+	-------
+	Image.Image
+		The bevel for the irixium.
+	"""
 	fill='#b1b1b1' if disabled else '#c5c5c5' if pressed else '#b5b5b5' if active else '#999999'
 	image=Image.new('RGBA',size,fill);draw=ImageDraw.Draw(image);w,h=size
 	light,dark=('#606060','#f7f7f7') if pressed else ('#f7f7f7','#555555')
@@ -33,6 +51,20 @@ def bevel(size: tuple[int, int]=(25,25),pressed: bool=False,active: bool=False,d
 
 
 def field(focus: bool=False,disabled: bool=False) -> Image.Image:
+	"""Return the field for the irixium.
+
+	Parameters
+	----------
+	focus : bool, optional
+		Whether to enable focus for this operation.
+	disabled : bool, optional
+		Whether to enable disabled for this operation.
+
+	Returns
+	-------
+	Image.Image
+		The field for the irixium.
+	"""
 	image=Image.new('RGBA',(15,15),PANEL if disabled else '#a9caca' if focus else FIELD)
 	draw=ImageDraw.Draw(image);draw.rectangle((0,0,14,14),outline='#555555')
 	draw.line((1,1,13,1),fill='#777777');draw.line((1,1,1,13),fill='#777777')
@@ -41,6 +73,24 @@ def field(focus: bool=False,disabled: bool=False) -> Image.Image:
 
 
 def indicator(radio: bool=False,selected: bool=False,disabled: bool=False,alternate: bool=False) -> Image.Image:
+	"""Return the indicator for the irixium.
+
+	Parameters
+	----------
+	radio : bool, optional
+		Whether to enable radio for this operation.
+	selected : bool, optional
+		Items or identifiers selected for the operation.
+	disabled : bool, optional
+		Whether to enable disabled for this operation.
+	alternate : bool, optional
+		Whether to enable alternate for this operation.
+
+	Returns
+	-------
+	Image.Image
+		The indicator for the irixium.
+	"""
 	image=Image.new('RGBA',(19,19));draw=ImageDraw.Draw(image)
 	if radio:
 		points=[(9,1),(17,9),(9,17),(1,9)]
@@ -55,6 +105,26 @@ def indicator(radio: bool=False,selected: bool=False,disabled: bool=False,altern
 
 
 def arrow(direction: str,disabled: bool=False,size: tuple[int, int]=(17,17),button: bool=False,pressed: bool=False) -> Image.Image:
+	"""Return the arrow for the irixium.
+
+	Parameters
+	----------
+	direction : str
+		Direction of traversal, movement or replay.
+	disabled : bool, optional
+		Whether to enable disabled for this operation.
+	size : tuple[int, int], optional
+		Requested size of the value or rendered resource.
+	button : bool, optional
+		Button widget or button identifier receiving the action.
+	pressed : bool, optional
+		Whether to enable pressed for this operation.
+
+	Returns
+	-------
+	Image.Image
+		The arrow for the irixium.
+	"""
 	image=bevel(size,pressed=pressed,disabled=disabled) if button else Image.new('RGBA',size)
 	draw=ImageDraw.Draw(image);x,y=size[0]//2,size[1]//2
 	points={'up':[(x-4,y+2),(x,y-3),(x+4,y+2)],'down':[(x-4,y-2),(x,y+3),(x+4,y-2)],'left':[(x+2,y-4),(x-3,y),(x+2,y+4)],'right':[(x-2,y-4),(x+3,y),(x-2,y+4)]}[direction]
@@ -65,6 +135,22 @@ def arrow(direction: str,disabled: bool=False,size: tuple[int, int]=(17,17),butt
 def tab(selected: bool=False,active: bool=False,disabled: bool=False) -> Image.Image:
 	# Only a uniform one-pixel row may tile vertically. Keep the sloped cap
 	# entirely inside the fixed top border, even with multiline/large labels.
+	"""Return the tab for the irixium.
+
+	Parameters
+	----------
+	selected : bool, optional
+		Items or identifiers selected for the operation.
+	active : bool, optional
+		Whether to enable active for this operation.
+	disabled : bool, optional
+		Whether to enable disabled for this operation.
+
+	Returns
+	-------
+	Image.Image
+		The tab for the irixium.
+	"""
 	image=Image.new('RGBA',(31,13));draw=ImageDraw.Draw(image)
 	fill=PANEL if selected else '#b5b5b5' if active else '#a6a6a6'
 	points=[(0,12),(0,8),(7,0),(23,0),(30,8),(30,12)]
@@ -92,17 +178,68 @@ def register_irixium_theme(style: ttk.Style) -> str:
 	register_beos_theme(style)
 	root=style.master;images={}
 	def rename(value: str) -> str:
+		"""Rename the register irixium theme.
+
+		Parameters
+		----------
+		value : str
+			Value to validate, assign or convert.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		if isinstance(value,str):return value.replace('BeOS.','Irixium.')
 		if isinstance(value,dict):return {k:rename(v) for k,v in value.items()}
 		if isinstance(value,(tuple,list)):return type(value)(rename(v) for v in value)
 		return value
 	settings={name:rename(recipe) for name,recipe in root.beos_theme_recipe.items() if 'element create' not in recipe}
 	def element(name: str,image: Image.Image,states: Sequence[tuple[str, Image.Image]]=(),border: int | tuple[int, ...]=3,sticky: str='nsew') -> None:
-		def photo(key: str,value: Image.Image) -> ImageTk.PhotoImage:images[key]=ImageTk.PhotoImage(value,master=root);return images[key]
+		"""Define a themed ttk element and its associated image resources.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+		image : Image.Image
+			Image data or Tk image resource to display.
+		states : Sequence[tuple[str, Image.Image]], optional
+			States used by this operation.
+		border : int | tuple[int, ...], optional
+			Border used by this operation.
+		sticky : str, optional
+			Sticky used by this operation.
+		"""
+		def photo(key: str,value: Image.Image) -> ImageTk.PhotoImage:
+			"""Return the photo for the element.
+
+			Parameters
+			----------
+			key : str
+				Key identifying the requested item or cached result.
+			value : Image.Image
+				Value to validate, assign or convert.
+
+			Returns
+			-------
+			ImageTk.PhotoImage
+				The photo for the element.
+			"""
+			images[key]=ImageTk.PhotoImage(value,master=root);return images[key]
 		spec=['image',photo(name,image)]
 		for i,(state,art) in enumerate(states):spec.append((*state.split(),photo(name+str(i),art)))
 		spec.append(dict(border=border,sticky=sticky));settings['Irixium.'+name]={'element create':tuple(spec)}
 	def buttons(name: str,size: tuple[int, int]=(25,25)) -> None:
+		"""Define themed ttk button elements and their image resources.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+		size : tuple[int, int], optional
+			Requested size of the value or rendered resource.
+		"""
 		element(name,bevel(size),[('disabled',bevel(size,disabled=True)),('pressed',bevel(size,pressed=True)),('active',bevel(size,active=True)),('focus',bevel(size,active=True))])
 	buttons('button');buttons('combo.button',(17,17))
 	element('combo.downarrow',arrow('down'),[('disabled',arrow('down',disabled=True))],border=0,sticky='')

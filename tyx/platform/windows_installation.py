@@ -50,6 +50,13 @@ def user_folder(csidl: int, fallback: Path) -> Path:
 
 
 def install_paths() -> tyx.platform.installation.InstallPaths:
+	"""Install the paths.
+
+	Returns
+	-------
+	tyx.platform.installation.InstallPaths
+		Resolved filesystem location produced by the operation.
+	"""
 	from tyx.platform.installation import InstallPaths
 	home = Path.home()
 	local = user_folder(0x1c, Path(os.environ.get('LOCALAPPDATA', home / 'AppData' / 'Local')))
@@ -121,6 +128,18 @@ def quoted_path(path: str | Path) -> str:
 
 
 def powershell_literal(value: pathlib.Path|str) -> str:
+	"""Return the powershell literal for the windows installation.
+
+	Parameters
+	----------
+	value : pathlib.Path | str
+		Value to validate, assign or convert.
+
+	Returns
+	-------
+	str
+		The powershell literal for the windows installation.
+	"""
 	return "'" + str(value).replace("'", "''") + "'"
 
 
@@ -158,6 +177,15 @@ def shortcut_bytes(paths: InstallPaths, python: Path) -> bytes:
 
 
 def powershell(script: str, failure: str) -> None:
+	"""Run a checked PowerShell script without opening a console window.
+
+	Parameters
+	----------
+	script : str
+		Script used by this operation.
+	failure : str
+		Failure used by this operation.
+	"""
 	system=Path(os.environ.get('SystemRoot',r'C:\Windows'))
 	program: str | Path=system/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
 	if not program.is_file():program=shutil.which('powershell.exe') or shutil.which('pwsh.exe') or ''
@@ -174,6 +202,22 @@ def powershell(script: str, failure: str) -> None:
 
 
 def shortcut_check_script(shortcut: Path, paths: InstallPaths, python: Path) -> str:
+	"""Return the shortcut check script for the windows installation.
+
+	Parameters
+	----------
+	shortcut : Path
+		Shortcut used by this operation.
+	paths : InstallPaths
+		Resolved file locations used by the operation.
+	python : Path
+		Selected Python interpreter executable.
+
+	Returns
+	-------
+	str
+		The shortcut check script for the windows installation.
+	"""
 	return (
 		'$path='+powershell_literal(shortcut)+'\n'
 		"if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw 'Shortcut is missing' }\n"
@@ -187,12 +231,32 @@ def shortcut_check_script(shortcut: Path, paths: InstallPaths, python: Path) -> 
 
 
 def verify_shortcut(paths: InstallPaths, python: Path) -> None:
+	"""Verify the installed shortcut target, arguments and application ID.
+
+	Parameters
+	----------
+	paths : InstallPaths
+		Resolved file locations used by the operation.
+	python : Path
+		Selected Python interpreter executable.
+	"""
 	if not paths.desktop.is_file():raise OSError('Installed Start-menu shortcut is missing: '+str(paths.desktop))
 	powershell("$ErrorActionPreference='Stop'\n"+shortcut_check_script(paths.desktop,paths,python),
 		'Installation files were copied, but the Start-menu shortcut could not be verified: '+str(paths.desktop)+'.')
 
 
 def notify_shortcut(path: Path, *, removed: bool=False, created: bool=False) -> None:
+	"""Notify the shortcut.
+
+	Parameters
+	----------
+	path : Path
+		Filesystem path of the file or directory being processed.
+	removed : bool, optional
+		Whether the associated resource has been removed.
+	created : bool, optional
+		Whether the associated resource has just been created.
+	"""
 	import ctypes
 	from ctypes import wintypes
 	function=ctypes.WinDLL('shell32',use_last_error=True).SHChangeNotify
@@ -204,6 +268,13 @@ def notify_shortcut(path: Path, *, removed: bool=False, created: bool=False) -> 
 
 
 def icon_bytes() -> bytes:
+	"""Return the icon bytes for the windows installation.
+
+	Returns
+	-------
+	bytes
+		The icon bytes for the windows installation.
+	"""
 	from PIL import Image
 	with Image.open(BytesIO(files('tyx').joinpath('assets/tyx-128.png').read_bytes())) as image:
 		buffer = BytesIO()
@@ -258,6 +329,15 @@ def registry_entries(paths: InstallPaths, python: Path) -> list[tuple[str, str, 
 
 
 def register_application(paths: tyx.platform.installation.InstallPaths, python: pathlib.Path) -> None:
+	"""Register the application.
+
+	Parameters
+	----------
+	paths : tyx.platform.installation.InstallPaths
+		Resolved file locations used by the operation.
+	python : pathlib.Path
+		Selected Python interpreter executable.
+	"""
 	import winreg
 	for path, name, value in registry_entries(paths, python):
 		with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_SET_VALUE) as key:
@@ -265,6 +345,7 @@ def register_application(paths: tyx.platform.installation.InstallPaths, python: 
 
 
 def notify_shell() -> None:
+	"""Notify the shell."""
 	import ctypes
 	from ctypes import wintypes
 	function = ctypes.WinDLL('shell32', use_last_error=True).SHChangeNotify
@@ -274,6 +355,22 @@ def notify_shell() -> None:
 
 
 def install(paths: tyx.platform.installation.InstallPaths, python: pathlib.Path, source: pathlib.Path) -> tyx.platform.installation.InstallResult:
+	"""Install the windows installation.
+
+	Parameters
+	----------
+	paths : tyx.platform.installation.InstallPaths
+		Resolved file locations used by the operation.
+	python : pathlib.Path
+		Selected Python interpreter executable.
+	source : pathlib.Path
+		Source text or source resource consumed by the operation.
+
+	Returns
+	-------
+	tyx.platform.installation.InstallResult
+		Value produced by the requested operation.
+	"""
 	from tyx.platform.installation import archive_bytes, write_installation, InstallResult
 	# Validate/generate everything first, including the native shortcut. Repeated
 	# installs update stable paths and never depend on the downloaded archive.
@@ -293,6 +390,20 @@ def install(paths: tyx.platform.installation.InstallPaths, python: pathlib.Path,
 
 
 def registration_work(paths: InstallPaths, python: Path) -> list[tuple[str,str,str]]:
+	"""Return the registration work for the windows installation.
+
+	Parameters
+	----------
+	paths : InstallPaths
+		Resolved file locations used by the operation.
+	python : Path
+		Selected Python interpreter executable.
+
+	Returns
+	-------
+	list[tuple[str, str, str]]
+		The registration work for the windows installation.
+	"""
 	import winreg
 	result=[]
 	for path,name,value in registry_entries(paths,python):
@@ -305,9 +416,23 @@ def registration_work(paths: InstallPaths, python: Path) -> list[tuple[str,str,s
 
 
 def removal_registry() -> list[tuple[str,str,object]]:
+	"""Return the removal registry for the windows installation.
+
+	Returns
+	-------
+	list[tuple[str, str, object]]
+		The removal registry for the windows installation.
+	"""
 	import winreg
 	result=[]
 	def collect(path: str) -> None:
+		"""Collect the removal registry.
+
+		Parameters
+		----------
+		path : str
+			Filesystem path of the file or directory being processed.
+		"""
 		try:
 			with winreg.OpenKey(winreg.HKEY_CURRENT_USER,path) as key:
 				index=0
@@ -331,6 +456,19 @@ def removal_registry() -> list[tuple[str,str,object]]:
 
 
 def unregister_application(entries: tuple[tuple[str,str,object],...]) -> tuple[str,...]:
+	"""Unregister the application.
+
+	Parameters
+	----------
+	entries : tuple[tuple[str, str, object], ...]
+		Entries used by this operation.
+
+	Returns
+	-------
+	tuple[str, ...]
+		Collected values in the order and structure defined by this
+		operation.
+	"""
 	import winreg
 	notices=[]
 	for path,name,expected in entries:

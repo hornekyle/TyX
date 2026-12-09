@@ -18,6 +18,22 @@ from tyx.ui.editor.spell_overlay import MarkedWord
 
 
 def popup(app: Application, widget: tk.Widget | None=None, offset: int=0) -> Any:
+	"""Popup the editor menu GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	widget : tk.Widget | None, optional
+		Widget to configure, inspect or associate with the operation.
+	offset : int, optional
+		Python character offset in the source text.
+
+	Returns
+	-------
+	object
+		Fixture or simulated result consumed by the test.
+	"""
 	widget=widget or app.editor
 	app.deiconify();widget.focus_force();app.update()
 	index=widget.widget_index(offset) if hasattr(widget,'widget_index') else f'1.0+{offset}c'
@@ -27,10 +43,30 @@ def popup(app: Application, widget: tk.Widget | None=None, offset: int=0) -> Any
 	return widget.editor_menu.menu
 
 
-def labels(menu: Any) -> Any:return [item.get('label','') for item in menu.items if item['type']!='separator']
+def labels(menu: Any) -> Any:
+	"""Return the labels for the editor menu GUI.
+
+	Parameters
+	----------
+	menu : object
+		Menu receiving the generated actions or state updates.
+
+	Returns
+	-------
+	object
+		The labels for the editor menu GUI.
+	"""
+	return [item.get('label','') for item in menu.items if item['type']!='separator']
 
 
 def test_cut_copy_paste_selection_and_undo_use_canonical_typst(app: Application) -> None:
+	"""Verify cut copy paste selection and undo use canonical Typst.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source='Before $x$ after'
 	set_document(app,source)
 	app.editor.tag_add('sel','1.0','end-1c')
@@ -45,6 +81,13 @@ def test_cut_copy_paste_selection_and_undo_use_canonical_typst(app: Application)
 
 
 def test_spelling_suggestions_and_dictionary_actions_are_flat_partition(app: Application) -> None:
+	"""Verify spelling suggestions and dictionary actions are flat partition.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'mispellled word')
 	app.spell_enabled.set(True);app.spell_language='en_US'
 	overlay=app.editor.spelling;overlay.document=app.document;overlay.language='en_US'
@@ -60,6 +103,13 @@ def test_spelling_suggestions_and_dictionary_actions_are_flat_partition(app: App
 
 
 def test_reference_jump_and_folded_component_actions(app: Application) -> None:
+	"""Verify reference jump and folded component actions.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source='= Intro <intro>\nSee @intro.\nBefore $x+1$ after'
 	set_document(app,source)
 	menu=popup(app,offset=source.index('@intro')+2)
@@ -76,6 +126,13 @@ def test_reference_jump_and_folded_component_actions(app: Application) -> None:
 
 
 def test_plain_context_and_loading_state_disable_unavailable_actions(app: Application) -> None:
+	"""Verify plain context and loading state disable unavailable actions.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'Text @missing')
 	app.clipboard_clear()
 	menu=popup(app)
@@ -92,6 +149,13 @@ def test_plain_context_and_loading_state_disable_unavailable_actions(app: Applic
 
 
 def test_raw_equation_and_figure_body_fields_have_appropriate_context_menus(app: Application) -> None:
+	"""Verify raw equation and figure body fields have appropriate context menus.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'$x$')
 	app.open_equation(app.document.index.equations[0]);app.update()
 	code=app.draft.code
@@ -111,6 +175,13 @@ def test_raw_equation_and_figure_body_fields_have_appropriate_context_menus(app:
 
 
 def test_clicking_rendered_figure_image_opens_context_without_unfolding(app: Application) -> None:
+	"""Verify clicking rendered figure image opens context without unfolding.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'#figure(caption:[Caption])[#rect(width:20pt,height:10pt)]')
 	app.deiconify()
 	block=app.editor.figure_widgets[0]
@@ -124,6 +195,13 @@ def test_clicking_rendered_figure_image_opens_context_without_unfolding(app: App
 
 
 def test_copy_and_cut_preserve_a_folded_object_at_end_of_document(app: Application) -> None:
+	"""Verify copy and cut preserve a folded object at end of document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	for source in ('$x$', '#figure(caption:[Caption])[Body]'):
 		set_document(app,source)
 		menu=popup(app);menu.invoke('Select all')
@@ -133,6 +211,15 @@ def test_copy_and_cut_preserve_a_folded_object_at_end_of_document(app: Applicati
 
 
 def test_definition_in_include_opens_its_document(app: Application,tmp_path: Path) -> None:
+	"""Verify definition in include opens its document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	child=tmp_path/'child.typ';main=tmp_path/'main.typ'
 	child.write_text('= Included heading <child>\nText')
 	main.write_text('#include "child.typ"\nSee @child.')
@@ -145,6 +232,13 @@ def test_definition_in_include_opens_its_document(app: Application,tmp_path: Pat
 
 
 def test_keyboard_menu_shortcut_can_be_reconfigured(app: Application) -> None:
+	"""Verify keyboard menu shortcut can be reconfigured.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'Text')
 	app.deiconify();app.editor.focus_force();app.update()
 	app.editor.event_generate('<KeyPress>',keysym='F10',state=1);app.update()
@@ -160,6 +254,13 @@ def test_keyboard_menu_shortcut_can_be_reconfigured(app: Application) -> None:
 
 
 def test_read_only_caption_context_prevents_mutation_and_opens_editor(app: Application) -> None:
+	"""Verify read only caption context prevents mutation and opens editor.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'#figure(caption:[Caption])[Body]')
 	block=app.editor.figure_widgets[0]
 	menu=popup(app,block.upper.editor)

@@ -10,6 +10,7 @@ from tyx.ui.app import Application
 
 
 def test_preview_queue_uses_registrations_without_editor_internals() -> None:
+	"""Verify preview queue uses registrations without editor internals."""
 	request = SimpleNamespace(key='pending')
 	binding = PreviewBinding(SimpleNamespace(), request=request)
 	source = SimpleNamespace(preview_bindings=[binding], draft=None)
@@ -24,6 +25,13 @@ def test_preview_queue_uses_registrations_without_editor_internals() -> None:
 
 
 def test_split_views_share_model_and_own_editing_controllers(app: Application) -> None:
+	"""Verify split views share model and own editing controllers.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	first = app.active_view
 	app.workspace.split('horizontal'); app.update()
 	second = app.active_view
@@ -34,6 +42,7 @@ def test_split_views_share_model_and_own_editing_controllers(app: Application) -
 
 
 def test_component_facade_preserves_class_identity() -> None:
+	"""Verify component facade preserves class identity."""
 	import tyx.components as legacy
 	from tyx.ui.components import widgets, equation, blocks, arguments, fragments
 	assert legacy is widgets
@@ -46,6 +55,13 @@ def test_component_facade_preserves_class_identity() -> None:
 
 
 def test_preview_owner_requires_only_zoom(app: Application) -> None:
+	"""Verify preview owner requires only zoom.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from io import BytesIO
 	from PIL import Image
 	from tyx.services.rendering import Result, Request
@@ -65,6 +81,13 @@ def test_preview_owner_requires_only_zoom(app: Application) -> None:
 
 
 def test_argument_editor_cancels_its_own_highlight_callback(app: Application) -> None:
+	"""Verify argument editor cancels its own highlight callback.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tests.ui.test_gui import set_document
 	app.set_inline_commands(['note']);set_document(app,'#note(title:"Title")[Body]')
 	app.open_component(app.document.index.components[0]);block=app.draft

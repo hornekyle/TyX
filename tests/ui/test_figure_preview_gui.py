@@ -13,11 +13,34 @@ from tyx.services.rendering import Result
 
 
 def ready(app: Application, block: Any) -> Any:
+	"""Wait for the folded figure body preview to finish rendering.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	block : object
+		Indexed figure or command whose content is being processed.
+
+	Returns
+	-------
+	object
+		Fixture or simulated result consumed by the test.
+	"""
 	wait_for(app, lambda: block.preview_binding.populated)
 	return block.lower
 
 
 def test_background_body_image_clicks_into_existing_editor(app: Application,tmp_path: Path) -> None:
+	"""Verify background body image clicks into existing editor.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	app.deiconify()
 	app.document=Document('#figure(caption:[Visible caption])[#table(columns:2,[A],[B])] <tab>',tmp_path/'main.typ')
 	app.changed(0);app.update()
@@ -35,6 +58,13 @@ def test_background_body_image_clicks_into_existing_editor(app: Application,tmp_
 
 
 def test_body_errors_show_short_gray_message_under_source(app: Application) -> None:
+	"""Verify body errors show short gray message under source.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'#figure(caption:[Caption])[#missing_figure_function()]')
 	block=app.editor.figure_widgets[0];preview=ready(app,block)
 	assert preview.failed and not preview.has_image
@@ -47,6 +77,13 @@ def test_body_errors_show_short_gray_message_under_source(app: Application) -> N
 
 
 def test_prose_typing_preserves_native_image_and_request(app: Application) -> None:
+	"""Verify prose typing preserves native image and request.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'Before\n#figure(caption:[Caption])[#rect(width:20pt,height:10pt)]\nAfter')
 	block=app.editor.figure_widgets[0];preview=ready(app,block)
 	key=block.preview_binding.key;image=preview.picture.cget('image');photo=preview.picture._equation_photo
@@ -57,6 +94,15 @@ def test_prose_typing_preserves_native_image_and_request(app: Application) -> No
 
 
 def test_preview_root_change_keeps_previous_image_until_error_then_recovers(app: Application,tmp_path: Path) -> None:
+	"""Verify preview root change keeps previous image until error then recovers.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	good=tmp_path/'good';good.mkdir();bad=tmp_path/'missing'
 	(good/'helper.typ').write_text('#let body = rect(width:10pt,height:10pt)')
 	app.preferences.preview_root=str(good)
@@ -74,6 +120,15 @@ def test_preview_root_change_keeps_previous_image_until_error_then_recovers(app:
 
 
 def test_preceding_import_edit_invalidates_figure_only(app: Application,tmp_path: Path) -> None:
+	"""Verify preceding import edit invalidates figure only.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	(tmp_path/'one.typ').write_text('#let shape = rect(width:10pt,height:10pt)')
 	(tmp_path/'two.typ').write_text('#let shape = rect(width:30pt,height:30pt)')
 	app.preferences.preview_root=str(tmp_path)
@@ -91,6 +146,13 @@ def test_preceding_import_edit_invalidates_figure_only(app: Application,tmp_path
 
 
 def test_zoom_requests_native_figure_size_and_bad_png_is_contained(app: Application) -> None:
+	"""Verify zoom requests native figure size and bad PNG is contained.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'#figure(caption:[])[#rect(width:20pt,height:10pt)]')
 	block=app.editor.figure_widgets[0];preview=ready(app,block)
 	old=block.preview_binding.key;image=preview.picture.cget('image')

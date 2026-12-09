@@ -37,6 +37,18 @@ def install_wheel_routing(widget: tk.Widget) -> None:
 
 
 def scroll_targets(widget: tk.Widget) -> Iterator[tyx.ui.editor.text.WritingText]:
+	"""Scroll the targets.
+
+	Parameters
+	----------
+	widget : tk.Widget
+		Widget to configure, inspect or associate with the operation.
+
+	Yields
+	------
+	tyx.ui.editor.text.WritingText
+		Successive values produced by this traversal or managed operation.
+	"""
 	seen = set()
 	while widget is not None:
 		target = widget if isinstance(widget, tk.Text) else getattr(widget, "wheel_editor", None)

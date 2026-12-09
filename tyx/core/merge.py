@@ -5,7 +5,20 @@ from difflib import SequenceMatcher
 
 CONFLICT_LINES=('<<<<<<< Editor','||||||| Last saved','=======','>>>>>>> Disk')
 
-def has_conflicts(text: str) -> bool:return any(line in (CONFLICT_LINES[0],CONFLICT_LINES[1],CONFLICT_LINES[3]) for line in text.splitlines())
+def has_conflicts(text: str) -> bool:
+	"""Report whether a three-way merge contains unresolved conflicts.
+
+	Parameters
+	----------
+	text : str
+		Text to inspect, display or transform.
+
+	Returns
+	-------
+	bool
+		Whether a three-way merge contains unresolved conflicts.
+	"""
+	return any(line in (CONFLICT_LINES[0],CONFLICT_LINES[1],CONFLICT_LINES[3]) for line in text.splitlines())
 
 @dataclass(frozen=True)
 class MergePart:
@@ -74,6 +87,18 @@ def merge_parts(base: str,editor: str,disk: str) -> list[MergePart]:
 		else:
 			conflicts+=1
 			def block(value: list[str]) -> str:
+				"""Return the block for the merge parts.
+
+				Parameters
+				----------
+				value : list[str]
+					Value to validate, assign or convert.
+
+				Returns
+				-------
+				str
+					The block for the merge parts.
+				"""
 				text=''.join(value)
 				return text+('\n' if text and not text.endswith('\n') else '')
 			result='<<<<<<< Editor\n'+block(mine)+'||||||| Last saved\n'+block(original)+'=======\n'+block(theirs)+'>>>>>>> Disk\n'

@@ -4,6 +4,18 @@ import re
 
 
 def toolbar_layout(value: object) -> dict[str,dict[str,str|int]]:
+	"""Validate and normalize the two draggable toolbar locations.
+
+	Parameters
+	----------
+	value : object
+		Value to validate, assign or convert.
+
+	Returns
+	-------
+	dict[str, dict[str, str | int]]
+		Mapping containing the requested or normalized values.
+	"""
 	if not isinstance(value,dict):raise ValueError('Toolbar locations must be a mapping.')
 	result={}
 	for name,row in (('main',0),('tabs',1)):

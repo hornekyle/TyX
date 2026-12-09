@@ -14,6 +14,15 @@ from tyx.settings.preferences import Preferences
 
 
 def assert_comment(widget: tk.Widget,offset: int) -> None:
+	"""Return the assert comment for the comments GUI.
+
+	Parameters
+	----------
+	widget : tk.Widget
+		Widget to configure, inspect or associate with the operation.
+	offset : int
+		Python character offset in the source text.
+	"""
 	index=widget.widget_index(offset) if hasattr(widget,'widget_index') else f'1.0+{offset}c'
 	assert 'comment' in widget.tag_names(index)
 	assert effective(widget,index,'foreground')==widget._root().editor_colors['comment']
@@ -21,6 +30,13 @@ def assert_comment(widget: tk.Widget,offset: int) -> None:
 
 
 def test_comments_override_commands_and_follow_live_edits(app: Application) -> None:
+	"""Verify comments override commands and follow live edits.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source='#for x in (1,) { /* body comment */ [#x] }\n// Last comment\nNormal'
 	set_document(app,source)
 	for word in ('body comment','Last comment'):assert_comment(app.editor,source.index(word))
@@ -30,6 +46,13 @@ def test_comments_override_commands_and_follow_live_edits(app: Application) -> N
 
 
 def test_comment_color_preferences_preview_persistence_and_source_view(app: Application) -> None:
+	"""Verify comment color preferences preview persistence and source view.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'// comment\nNormal')
 	dialog=app.show_preferences('Colors')
 	assert dialog.color_tree.item('comment','text')=='Comment'
@@ -40,6 +63,13 @@ def test_comment_color_preferences_preview_persistence_and_source_view(app: Appl
 
 
 def test_comments_in_folded_and_open_fields(app: Application) -> None:
+	"""Verify comments in folded and open fields.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.set_inline_commands(['note'])
 	source='#figure(caption:[/* caption comment */Caption], /* args comment */ placement: top)[/* body comment */Body]'
 	set_document(app,source)
@@ -53,6 +83,13 @@ def test_comments_in_folded_and_open_fields(app: Application) -> None:
 
 
 def test_strings_raw_and_urls_are_not_comments(app: Application) -> None:
+	"""Verify strings raw and URLs are not comments.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source='#let x = "// literal"\n`// raw`\nhttps://example.org/a//b\n// real'
 	set_document(app,source)
 	for word in ('literal','raw','example'):

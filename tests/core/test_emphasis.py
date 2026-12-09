@@ -20,10 +20,20 @@ from tyx.ui.editor.emphasis import styled_runs
 	('*unclosed',[]),('*one\n\ntwo*',[]),
 ])
 def test_markup_ranges(source: str,kinds: Any) -> None:
+	"""Verify markup ranges.
+
+	Parameters
+	----------
+	source : str
+		Source text or source resource consumed by the operation.
+	kinds : object
+		Test case kinds supplied to this regression check.
+	"""
 	assert [span.kind for span in Index(source).formatting]==kinds
 
 
 def test_incremental_ranges_and_nested_italic_toggle() -> None:
+	"""Verify incremental ranges and nested italic toggle."""
 	doc=Document('*some words* and _more words_');doc.index
 	doc.replace(3,3,'new')
 	assert doc.plain_edit and doc.index.formatting==Index(doc.text).formatting

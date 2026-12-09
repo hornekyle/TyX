@@ -76,6 +76,18 @@ def highlight_commands(widget: tk.Widget, source: str, spans: Iterable[Span] | N
 	configure_tag(widget, "typst_command", foreground=palette(widget)["commands"], font=widget.command_font, **tab_options(widget,widget.command_font))
 	if position is None:
 		def position(offset: int) -> str:
+			"""Return the position for the highlight commands.
+
+			Parameters
+			----------
+			offset : int
+				Python character offset in the source text.
+
+			Returns
+			-------
+			str
+				The position for the highlight commands.
+			"""
 			length = widget.tk.call("string", "length", source[:offset])
 			return f"1.0+{length}c"
 	widget.tag_remove("typst_command", "1.0", "end")

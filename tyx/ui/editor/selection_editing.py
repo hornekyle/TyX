@@ -8,6 +8,18 @@ Editor = tk.Text | tk.Entry | ttk.Entry
 
 
 def _editable(widget: Editor) -> bool:
+	"""Return the editable for the selection editing.
+
+	Parameters
+	----------
+	widget : Editor
+		Widget to configure, inspect or associate with the operation.
+
+	Returns
+	-------
+	bool
+		The editable for the selection editing.
+	"""
 	return str(widget.cget('state'))=='normal' and not getattr(getattr(widget,'editor_session',None),'spell_readonly',False)
 
 

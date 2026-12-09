@@ -47,6 +47,18 @@ def dialog_path(value: str | Path, base: str | Path | None=None) -> Path:
 
 
 def format_modified(value: float) -> str:
+	"""Handle edits to the format.
+
+	Parameters
+	----------
+	value : float
+		Value to validate, assign or convert.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	try:return datetime.fromtimestamp(value).strftime('%Y-%m-%d %H:%M')
 	except (OSError,ValueError,OverflowError):return 'Unknown'
 
@@ -92,6 +104,18 @@ def scan_directory(path: str | Path, patterns: Sequence[str], show_hidden: bool)
 
 
 def format_size(size: float) -> str:
+	"""Format the size.
+
+	Parameters
+	----------
+	size : float
+		Requested size of the value or rendered resource.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	for suffix in ("B", "KB", "MB", "GB", "TB"):
 		if size < 1024 or suffix == "TB":
 			return f"{size:,} B" if suffix == "B" else f"{size:.1f} {suffix}"
@@ -131,6 +155,29 @@ class FileDialog(tk.Toplevel):
 	last_directory = None
 
 	def __init__(self, parent: tk.Misc, *, save: bool=False, directory: bool=False, multiple: bool=False, title: str | None=None, initialdir: str | Path | None=None, initialfile: str="", filetypes: Sequence[tuple[str, str]] | None=None, defaultextension: str="") -> None:
+		"""Initialize the file dialog.
+
+		Parameters
+		----------
+		parent : tk.Misc
+			Parent widget or controller that owns the created resource.
+		save : bool, optional
+			Whether the file picker selects an export destination.
+		directory : bool, optional
+			Directory used to resolve or store the operation files.
+		multiple : bool, optional
+			Whether to enable multiple for this operation.
+		title : str | None, optional
+			Title shown for the dialog, document or navigation item.
+		initialdir : str | Path | None, optional
+			Initialdir used by this operation.
+		initialfile : str, optional
+			Initialfile used by this operation.
+		filetypes : Sequence[tuple[str, str]] | None, optional
+			Filetypes used by this operation.
+		defaultextension : str, optional
+			Defaultextension used by this operation.
+		"""
 		super().__init__(parent)
 		from tyx.ui.themes.surfaces import register_surface
 		register_surface(self)
@@ -178,6 +225,13 @@ class FileDialog(tk.Toplevel):
 		self.navigate(initial)
 
 	def make_icons(self) -> dict[str, PIL.ImageTk.PhotoImage|tk.PhotoImage]:
+		"""Make icons.
+
+		Returns
+		-------
+		dict[str, PIL.ImageTk.PhotoImage | tk.PhotoImage]
+			Mapping containing the requested or normalized values.
+		"""
 		icons: dict[str, PIL.ImageTk.PhotoImage | tk.PhotoImage] = {}
 		for name in ("folder", "file"):
 			image = tk.PhotoImage(master=self, width=18, height=18)
@@ -195,9 +249,22 @@ class FileDialog(tk.Toplevel):
 		return icons
 
 	def navigation_image(self, name: str) -> tuple[PIL.ImageTk.PhotoImage | tk.PhotoImage, str, PIL.ImageTk.PhotoImage | tk.PhotoImage]:
+		"""Return the navigation image for the file dialog.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+
+		Returns
+		-------
+		tuple[PIL.ImageTk.PhotoImage | tk.PhotoImage, str, PIL.ImageTk.PhotoImage | tk.PhotoImage]
+			The navigation image for the file dialog.
+		"""
 		return (self.icons[name], "disabled", self.icons[name + "_disabled"])
 
 	def setup_widgets(self) -> None:
+		"""Return the setup widgets for the file dialog."""
 		outer = ttk.Frame(self, padding=6)
 		outer.pack(fill="both", expand=True)
 		navigation = ttk.Frame(outer)
@@ -278,12 +345,14 @@ class FileDialog(tk.Toplevel):
 		IconButton(bottom, text="Cancel", command=self.cancel, width=10).grid(row=1, column=2, padx=(6, 0), pady=2)
 
 	def refresh_places(self) -> None:
+		"""Refresh the places."""
 		if self.places_poll_id is not None:self.after_cancel(self.places_poll_id)
 		if self.places_future is not None:self.places_future.cancel()
 		self.places_future=self.pool.submit(read_places)
 		self.places_poll_id=self.after(20,self.poll_places)
 
 	def poll_places(self) -> None:
+		"""Poll the places."""
 		self.places_poll_id=None
 		if not self.places_future.done():
 			self.places_poll_id=self.after(20,self.poll_places);return
@@ -293,6 +362,13 @@ class FileDialog(tk.Toplevel):
 		self.populate_places(locations)
 
 	def populate_places(self,favorites: list[Any]) -> None:
+		"""Populate the places.
+
+		Parameters
+		----------
+		favorites : list[object]
+			Favorites used by this operation.
+		"""
 		locations=[];seen=set()
 		for label,path in list(favorites)+self.default_places:
 			key=os.path.normcase(os.path.abspath(path))
@@ -314,10 +390,31 @@ class FileDialog(tk.Toplevel):
 		self.place_paths=paths
 
 	def patterns(self) -> list[str]:
+		"""Return the patterns for the file dialog.
+
+		Returns
+		-------
+		list[str]
+			The patterns for the file dialog.
+		"""
 		pattern = self.filetypes[self.filter.current()][1]
 		return pattern.split() if isinstance(pattern, str) else list(pattern)
 
 	def navigate(self, path: pathlib.Path, history_index: None=None) -> str:
+		"""Navigate the file dialog.
+
+		Parameters
+		----------
+		path : pathlib.Path
+			Filesystem path of the file or directory being processed.
+		history_index : None, optional
+			History index used by this operation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		try:path = dialog_path(path, self.directory)
 		except (OSError,ValueError,RuntimeError) as error:
 			self.status.set(f'Cannot open folder: {error}');return 'break'
@@ -333,6 +430,7 @@ class FileDialog(tk.Toplevel):
 		return "break"
 
 	def poll(self) -> None:
+		"""Collect completed file dialog work and dispatch pending results."""
 		self.poll_id = None
 		if not self.future.done():
 			self.poll_id = self.after(20, self.poll)
@@ -360,10 +458,23 @@ class FileDialog(tk.Toplevel):
 		self.populate()
 
 	def populate(self) -> None:
+		"""Populate the file dialog."""
 		self.tree.delete(*self.tree.get_children())
 		for column, title in (("name", "Name"), ("size", "Size"), ("type", "Type"), ("modified", "Modified")):
 			self.tree.heading("#0" if column=="name" else column, text=title + (" ↓" if self.sort_reverse else " ↑") if column==self.sort_column else title)
 		def key(item: tuple[str, FileEntry]) -> tuple[int, float, str]:
+			"""Return the key for the populate.
+
+			Parameters
+			----------
+			item : tuple[str, FileEntry]
+				Individual value or widget item being processed.
+
+			Returns
+			-------
+			tuple[int, float, str]
+				The key for the populate.
+			"""
 			entry = item[1]
 			if self.sort_column == 'size': return entry.size, 0.0, ''
 			if self.sort_column == 'modified': return 0, entry.modified, ''
@@ -378,20 +489,53 @@ class FileDialog(tk.Toplevel):
 		self.status.set(f"{sum(entry.directory for entry in self.entries.values())} folders, {sum(not entry.directory for entry in self.entries.values())} files")
 
 	def sort(self, column: str) -> None:
+		"""Sort the file dialog.
+
+		Parameters
+		----------
+		column : str
+			Column index or identifier used by the layout.
+		"""
 		self.sort_reverse = not self.sort_reverse if self.sort_column == column else False
 		self.sort_column = column
 		self.populate()
 
 	def selected(self) -> FileEntry | None:
+		"""Return the selected for the file dialog.
+
+		Returns
+		-------
+		FileEntry | None
+			The selected for the file dialog.
+		"""
 		selection = self.tree.selection()
 		return self.entries.get(selection[0]) if selection else None
 
 	def select_file(self, event: tk.Event | None=None) -> None:
+		"""Select the file.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		entry = self.selected()
 		if entry and not entry.directory:
 			self.filename.set(entry.path.name)
 
 	def activate(self, event: tk.Event | None=None) -> str:
+		"""Activate the file dialog.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		if event is not None and event.type == tk.EventType.ButtonPress and not self.tree.identify_row(event.y):
 			return "break"
 		entry = self.selected()
@@ -403,41 +547,95 @@ class FileDialog(tk.Toplevel):
 		return "break"
 
 	def choose_place(self, event: tk.Event | None=None) -> None:
+		"""Choose the place.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		selection = self.places.selection()
 		if selection:
 			path=self.place_paths.get(selection[0])
 			if path is not None:self.navigate(path)
 
 	def enter_path(self, event: tk.Event | None=None) -> str:
+		"""Return the enter path for the file dialog.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			The enter path for the file dialog.
+		"""
 		return self.navigate(self.path_text.get())
 
 	def focus_path(self, event: tk.Event | None=None) -> str:
+		"""Focus the path.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		self.path_entry.focus_set()
 		self.path_entry.selection_range(0, "end")
 		return "break"
 
 	def back(self) -> str:
+		"""Return the back for the file dialog.
+
+		Returns
+		-------
+		str
+			The back for the file dialog.
+		"""
 		if self.history_index > 0:
 			self.navigate(self.history[self.history_index-1], self.history_index-1)
 		return "break"
 
 	def forward(self) -> str:
+		"""Return the forward for the file dialog.
+
+		Returns
+		-------
+		str
+			The forward for the file dialog.
+		"""
 		if self.history_index+1 < len(self.history):
 			self.navigate(self.history[self.history_index+1], self.history_index+1)
 		return "break"
 
 	def up(self) -> str:
+		"""Return the up for the file dialog.
+
+		Returns
+		-------
+		str
+			The up for the file dialog.
+		"""
 		if self.directory:
 			self.navigate(self.directory.parent)
 		return "break"
 
 	def refresh(self) -> None:
+		"""Refresh the file dialog from its current state."""
 		self.refresh_places()
 		path = self.directory or getattr(self, "pending_path", None)
 		if path:
 			self.navigate(path)
 
 	def new_folder(self) -> None:
+		"""Create the folder."""
 		if self.directory is None or self.busy:
 			return
 		name = simpledialog.askstring("New folder", "Folder name:", parent=self)
@@ -453,11 +651,35 @@ class FileDialog(tk.Toplevel):
 			self.status.set(f"Cannot create folder: {error.strerror or error}")
 
 	def accept(self, event: tk.Event | None=None) -> str:
+		"""Confirm the current file dialog selection.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		try:return self.accept_path(event)
 		except (OSError,ValueError,RuntimeError) as error:
 			self.status.set(f'Cannot use path: {error}');return 'break'
 
 	def accept_path(self, event: tk.Event | None=None) -> str:
+		"""Return the accept path for the file dialog.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			The accept path for the file dialog.
+		"""
 		if self.busy or self.directory is None:
 			return "break"
 		if self.multiple and len(self.tree.selection())>1:
@@ -506,11 +728,30 @@ class FileDialog(tk.Toplevel):
 		return "break"
 
 	def cancel(self, event: tk.Event | None=None) -> str:
+		"""Cancel the current file dialog operation.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		self.result = ""
 		self.destroy()
 		return "break"
 
 	def show(self) -> str:
+		"""Show the file dialog.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		self.update_idletasks()
 		# A withdrawn window still reports a 1x1 actual size. Center using the
 		# requested opening size, clamped to the screen, before mapping it.
@@ -534,6 +775,7 @@ class FileDialog(tk.Toplevel):
 		return self.result
 
 	def destroy(self) -> None:
+		"""Destroy the file dialog and release its resources."""
 		if self.places_poll_id is not None:
 			self.after_cancel(self.places_poll_id);self.places_poll_id=None
 		if self.places_future is not None:self.places_future.cancel();self.places_future=None
@@ -547,14 +789,56 @@ class FileDialog(tk.Toplevel):
 
 
 def askopenfilename(*, parent: tk.Misc, **options: Any) -> str:
+	"""Return the askopenfilename for the files.
+
+	Parameters
+	----------
+	parent : tk.Misc
+		Parent widget or controller that owns the created resource.
+	**options : dict, optional
+		Additional keyword options supplied to the underlying operation.
+
+	Returns
+	-------
+	str
+		The askopenfilename for the files.
+	"""
 	return FileDialog(parent, **options).show()
 
 
 def asksaveasfilename(*, parent: tk.Misc, **options: Any) -> str:
+	"""Return the asksaveasfilename for the files.
+
+	Parameters
+	----------
+	parent : tk.Misc
+		Parent widget or controller that owns the created resource.
+	**options : dict, optional
+		Additional keyword options supplied to the underlying operation.
+
+	Returns
+	-------
+	str
+		The asksaveasfilename for the files.
+	"""
 	return FileDialog(parent, save=True, **options).show()
 
 
 def askdirectory(*,parent: tk.Misc,**options: Any) -> str:
+	"""Return the askdirectory for the files.
+
+	Parameters
+	----------
+	parent : tk.Misc
+		Parent widget or controller that owns the created resource.
+	**options : dict, optional
+		Additional keyword options supplied to the underlying operation.
+
+	Returns
+	-------
+	str
+		The askdirectory for the files.
+	"""
 	return FileDialog(parent,directory=True,**options).show()
 
 

@@ -11,6 +11,19 @@ if TYPE_CHECKING:
 
 
 def merge_ranges(ranges: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
+	"""Coalesce overlapping or adjacent spelling-check intervals.
+
+	Parameters
+	----------
+	ranges : Iterable[tuple[int, int]]
+		Half-open source intervals to merge, shift or inspect.
+
+	Returns
+	-------
+	list[tuple[int, int]]
+		Collected values in the order and structure defined by this
+		operation.
+	"""
 	result: list[tuple[int, int]] = []
 	for a, b in sorted(ranges):
 		if a > b: continue
@@ -20,13 +33,73 @@ def merge_ranges(ranges: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
 
 
 def move_ranges(ranges: list[tuple[int, int]], start: int, end: int, value: str) -> list[tuple[int, int]]:
+	"""Shift checked intervals to account for a source replacement.
+
+	Parameters
+	----------
+	ranges : list[tuple[int, int]]
+		Half-open source intervals to merge, shift or inspect.
+	start : int
+		Inclusive start of the affected range.
+	end : int
+		Exclusive end of the affected range.
+	value : str
+		Value to validate, assign or convert.
+
+	Returns
+	-------
+	list[tuple[int, int]]
+		Collected values in the order and structure defined by this
+		operation.
+	"""
 	delta = len(value)-(end-start)
-	def left(x: int) -> int: return x if x <= start else x+delta if x >= end else start
-	def right(x: int) -> int: return x if x < start else x+delta if x >= end else start+len(value)
+	def left(x: int) -> int:
+		"""Map a left interval boundary across a source edit.
+
+		Parameters
+		----------
+		x : int
+			Horizontal position in the coordinate system of the operation.
+
+		Returns
+		-------
+		int
+			Integer result of the requested calculation or lookup.
+		"""
+		return x if x <= start else x+delta if x >= end else start
+	def right(x: int) -> int:
+		"""Map a right interval boundary across a source edit.
+
+		Parameters
+		----------
+		x : int
+			Horizontal position in the coordinate system of the operation.
+
+		Returns
+		-------
+		int
+			Integer result of the requested calculation or lookup.
+		"""
+		return x if x < start else x+delta if x >= end else start+len(value)
 	return merge_ranges((left(a), right(b)) for a, b in ranges)
 
 
 def lines_covering(source: str, ranges: list[tuple[int, int]]) -> list[tuple[int, int]]:
+	"""Expand a source interval to the complete lines it touches.
+
+	Parameters
+	----------
+	source : str
+		Source text or source resource consumed by the operation.
+	ranges : list[tuple[int, int]]
+		Half-open source intervals to merge, shift or inspect.
+
+	Returns
+	-------
+	list[tuple[int, int]]
+		Collected values in the order and structure defined by this
+		operation.
+	"""
 	result = []
 	for a, b in ranges:
 		a = max(0, min(a, len(source)))
@@ -52,7 +125,20 @@ def words_covering(source: str, ranges: Iterable[tuple[int, int]]) -> list[tuple
 	list of (int, int)
 		Merged source intervals expanded to intersecting word boundaries.
 	"""
-	def letter(position: int) -> bool:return source[position].isalnum() or source[position] in "_'’"
+	def letter(position: int) -> bool:
+		"""Return the letter for the words covering.
+
+		Parameters
+		----------
+		position : int
+			Position at which the operation applies.
+
+		Returns
+		-------
+		bool
+			The letter for the words covering.
+		"""
+		return source[position].isalnum() or source[position] in "_'’"
 	result=[]
 	for start,end in ranges:
 		start=max(0,min(start,len(source)));end=max(start,min(end,len(source)))
@@ -96,6 +182,22 @@ def edited_words(before: str,after: str,start: int,end: int,value: str) -> list[
 	# locally so ordinary punctuation does not recheck unchanged neighbors.
 	from tyx.core.text_patterns import URL
 	def urls(source: str,a: int,b: int) -> list[tuple[int, int]]:
+		"""Return the URLs for the edited words.
+
+		Parameters
+		----------
+		source : str
+			Source text or source resource consumed by the operation.
+		a : int
+			First operand or boundary of the operation.
+		b : int
+			Second operand or boundary of the operation.
+
+		Returns
+		-------
+		list[tuple[int, int]]
+			The URLs for the edited words.
+		"""
 		while a>0 and not source[a-1].isspace():a-=1
 		while b<len(source) and not source[b].isspace():b+=1
 		return [(match.start(),match.end()) for match in URL.finditer(source,a,b)]
@@ -134,6 +236,21 @@ def eligibility_changes(before: Iterable[tuple[int, int]], after: Iterable[tuple
 
 
 def intersect_prose(prose: list[tyx.core.syntax.Span], ranges: list[tuple[int, int]]) -> list[tyx.core.syntax.Span]:
+	"""Restrict spelling work to intersections with prose intervals.
+
+	Parameters
+	----------
+	prose : list[tyx.core.syntax.Span]
+		Prose used by this operation.
+	ranges : list[tuple[int, int]]
+		Half-open source intervals to merge, shift or inspect.
+
+	Returns
+	-------
+	list[tyx.core.syntax.Span]
+		Collected values in the order and structure defined by this
+		operation.
+	"""
 	from tyx.core.source_types import Span
 	result = []
 	i = 0

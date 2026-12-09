@@ -18,6 +18,15 @@ from tests.platform.test_installation import user_environment,spy_archive
 
 
 def test_python_selection_defaults_validation_and_no_silent_fallback(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify python selection defaults validation and no silent fallback.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	sentinel=Path('/system/python3');monkeypatch.setattr(inst,'system_python',lambda:sentinel)
 	assert inst.resolve_python('')==inst.resolve_python(None)==sentinel
 	assert inst.resolve_python('  ')==sentinel
@@ -35,14 +44,34 @@ def test_python_selection_defaults_validation_and_no_silent_fallback(tmp_path: P
 
 
 def test_missing_custom_python_leaves_installation_untouched(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify missing custom python leaves installation untouched.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	home,_=user_environment(tmp_path,monkeypatch)
-	def forbidden() -> None:raise AssertionError('Unexpected system Python fallback')
+	def forbidden() -> None:
+		"""Return the forbidden for the install python."""
+		raise AssertionError('Unexpected system Python fallback')
 	monkeypatch.setattr(inst,'system_python',forbidden)
 	with pytest.raises(OSError,match='not found'):inst.install_application(spy_archive(tmp_path),python_executable=tmp_path/'absent')
 	assert not (home/'.local').exists()
 
 
 def test_real_virtual_environment_packages_and_symlink_used_by_desktop_launcher(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify real virtual environment packages.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	base=inst.system_python()
 	probe=subprocess.run([str(base),'-c','from gi.repository import Gio; import tkinter,PIL'],capture_output=True)
 	if probe.returncode:pytest.skip('system GUI/Pillow dependencies unavailable')
@@ -60,7 +89,9 @@ def test_real_virtual_environment_packages_and_symlink_used_by_desktop_launcher(
 		z.writestr('__main__.py','import sys,os,json,typst,install_environment_marker\nfrom pathlib import Path\nPath(os.environ["TYPST_INSTALL_LAUNCH_LOG"]).write_text(json.dumps({"executable":sys.executable,"prefix":sys.prefix,"typst":typst.__file__,"marker":install_environment_marker.VALUE,"args":sys.argv[1:]}))\n')
 		z.writestr('tyx/app.py','# fixture\n')
 	monkeypatch.setattr(inst,'refresh_desktop',lambda paths:())
-	def forbidden() -> None:raise AssertionError('Explicit Python must not select the system Python')
+	def forbidden() -> None:
+		"""Return the forbidden for the install python."""
+		raise AssertionError('Explicit Python must not select the system Python')
 	monkeypatch.setattr(inst,'system_python',forbidden)
 	result=inst.install_application(source,python_executable=str(python))
 	assert result.python==python and python.resolve()!=python

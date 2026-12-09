@@ -9,6 +9,13 @@ from tyx.settings.preferences import Preferences
 
 
 def test_missing_corrupt_and_unknown_preferences(tmp_path: Path) -> None:
+	"""Verify missing corrupt and unknown preferences.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path = tmp_path / "preferences.json"
 	assert Preferences(path).toolbar_display == "both"
 	for value in ("broken json", "[]", '{"toolbar_display": "unknown"}'):
@@ -17,6 +24,13 @@ def test_missing_corrupt_and_unknown_preferences(tmp_path: Path) -> None:
 
 
 def test_preferences_round_trip(tmp_path: Path) -> None:
+	"""Verify preferences round trip.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path = tmp_path / "nested" / "preferences.json"
 	for mode in Preferences.MODES:
 		Preferences(path).save(mode)
@@ -24,6 +38,13 @@ def test_preferences_round_trip(tmp_path: Path) -> None:
 
 
 def test_background_default_validation_and_legacy_settings(tmp_path: Path) -> None:
+	"""Verify background default validation and legacy settings.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path = tmp_path / 'preferences.json'
 	assert Preferences(path).editor_background == Preferences.DEFAULT_EDITOR_BACKGROUND
 	for color in (None, 42, 'red', '#123', '#xyzxyz', {'color': '#ffffff'}):
@@ -37,6 +58,13 @@ def test_background_default_validation_and_legacy_settings(tmp_path: Path) -> No
 
 
 def test_background_and_toolbar_preferences_preserve_each_other(tmp_path: Path) -> None:
+	"""Verify background and toolbar preferences preserve each other.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path = tmp_path / 'preferences.json'
 	prefs = Preferences(path)
 	prefs.save(editor_background='#FFEEDD')
@@ -51,6 +79,13 @@ def test_background_and_toolbar_preferences_preserve_each_other(tmp_path: Path) 
 
 
 def test_workspace_settings_persist_together(tmp_path: Path) -> None:
+	"""Verify workspace settings persist together.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	prefs=Preferences(tmp_path/'preferences.json')
 	prefs.save('icons','#eeddcc',['note'],theme='clam',build_command='make',build_directory='../build',default_zoom=150,docks={'references':'top','outline':'floating'})
 	loaded=Preferences(prefs.path)
@@ -62,6 +97,13 @@ def test_workspace_settings_persist_together(tmp_path: Path) -> None:
 
 
 def test_build_output_dock_migrates_legacy_settings(tmp_path: Path) -> None:
+	"""Verify build output dock migrates legacy settings.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path = tmp_path/'preferences.json'
 	path.write_text('{"docks":{"references":"top","outline":"right"}}')
 	prefs = Preferences(path)

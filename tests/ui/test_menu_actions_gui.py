@@ -11,6 +11,13 @@ if TYPE_CHECKING:
 
 
 def test_file_menu_sections_and_shortcuts(app: Application) -> None:
+	"""Verify file menu sections and shortcuts.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	groups=[[]]
 	for item in app.file_menu.items:
 		if item['type']=='separator':groups.append([])
@@ -21,6 +28,13 @@ def test_file_menu_sections_and_shortcuts(app: Application) -> None:
 
 
 def test_insert_submenu_uses_current_commands_and_original_cursor(app: Application) -> None:
+	"""Verify insert submenu uses current commands and original cursor.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.set_inline_commands(['note','warning']);set_document(app,'Before after');app.deiconify();app.update()
 	editor=app.editor;editor.focus_force();editor.mark_set('insert','1.7');app.update()
 	app.insert_menu.tk_popup(40,40);menu=app.layout_builder.insert_command_menu;menu.postcommand()
@@ -31,6 +45,13 @@ def test_insert_submenu_uses_current_commands_and_original_cursor(app: Applicati
 
 
 def test_insert_submenu_preserves_component_editor_target(app: Application) -> None:
+	"""Verify insert submenu preserves component editor target.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.set_inline_commands(['note']);set_document(app,'#figure(caption:[C])[Body] <f>')
 	app.open_component(app.document.index.figures[0].span);app.deiconify();app.update()
 	body=app.draft.body;body.editor.focus_force();body.editor.mark_set('insert','end-1c');app.update()
@@ -39,8 +60,22 @@ def test_insert_submenu_preserves_component_editor_target(app: Application) -> N
 
 
 def test_main_menu_actions_have_distinct_icons_and_global_export(app: Application) -> None:
+	"""Verify main menu actions have distinct icons and global export.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	seen={}
 	def visit(menu: Menu) -> None:
+		"""Visit the menu actions GUI.
+
+		Parameters
+		----------
+		menu : Menu
+			Menu receiving the generated actions or state updates.
+		"""
 		for item in menu.items:
 			if item['type']=='separator':continue
 			label=item['label'];data=icon_png(item.get('icon_label',label))
@@ -54,6 +89,13 @@ def test_main_menu_actions_have_distinct_icons_and_global_export(app: Applicatio
 
 
 def test_checked_items_keep_icons_and_popup_pins_evicted_images(app: Application) -> None:
+	"""Verify checked items keep icons and popup pins evicted images.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update();app.source_mode.set(True);app.view_menu.tk_popup(40,40);app.update()
 	popup=app.view_menu.surface
 	assert len(popup.icon_photos)==sum(item['type']!='separator' for item in app.view_menu.items)

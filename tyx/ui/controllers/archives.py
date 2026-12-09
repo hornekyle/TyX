@@ -20,6 +20,13 @@ class ArchiveController:
 		Application containing file and docking controllers.
 	"""
 	def __init__(self, app: Application) -> None:
+		"""Initialize the archive controller.
+
+		Parameters
+		----------
+		app : Application
+			Application or editor controller that owns the operation.
+		"""
 		self.app=app;self.projects: dict[Path,ArchiveProject]={}
 		from tyx.ui.controllers.archive_members import ArchiveMembers
 		self.members=ArchiveMembers(self)

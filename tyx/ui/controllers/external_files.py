@@ -32,11 +32,25 @@ class ExternalFiles:
 		services.
 	"""
 	def __init__(self,app: tyx.ui.app.Application) -> None:
+		"""Initialize the external files.
+
+		Parameters
+		----------
+		app : tyx.ui.app.Application
+			Application or editor controller that owns the operation.
+		"""
 		self.app = app; self.observer = FileObserver(); self.pool = ThreadPoolExecutor(max_workers=1,thread_name_prefix='file-changes')
 		self.future = None; self.actions = {}; self.deliveries = set(); self.closed = False; self.next_scan = 0; self.timer = app.after(1000,self.poll)
 		self.focus_binding = app.bind('<FocusIn>',lambda event:self.check_now() if event.widget is app else None,add=True)
 
 	def paths(self) -> set[pathlib.Path]:
+		"""Return the paths for the external files.
+
+		Returns
+		-------
+		set[pathlib.Path]
+			The paths for the external files.
+		"""
 		from tyx.core.project import includes
 		paths={tab.document.path for tab in self.app.tabs if tab.document.path and tab.document.original_bytes is not None}
 		documents=self.app.project_documents
@@ -53,10 +67,20 @@ class ExternalFiles:
 		return paths
 
 	def check_now(self) -> None:
+		"""Check the now."""
 		if self.closed:return
 		self.next_scan=0
 
 	def read(self,tab: tyx.ui.workspace.view.DocumentTab,callback: Callable[[DiskSnapshot], None]|types.BuiltinFunctionType) -> None:
+		"""Read the external files.
+
+		Parameters
+		----------
+		tab : tyx.ui.workspace.view.DocumentTab
+			Document tab affected by the operation.
+		callback : Callable[[DiskSnapshot], None] | types.BuiltinFunctionType
+			Callable invoked when the operation produces its result.
+		"""
 		if self.closed or tab not in self.app.tabs or not tab.document.path:return
 		future=self.pool.submit(read_snapshot,tab.document.path)
 		self.actions[future]=(tab,tab.document,callback)
@@ -64,6 +88,7 @@ class ExternalFiles:
 		self.timer=self.app.after(50,self.poll)
 
 	def poll(self) -> None:
+		"""Collect completed external files work and dispatch pending results."""
 		self.timer=None
 		if self.closed:return
 		for future,(tab,doc,callback) in list(self.actions.items()):
@@ -74,6 +99,21 @@ class ExternalFiles:
 				except Exception as error:snapshot=DiskSnapshot(doc.path,error=str(error))
 				timer=[None]
 				def deliver(tab: tyx.ui.workspace.view.DocumentTab=tab,doc: tyx.core.document.Document=doc,callback: Callable[[DiskSnapshot], None]|types.BuiltinFunctionType=callback,snapshot: DiskSnapshot=snapshot,timer: list[str]=timer) -> None:
+					"""Deliver an observed disk update to its still-active document session.
+
+					Parameters
+					----------
+					tab : tyx.ui.workspace.view.DocumentTab, optional
+						Document tab affected by the operation.
+					doc : tyx.core.document.Document, optional
+						Doc used by this operation.
+					callback : Callable[[DiskSnapshot], None] | types.BuiltinFunctionType, optional
+						Callable invoked when the operation produces its result.
+					snapshot : DiskSnapshot, optional
+						Captured immutable state to read, compare or restore.
+					timer : list[str], optional
+						Timer used by this operation.
+					"""
 					self.deliveries.discard(timer[0])
 					if not self.closed and tab in self.app.tabs and tab.document is doc:
 						callback(snapshot if doc.path==snapshot.path else DiskSnapshot(doc.path,error='The document path changed while reading. Try again.'))
@@ -108,6 +148,7 @@ class ExternalFiles:
 				future.cancel();del self.actions[future]
 
 	def close(self) -> None:
+		"""Close the external files and release its resources."""
 		if self.closed:return
 		self.closed=True
 		if self.timer is not None:self.app.after_cancel(self.timer);self.timer=None

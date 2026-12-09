@@ -17,15 +17,56 @@ if TYPE_CHECKING:
 
 
 def fake_plan(python: str='', *, paths: Any=None, settings: Path | None=None, uninstall: bool=False) -> MaintenancePlan:
+	"""Create a plan test fixture.
+
+	Parameters
+	----------
+	python : str, optional
+		Selected Python interpreter executable.
+	paths : object, optional
+		Resolved file locations used by the operation.
+	settings : Path | None, optional
+		Configuration values controlling the operation.
+	uninstall : bool, optional
+		Whether to enable uninstall for this operation.
+
+	Returns
+	-------
+	MaintenancePlan
+		Fixture or simulated result consumed by the test.
+	"""
 	paths=paths or install_paths();selected=Path(python or sys.executable)
 	report=PythonReport(selected,'3.12',str(selected),(PackageStatus('typst','Missing/unavailable','','Install manually'),),('typst missing',))
 	return MaintenancePlan('uninstall' if uninstall else 'install',paths,selected,None if uninstall else report,(WorkItem('File',str(paths.archive),'Remove' if uninstall else 'Create'),),(),settings=settings)
 
 
 def test_review_warns_and_requires_explicit_install(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify review warns and requires explicit install.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	monkeypatch.setenv('HOME',str(tmp_path));calls=[]
 	monkeypatch.setattr(ui,'review_install',fake_plan)
 	def install(**kwargs: Any) -> InstallResult:
+		"""Install the install dialog GUI.
+
+		Parameters
+		----------
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		InstallResult
+			Fixture or simulated result consumed by the test.
+		"""
 		assert threading.current_thread() is not threading.main_thread()
 		calls.append(kwargs);return InstallResult(kwargs['plan'].paths,kwargs['plan'].python)
 	monkeypatch.setattr(ui,'install_application',install)
@@ -38,8 +79,31 @@ def test_review_warns_and_requires_explicit_install(app: Application,tmp_path: P
 
 
 def test_cancel_during_scan_never_installs(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify cancel during scan never installs.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	started=threading.Event();release=threading.Event();writes=[]
 	def scan(*args: Any,**kwargs: Any) -> MaintenancePlan:
+		"""Scan the install dialog GUI.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		MaintenancePlan
+			Fixture or simulated result consumed by the test.
+		"""
 		started.set();release.wait(5);return fake_plan(*args,**kwargs)
 	monkeypatch.setattr(ui,'review_install',scan)
 	monkeypatch.setattr(ui,'install_application',lambda **kwargs:writes.append(kwargs))
@@ -50,10 +114,33 @@ def test_cancel_during_scan_never_installs(app: Application,monkeypatch: pytest.
 
 
 def test_changed_interpreter_is_rescanned_before_install(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify changed interpreter is rescanned before install.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	monkeypatch.setattr(ui,'review_install',fake_plan);received=[]
 	chosen=str(tmp_path/'Other Python/python')
 	monkeypatch.setattr(ui.file_dialogs,'askopenfilename',lambda **kwargs:chosen)
 	def install(**kwargs: Any) -> InstallResult:
+		"""Install the install dialog GUI.
+
+		Parameters
+		----------
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		InstallResult
+			Fixture or simulated result consumed by the test.
+		"""
 		received.append(kwargs['plan'].python);return InstallResult(kwargs['plan'].paths,kwargs['plan'].python)
 	monkeypatch.setattr(ui,'install_application',install)
 	dialog=InstallDialog(app);wait_for(app,lambda:dialog.plan is not None)
@@ -64,9 +151,30 @@ def test_changed_interpreter_is_rescanned_before_install(app: Application,tmp_pa
 
 
 def test_uninstall_review_and_optional_settings_removal(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify uninstall review and optional settings removal.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	calls=[]
 	monkeypatch.setattr(ui,'review_uninstall',lambda **kwargs:fake_plan(uninstall=True,**kwargs))
 	def uninstall(plan: MaintenancePlan) -> UninstallResult:
+		"""Uninstall the install dialog GUI.
+
+		Parameters
+		----------
+		plan : MaintenancePlan
+			Reviewed work plan describing the authorized file changes.
+
+		Returns
+		-------
+		UninstallResult
+			Fixture or simulated result consumed by the test.
+		"""
 		calls.append(plan)
 		if plan.settings:plan.settings.unlink(missing_ok=True)
 		return UninstallResult((plan.settings,) if plan.settings else ())
@@ -83,6 +191,17 @@ def test_uninstall_review_and_optional_settings_removal(app: Application,monkeyp
 
 
 def test_windows_success_shows_shortcut_and_can_open_start_menu_folder(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify windows success shows shortcut and can open start menu folder.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	import os
 	from tyx.platform.installation import InstallPaths
 	paths=InstallPaths(tmp_path/'TyX/tyx.pyz',tmp_path/'Redirected Programs/TyX.lnk',tmp_path/'TyX/tyx.ico',None,'win32')

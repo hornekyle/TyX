@@ -17,6 +17,13 @@ from tyx.ui.editor.colors import DEFAULT_COLORS
 
 
 def test_legacy_background_migrates_and_palette_persists(tmp_path: Path) -> None:
+	"""Verify legacy background migrates and palette persists.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'preferences.json'
 	path.write_text(json.dumps({'editor_background':'#eeddaa'}))
 	prefs=Preferences(path)
@@ -33,6 +40,13 @@ def test_legacy_background_migrates_and_palette_persists(tmp_path: Path) -> None
 
 
 def test_invalid_palette_is_rejected_without_writing(tmp_path: Path) -> None:
+	"""Verify invalid palette is rejected without writing.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	prefs=Preferences(tmp_path/'prefs.json')
 	prefs.save()
 	before=prefs.path.read_bytes()
@@ -43,6 +57,7 @@ def test_invalid_palette_is_rejected_without_writing(tmp_path: Path) -> None:
 
 
 def test_every_color_is_in_exactly_one_category() -> None:
+	"""Verify every color is in exactly one category."""
 	from tyx.settings.colors import COLOR_CATEGORIES, COLOR_ROLES
 	roles=[role for group in COLOR_CATEGORIES.values() for role in group]
 	assert len(roles)==len(set(roles)) and set(roles)==set(COLOR_ROLES)

@@ -26,6 +26,15 @@ class LineComparison:
 		Right-hand source text used by the comparison.
 	"""
 	def __init__(self, left: str, right: str) -> None:
+		"""Initialize the line comparison.
+
+		Parameters
+		----------
+		left : str
+			Left boundary or first compared value.
+		right : str
+			Right boundary or second compared value.
+		"""
 		self.opcodes = SequenceMatcher(None, left.splitlines(keepends=True), right.splitlines(keepends=True), autojunk=False).get_opcodes()
 		self.starts = ([op[1] for op in self.opcodes], [op[3] for op in self.opcodes])
 		self.gaps = ([], [])
@@ -90,6 +99,15 @@ class LinkedComparison:
 		Right-hand comparison editor with linked scrolling.
 	"""
 	def __init__(self, left: WritingText, right: WritingText) -> None:
+		"""Initialize the linked comparison.
+
+		Parameters
+		----------
+		left : WritingText
+			Left boundary or first compared value.
+		right : WritingText
+			Right boundary or second compared value.
+		"""
 		self.widgets = (left, right)
 		self.model = LineComparison('', '')
 		self.timer = None; self.leader = 0; self.closed = False; self.syncing = False
@@ -101,6 +119,15 @@ class LinkedComparison:
 			widget.gap_gutter.bind('<Configure>', lambda event, s=side: self.schedule(s), add=True)
 
 	def set_sources(self, left: str, right: str) -> None:
+		"""Set the sources.
+
+		Parameters
+		----------
+		left : str
+			Left boundary or first compared value.
+		right : str
+			Right boundary or second compared value.
+		"""
 		self.model = LineComparison(left, right)
 		self.gap_lines = tuple([gap[0] for gap in gaps] for gaps in self.model.gaps)
 		for side, widget in enumerate(self.widgets):
@@ -117,6 +144,17 @@ class LinkedComparison:
 		self.schedule(0)
 
 	def scrolled(self, side: int, first: str, last: str) -> None:
+		"""Keep the linked comparison panes aligned while scrolling.
+
+		Parameters
+		----------
+		side : int
+			Side used by this operation.
+		first : str
+			First value or interval in the operation.
+		last : str
+			Last value or interval in the operation.
+		"""
 		if self.closed: return
 		widget = self.widgets[side]
 		widget.vertical_scrollbar.set(first, last)
@@ -126,11 +164,19 @@ class LinkedComparison:
 			if not self.syncing: self.schedule(side)
 
 	def schedule(self, side: int) -> None:
+		"""Schedule deferred linked comparison work without duplicating its timer.
+
+		Parameters
+		----------
+		side : int
+			Side used by this operation.
+		"""
 		if self.closed: return
 		self.leader = side
 		if self.timer is None: self.timer = self.widgets[0].after_idle(self.update)
 
 	def update(self) -> None:
+		"""Update the linked comparison."""
 		self.timer = None
 		if self.closed: return
 		self.syncing = True
@@ -159,6 +205,13 @@ class LinkedComparison:
 		finally: self.syncing = False
 
 	def paint_gaps(self, side: int) -> None:
+		"""Paint the gaps.
+
+		Parameters
+		----------
+		side : int
+			Side used by this operation.
+		"""
 		widget = self.widgets[side]; gutter = widget.gap_gutter
 		colors = palette(widget)
 		gutter.configure(background=colors['background'])
@@ -181,6 +234,7 @@ class LinkedComparison:
 			gutter.create_polygon(38, cy-4, 44, y, 38, cy+4, fill=colors[role], outline=colors['foreground'])
 
 	def close(self) -> None:
+		"""Close the linked comparison and release its resources."""
 		self.closed = True
 		if self.timer is not None:
 			self.widgets[0].after_cancel(self.timer); self.timer = None

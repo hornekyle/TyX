@@ -15,6 +15,19 @@ from tyx.ui.dialogs.files import FileDialog
 
 @pytest.mark.parametrize('options',[{}, {'save':True}, {'directory':True}])
 def test_favorites_load_navigate_and_refresh_without_resetting_selection(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch,options: Any) -> None:
+	"""Verify favorites load navigate and refresh without resetting selection.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	options : object
+		Additional configuration options for the underlying API.
+	"""
 	data=tmp_path/'data';data.mkdir();favorite=tmp_path/'Research Δ';favorite.mkdir()
 	second=tmp_path/'More';second.mkdir()
 	monkeypatch.setenv('XDG_DATA_HOME',str(data))
@@ -37,5 +50,16 @@ def test_favorites_load_navigate_and_refresh_without_resetting_selection(app: Ap
 
 
 def test_cancel_while_places_are_loading_is_safe(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify cancel while places are loading is safe.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	monkeypatch.setenv('XDG_DATA_HOME',str(tmp_path))
 	dialog=FileDialog(app,initialdir=tmp_path);dialog.destroy();app.update()

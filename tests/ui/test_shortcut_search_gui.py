@@ -12,6 +12,13 @@ from tyx.settings.preferences import Preferences
 
 
 def test_search_names_keys_and_no_results(app: Application) -> None:
+	"""Verify search names keys and no results.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=app.show_preferences('Keyboard shortcuts')
 	assert len(dialog.shortcut_tree.get_children())==len(ACTIONS)
 	dialog.shortcut_search.set('OUTLINE')
@@ -29,6 +36,13 @@ def test_search_names_keys_and_no_results(app: Application) -> None:
 
 
 def test_filter_keeps_unsaved_edits_and_removes_hidden_selection(app: Application) -> None:
+	"""Verify filter keeps unsaved edits and removes hidden selection.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=app.show_preferences('Keyboard shortcuts')
 	dialog.shortcut_search.set('outline')
 	dialog.shortcut_tree.selection_set('outline_panel')
@@ -43,6 +57,13 @@ def test_filter_keeps_unsaved_edits_and_removes_hidden_selection(app: Applicatio
 
 
 def test_reset_defaults_refilters_assigned_keys(app: Application) -> None:
+	"""Verify reset defaults refilters assigned keys.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=app.show_preferences('Keyboard shortcuts')
 	dialog.shortcut_tree.selection_set('outline_panel')
 	dialog.shortcut_entry.set('<F7>');dialog.set_shortcut();dialog.shortcut_search.set('F7')

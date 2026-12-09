@@ -17,6 +17,18 @@ class MarkdownText(WritingText):
 	style_timer: str | None=None
 
 	def project(self, cursor: int=0) -> bool:
+		"""Project the markdown text.
+
+		Parameters
+		----------
+		cursor : int, optional
+			Parser position or token cursor used to read source.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		self.clear_image_previews()
 		document=self.app.document;change=document.last_edit
 		local=self._document is document and change is not None and change[0] is self._source and change[1] is document.text and len(change[2])==1
@@ -46,6 +58,13 @@ class MarkdownText(WritingText):
 		return local
 
 	def style_source(self, *, refresh_navigation: bool=True) -> None:
+		"""Style the source.
+
+		Parameters
+		----------
+		refresh_navigation : bool, optional
+			Whether to enable refresh navigation for this operation.
+		"""
 		if self.style_timer is not None:self.after_cancel(self.style_timer);self.style_timer=None
 		if self._destroying or self._document is not self.app.document:return
 		index=self.app.document.index
@@ -82,9 +101,11 @@ class MarkdownText(WritingText):
 		if refresh_navigation and root.active_view is self.app:root.refresh_index();root.update_reference_access()
 
 	def decorate_lists(self) -> None:
+		"""Decorate the lists."""
 		self.style_source()
 
 	def destroy(self) -> None:
+		"""Destroy the markdown text and release its resources."""
 		if self.style_timer is not None:self.after_cancel(self.style_timer);self.style_timer=None
 		if hasattr(self,'image_cache'):self.image_cache.clear()
 		super().destroy()
@@ -132,6 +153,13 @@ class MarkdownText(WritingText):
 				if result is None:
 					try:
 						def load() -> Image.Image:
+							"""Load the show image previews.
+
+							Returns
+							-------
+							Image.Image
+								Value produced by the requested operation.
+							"""
 							with Image.open(path) as image:
 								image.thumbnail((max(1,round(640*self.app.document_tab.zoom/100)),max(1,round(480*self.app.document_tab.zoom/100))))
 								return image.copy()

@@ -10,14 +10,34 @@ if TYPE_CHECKING:
 
 
 def pump(app: Application, seconds: float) -> None:
+	"""Return the pump for the formatting debounce GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	seconds : float
+		Test case seconds supplied to this regression check.
+	"""
 	end=time.monotonic()+seconds
 	while time.monotonic()<end:app.update();time.sleep(.01)
 
 
 def test_formatting_restarts_on_each_edit_and_retains_selection(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify formatting restarts on each edit and retains selection.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	set_document(app,'#let value = "before after"\n```python\nvalue = 1\n```');app.deiconify();app.update()
 	formatting=app.editor.formatting;calls=[];apply=formatting.apply
-	def record() -> None:calls.append(app.document.text);apply()
+	def record() -> None:
+		"""Record the formatting debounce GUI."""
+		calls.append(app.document.text);apply()
 	monkeypatch.setattr(formatting,'apply',record)
 	for value in 'typing':
 		position=app.document.text.index('after');app.editor.insert(app.editor.widget_index(position),value);app.update()
@@ -32,6 +52,13 @@ def test_formatting_restarts_on_each_edit_and_retains_selection(app: Application
 
 
 def test_pending_formatting_uses_latest_source_in_both_views_and_cancels_on_close(app: Application) -> None:
+	"""Verify pending formatting uses latest source in both views.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'#let value = "text"');app.deiconify();app.update();first=app.active_view
 	app.workspace.split('horizontal');second=app.active_view;app.update()
 	for value in '123':second.editor.insert(second.editor.widget_index(second.document.text.index('text')),value);app.update()
@@ -44,10 +71,34 @@ def test_pending_formatting_uses_latest_source_in_both_views_and_cancels_on_clos
 
 
 def test_argument_field_waits_through_idle_turns_before_parsing(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify argument field waits through idle turns before parsing.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui.components import arguments
 	app.set_inline_commands(['note']);set_document(app,'#note(title:"T")[Body]');app.open_component(app.document.index.components[0]);app.deiconify();app.update()
 	block=app.draft;calls=[];index=arguments.Index
-	def parse(*args: Any,**kwargs: Any) -> Any:calls.append(1);return index(*args,**kwargs)
+	def parse(*args: Any,**kwargs: Any) -> Any:
+		"""Parse the formatting debounce GUI.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
+		calls.append(1);return index(*args,**kwargs)
 	monkeypatch.setattr(arguments,'Index',parse)
 	for value in 'typing':block.arguments_text.insert('end-1c',value);app.update()
 	assert not calls
@@ -55,9 +106,20 @@ def test_argument_field_waits_through_idle_turns_before_parsing(app: Application
 
 
 def test_typing_updates_titles_only_when_the_visible_dirty_state_changes(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify typing updates titles only when the visible dirty state changes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	set_document(app,'Saved text');app.document.saved=app.document.text;app.update_tab_titles()
 	calls=[];update=app.update_tab_titles
-	def record() -> None:calls.append(1);update()
+	def record() -> None:
+		"""Record the formatting debounce GUI."""
+		calls.append(1);update()
 	monkeypatch.setattr(app,'update_tab_titles',record)
 	for value in 'typing':app.editor.insert('end-1c',value)
 	assert calls==[1] and app.document.dirty

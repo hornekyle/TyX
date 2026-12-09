@@ -17,6 +17,15 @@ from tyx.ui.menus import Menu
 
 
 def test_preview_timer_burst_scans_render_queue_once(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify preview timer burst scans render queue once.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	set_document(app,'\n'.join('#figure(caption:[])[Body]' for _ in range(30)))
 	calls=[]
 	monkeypatch.setattr(app,'queue_rendering',lambda:calls.append(1))
@@ -33,10 +42,29 @@ def test_preview_timer_burst_scans_render_queue_once(app: Application,monkeypatc
 
 
 def test_unchanged_preview_layout_avoids_path_resolution_and_request_hashing(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify unchanged preview layout avoids path resolution and request hashing.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	set_document(app,'#figure(caption:[])[Body]')
 	preview=app.editor.figure_widgets[0].lower
 	request=preview.render_request
-	def unexpected(*args: Any,**kwargs: Any) -> None:raise AssertionError('Rebuilt an unchanged preview')
+	def unexpected(*args: Any,**kwargs: Any) -> None:
+		"""Return the unexpected for the quality 228 GUI.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+		"""
+		raise AssertionError('Rebuilt an unchanged preview')
 	monkeypatch.setattr(block_preview,'Request',unexpected)
 	monkeypatch.setattr(block_preview,'working_directory',unexpected)
 	for _ in range(30):preview.refresh();preview.set_width(preview.owner.preview_width)
@@ -46,15 +74,41 @@ def test_unchanged_preview_layout_avoids_path_resolution_and_request_hashing(app
 
 
 def test_edge_hover_reuses_metrics_and_unchanged_paints(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify edge hover reuses metrics and unchanged paints.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tkinter import font
 	app.deiconify();app.update()
 	button=app.dock_host.edge_buttons['references']
-	def unexpected(*args: Any,**kwargs: Any) -> None:raise AssertionError('Recreated hover font')
+	def unexpected(*args: Any,**kwargs: Any) -> None:
+		"""Return the unexpected for the quality 228 GUI.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+		"""
+		raise AssertionError('Recreated hover font')
 	monkeypatch.setattr(font,'Font',unexpected)
 	for _ in range(30):button.highlight(True);button.highlight(False);button.draw()
 
 
 def test_delayed_cascade_survives_menu_closure_or_stale_index(app: Application) -> None:
+	"""Verify delayed cascade survives menu closure or stale index.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update()
 	menu=Menu(app);child=Menu(menu);child.add_command(label='Child')
 	menu.add_cascade(label='Nested',menu=child)
@@ -70,6 +124,13 @@ def test_delayed_cascade_survives_menu_closure_or_stale_index(app: Application) 
 
 
 def test_cascade_postcommand_destroying_submenu_does_not_use_deleted_widgets(app: Application) -> None:
+	"""Verify cascade postcommand destroying submenu does not use deleted widgets.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update()
 	menu=Menu(app);child=Menu(menu);child.add_command(label='Child')
 	menu.add_cascade(label='Nested',menu=child)

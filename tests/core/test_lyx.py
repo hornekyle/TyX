@@ -11,12 +11,35 @@ from tyx.services.lyx import read_lyx
 
 
 def native(body: str='', header: str='', counter: int=620) -> bytes:
+	"""Return the native for the LyX.
+
+	Parameters
+	----------
+	body : str, optional
+		Body content or syntax node being processed.
+	header : str, optional
+		Test case header supplied to this regression check.
+	counter : int, optional
+		Test case counter supplied to this regression check.
+
+	Returns
+	-------
+	bytes
+		The native for the LyX.
+	"""
 	return (f'#LyX fixture\n\\lyxformat {counter}\n\\begin_document\n\\begin_header\n'
 		'\\textclass article\n'+header+'\\end_header\n\\begin_body\n'+body+
 		'\\end_body\n\\end_document\n').encode('utf-8')
 
 
 def assert_spans(document: LyXDocument) -> None:
+	"""Return the assert spans for the LyX.
+
+	Parameters
+	----------
+	document : LyXDocument
+		Source document or shared document model.
+	"""
 	for node in document.root.walk():
 		assert 0<=node.start<=node.content_start<=node.content_end<=node.end<=len(document.text)
 		if node.children:
@@ -30,6 +53,13 @@ def assert_spans(document: LyXDocument) -> None:
 
 @pytest.mark.parametrize('counter',[544,620,643])
 def test_native_envelope_and_exact_paragraph_source(counter: int) -> None:
+	"""Verify native envelope and exact paragraph source.
+
+	Parameters
+	----------
+	counter : int
+		Test case counter supplied to this regression check.
+	"""
 	source=native('\\begin_layout Custom Name\nα\u2028β\nphysical continuation  \n\\end_layout\n',counter=counter)
 	document=parse_lyx(source)
 	assert document.valid and document.diagnostics==()
@@ -42,6 +72,7 @@ def test_native_envelope_and_exact_paragraph_source(counter: int) -> None:
 
 
 def test_header_and_formula_payloads_cannot_close_outer_structure() -> None:
+	"""Verify header and formula payloads cannot close outer structure."""
 	header=('\\language english\n\\language german\n\\future_property literal\\value\n'
 		'\\begin_modules\nmodule-one\nmodule-two\n\\end_modules\n'
 		'\\begin_preamble\n\\end_document\n\\begin_layout fake\n\\end_preamble\n'
@@ -62,6 +93,7 @@ def test_header_and_formula_payloads_cannot_close_outer_structure() -> None:
 
 
 def test_lists_unknown_blocks_and_nested_insets_are_preserved() -> None:
+	"""Verify lists unknown blocks and nested insets are preserved."""
 	body=('\\begin_layout Itemize\nfirst\n\\end_layout\n\\begin_deeper\n'
 		'\\begin_layout Enumerate\n\\begin_inset FutureWidget literal\n'
 		'\\begin_futureblock arg\nraw data\n\\end_futureblock\n'
@@ -75,6 +107,7 @@ def test_lists_unknown_blocks_and_nested_insets_are_preserved() -> None:
 
 
 def test_hybrid_table_cells_and_literal_angle_brackets() -> None:
+	"""Verify hybrid table cells and literal angle brackets."""
 	body=('\\begin_layout Standard\n\\begin_inset Tabular\n'
 		'<lyxtabular version="3" rows="1" columns="1">\n<features>\n<column>\n<row>\n<cell>\n'
 		'\\begin_inset Text\n\\begin_layout Plain Layout\n<row>\n</cell>\n'
@@ -89,6 +122,7 @@ def test_hybrid_table_cells_and_literal_angle_brackets() -> None:
 
 
 def test_bom_crlf_gzip_and_legacy_bytes_are_retained() -> None:
+	"""Verify bom CRLF gzip and legacy bytes are retained."""
 	source=b'\xef\xbb\xbf'+native('\\begin_layout Standard\ncaf\u00e9\n\\end_layout\n').replace(b'\n',b'\r\n')
 	compressed=gzip.compress(source)
 	plain=parse_lyx(source);packed=parse_lyx(compressed)
@@ -118,6 +152,15 @@ def test_bom_crlf_gzip_and_legacy_bytes_are_retained() -> None:
 	(native().replace(b'\\end_header',b'\\end_header\n\\begin_header\n\\end_header'),'header-envelope'),
 ])
 def test_malformed_sources_are_diagnosed_without_losing_source(source: bytes, code: str) -> None:
+	"""Verify malformed sources are diagnosed without losing source.
+
+	Parameters
+	----------
+	source : bytes
+		LyX or LaTeX source being parsed or translated.
+	code : str
+		Source code to inspect, translate or render.
+	"""
 	document=parse_lyx(source)
 	assert not document.valid and code in {d.code for d in document.diagnostics}
 	assert document.original_bytes==source
@@ -125,6 +168,7 @@ def test_malformed_sources_are_diagnosed_without_losing_source(source: bytes, co
 
 
 def test_missing_closer_recovery_and_document_order() -> None:
+	"""Verify missing closer recovery and document order."""
 	document=parse_lyx(native('\\begin_layout Standard\nfirst\n\\begin_layout Standard\nsecond\n\\end_layout\n'))
 	paragraphs=[n for n in document.root.walk() if n.kind=='layout']
 	assert len(paragraphs)==2 and not paragraphs[0].closed and paragraphs[1].closed
@@ -135,6 +179,13 @@ def test_missing_closer_recovery_and_document_order() -> None:
 
 
 def test_bounded_plain_and_gzip_loading(tmp_path: Path) -> None:
+	"""Verify bounded plain and gzip loading.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	with pytest.raises(ValueError):parse_lyx(b'',max_bytes=0)
 	with pytest.raises(LyXReadError):parse_lyx(b'12345',max_bytes=4)
 	with pytest.raises(LyXReadError):parse_lyx(gzip.compress(b'a'*10000),max_bytes=1000)
@@ -148,6 +199,7 @@ def test_bounded_plain_and_gzip_loading(tmp_path: Path) -> None:
 
 
 def test_deep_tree_is_safe_to_parse_walk_and_report() -> None:
+	"""Verify deep tree is safe to parse walk and report."""
 	source=native('\\begin_deeper\n'*1200+'\\begin_layout Standard\ntext\n\\end_layout\n'+'\\end_deeper\n'*1200)
 	document=parse_lyx(source)
 	assert document.valid
@@ -158,6 +210,7 @@ def test_deep_tree_is_safe_to_parse_walk_and_report() -> None:
 
 
 def test_seeded_malformed_marker_streams_keep_consistent_ranges() -> None:
+	"""Verify seeded malformed marker streams keep consistent ranges."""
 	rng=random.Random(52)
 	markers=['\\begin_layout Standard','\\end_layout','\\begin_inset Text','\\end_inset','\\begin_deeper','\\end_deeper','literal','\\end_body']
 	for _ in range(100):

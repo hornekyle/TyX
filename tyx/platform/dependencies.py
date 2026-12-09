@@ -32,6 +32,20 @@ PACKAGES=(('Tkinter','tkinter','',None,None),('Pillow','PIL','Pillow','10',None)
 
 
 def scan_python(python: Path, *, windows: bool | None=None) -> PythonReport:
+	"""Scan the python.
+
+	Parameters
+	----------
+	python : Path
+		Selected Python interpreter executable.
+	windows : bool | None, optional
+		Whether to enable windows for this operation.
+
+	Returns
+	-------
+	PythonReport
+		Value produced by the requested operation.
+	"""
 	script='''import importlib,json,sys
 try: from importlib import metadata
 except ImportError: metadata=None
@@ -59,6 +73,18 @@ print(json.dumps({'version':list(sys.version_info[:3]),'executable':sys.executab
 		data=json.loads(result.stdout);version=tuple(data['version']);warnings=[];packages=[]
 		if version<(3,10):warnings.append('Python 3.10 or newer is recommended; installation may not run with this interpreter.')
 		def numeric(value: str) -> tuple[int,...]:
+			"""Return the numeric for the scan python.
+
+			Parameters
+			----------
+			value : str
+				Value to validate, assign or convert.
+
+			Returns
+			-------
+			tuple[int, ...]
+				The numeric for the scan python.
+			"""
 			return tuple(int(part) for part in re.findall(r'\d+',value)[:3])
 		for row,spec in zip(data['packages'],PACKAGES):
 			name,status,detected,detail=row;minimum,maximum=spec[3:]

@@ -16,12 +16,35 @@ pytestmark=pytest.mark.skipif(not os.environ.get('DISPLAY'),reason='No Tk displa
 
 
 def fits(widget: tk.Widget,editor: WritingText) -> Any:
+	"""Return the fits for the inline width.
+
+	Parameters
+	----------
+	widget : tk.Widget
+		Widget to configure, inspect or associate with the operation.
+	editor : WritingText
+		Text editor that owns the source-to-display projection.
+
+	Returns
+	-------
+	object
+		The fits for the inline width.
+	"""
 	inset=sum(editor.winfo_pixels(editor.cget(option)) for option in ('padx','borderwidth','highlightthickness'))
 	return widget.winfo_ismapped() and widget.winfo_rootx()+widget.winfo_width()<=editor.winfo_rootx()+editor.winfo_width()-inset
 
 
 @pytest.mark.parametrize('kind',['equation','inline_equation','figure','command'])
 def test_indented_open_component_stops_at_right_boundary(app: Application,kind: str) -> None:
+	"""Verify indented open component stops at right boundary.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	kind : str
+		Category identifying the source construct or requested operation.
+	"""
 	app.deiconify();app.geometry('1100x780')
 	app.set_inline_commands(['note'])
 	definition={'equation':'$ x^2 + y^2 $','inline_equation':'$x^2$','figure':'#figure(caption:[Caption])[Body]','command':'#note(title: "Title")[Body]'}[kind]
@@ -41,6 +64,13 @@ def test_indented_open_component_stops_at_right_boundary(app: Application,kind: 
 
 
 def test_folded_blocks_refit_after_indentation_changes_without_replacing_them(app: Application) -> None:
+	"""Verify folded blocks refit after indentation changes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	source='  - #figure(caption:[A caption that wraps in the available space])[Body]'
 	set_document(app,source)
@@ -54,6 +84,13 @@ def test_folded_blocks_refit_after_indentation_changes_without_replacing_them(ap
 
 
 def test_nested_editors_fit_their_own_right_boundaries(app: Application) -> None:
+	"""Verify nested editors fit their own right boundaries.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.geometry('1250x850')
 	set_document(app,'#figure(caption:[Caption])[Text\n  - Item\n      $ x^2 $\n]')
 	app.open_component(app.document.index.figures[0].span)

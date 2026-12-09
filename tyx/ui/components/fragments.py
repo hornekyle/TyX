@@ -31,6 +31,17 @@ class FragmentSession(ComponentController):
 	"""
 
 	def __init__(self, master: tk.Misc, owner: InlineBlock, span: Span) -> None:
+		"""Initialize the fragment session.
+
+		Parameters
+		----------
+		master : tk.Misc
+			Parent Tk widget in the same Tcl interpreter.
+		owner : InlineBlock
+			Object whose resource use is registered or being updated.
+		span : Span
+			Half-open source range identifying the affected construct.
+		"""
 		self.editing = EditorController(self)
 		self.owner = owner
 		self.root_application = owner.app.root_application
@@ -54,6 +65,15 @@ class FragmentSession(ComponentController):
 		self.gutter.pack(side="left", fill="y")
 		self.auto_height = AutoFitText(self.editor, self.owner.schedule_layout)
 		def scroll(first: str, last: str) -> None:
+			"""Scroll the init.
+
+			Parameters
+			----------
+			first : str
+				First value or interval in the operation.
+			last : str
+				Last value or interval in the operation.
+			"""
 			self.auto_height.schedule()
 			self.gutter.schedule()
 		self.editor.configure(yscrollcommand=scroll)
@@ -63,17 +83,39 @@ class FragmentSession(ComponentController):
 		self.changed(0)
 
 	def toggle_source(self) -> None:
+		"""Toggle the source."""
 		self.owner.toggle_source()
 
 	@property
 	def root_path(self) -> str:
+		"""Return the root path for the fragment session.
+
+		Returns
+		-------
+		str
+			The root path for the fragment session.
+		"""
 		return self.document_tab.root_path
 
 	@property
 	def renderer(self) -> Renderer:
+		"""Return the renderer for the fragment session.
+
+		Returns
+		-------
+		Renderer
+			The renderer for the fragment session.
+		"""
 		return self.root_application.renderer
 
 	def changed(self, cursor: int=0) -> None:
+		"""Propagate fragment session changes to dependent state and views.
+
+		Parameters
+		----------
+		cursor : int, optional
+			Parser position or token cursor used to read source.
+		"""
 		fast = self.editor.project(cursor)
 		self.adjust_height()
 		if not fast: self.queue_rendering()
@@ -84,23 +126,64 @@ class FragmentSession(ComponentController):
 		self.auto_height.schedule()
 
 	def queue_rendering(self, extra: Iterable[Request]=()) -> None:
+		"""Queue the rendering.
+
+		Parameters
+		----------
+		extra : Iterable[Request], optional
+			Extra used by this operation.
+		"""
 		self.root_application.queue_rendering(extra)
 
 	def document_break_group(self) -> None:
+		"""Finish the current undo coalescing group."""
 		self.document._group = None
 
 	def undo(self) -> str:
+		"""Undo the fragment session.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return self.undo_local()
 
 	def redo(self) -> str:
+		"""Redo the fragment session.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return self.undo_local(True)
 
 	def escape(self, event: tk.Event | None=None) -> str:
+		"""Return the escape for the fragment session.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			The escape for the fragment session.
+		"""
 		if self.draft is not None:
 			return self.cancel_equation()
 		return self.owner.cancel()
 
 	def pick_reference(self) -> str:
+		"""Return the pick reference for the fragment session.
+
+		Returns
+		-------
+		str
+			The pick reference for the fragment session.
+		"""
 		self.editor.focus_set()
 		return self.root_application.pick_reference()
 

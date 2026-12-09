@@ -23,6 +23,13 @@ EXPRESSIONS=[
 
 @pytest.mark.parametrize('expression',EXPRESSIONS)
 def test_whole_expression_is_code_and_following_markup_is_not(expression: str) -> None:
+	"""Verify whole expression is code and following markup is not.
+
+	Parameters
+	----------
+	expression : str
+		Test case expression supplied to this regression check.
+	"""
 	source='Before '+expression+' After.\nFollowing paragraph.'
 	index=Index(source)
 	assert any(source[s.start:s.end]==expression for s in index.commands)
@@ -34,6 +41,13 @@ def test_whole_expression_is_code_and_following_markup_is_not(expression: str) -
 
 @pytest.mark.parametrize('expression',EXPRESSIONS)
 def test_expression_boundaries_inside_content(expression: str) -> None:
+	"""Verify expression boundaries inside content.
+
+	Parameters
+	----------
+	expression : str
+		Test case expression supplied to this regression check.
+	"""
 	source='#strong['+expression+'] Tail'
 	index=Index(source)
 	assert any(source[s.start:s.end]==expression for s in index.commands)
@@ -58,6 +72,7 @@ CODE_SOURCES=[
 
 
 def test_local_code_edits_match_fresh_parse_for_all_fields() -> None:
+	"""Verify local code edits match fresh parse for all fields."""
 	rng=random.Random(25)
 	fast=0
 	for source in CODE_SOURCES:
@@ -75,6 +90,7 @@ def test_local_code_edits_match_fresh_parse_for_all_fields() -> None:
 
 
 def test_editing_inline_command_name_does_not_leave_a_stale_code_boundary() -> None:
+	"""Verify editing inline command name does not leave a stale code boundary."""
 	document=Document('See #name followed by prose');_=document.index
 	position=document.text.index(' followed')
 	document.replace(position,position,'x')
@@ -84,6 +100,7 @@ def test_editing_inline_command_name_does_not_leave_a_stale_code_boundary() -> N
 
 
 def test_include_and_import_edits_keep_project_recollection() -> None:
+	"""Verify include and import edits keep project recollection."""
 	for source in ['#include "chapter.typ"','#import "module.typ": thing']:
 		document=Document(source);_=document.index
 		position=source.index('.typ')

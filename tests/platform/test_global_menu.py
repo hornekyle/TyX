@@ -8,6 +8,7 @@ from tyx.platform.global_menu import properties, shortcut, make_interface, BusTr
 
 
 def test_protocol_property_values_and_shortcut_labels() -> None:
+	"""Verify protocol property values and shortcut labels."""
 	assert shortcut('Ctrl+Shift+S')==[['Control','Shift','S']]
 	assert shortcut('')==[]
 	assert properties({'type':'separator'})=={'type':('s','separator'),'visible':('b',True)}
@@ -22,6 +23,7 @@ def test_protocol_property_values_and_shortcut_labels() -> None:
 
 
 def test_dbus_interface_signatures_layout_and_events() -> None:
+	"""Verify D-Bus interface signatures layout and events."""
 	pytest.importorskip('dbus_next')
 	from dbus_next import Variant,DBusError
 	transport=SimpleNamespace(snapshot=(7,{0:({},[1]),1:({'label':('s','File'),'children-display':('s','submenu')},[2]),2:({'label':('s','Save'),'enabled':('b',True)},[])}),events=queue.Queue())
@@ -38,6 +40,7 @@ def test_dbus_interface_signatures_layout_and_events() -> None:
 
 
 def test_bus_loop_shutdown_race_is_harmless() -> None:
+	"""Verify bus loop shutdown race is harmless."""
 	transport=BusTransport(1,(1,{0:({},[])}),queue.Queue())
 	loop=asyncio.new_event_loop();transport.loop=loop;loop.close()
 	transport.publish((2,{0:({},[])}));transport.stop()
@@ -45,6 +48,7 @@ def test_bus_loop_shutdown_race_is_harmless() -> None:
 
 
 def test_property_updates_keep_desktop_layout_and_action_identities() -> None:
+	"""Verify property updates keep desktop layout and action identities."""
 	pytest.importorskip('dbus_next')
 	transport=SimpleNamespace(snapshot=(1,{0:({},[1]),1:({'label':('s','Check'),'toggle-state':('i',0),'shortcut':('aas',[['Control','K']])},[])}),events=queue.Queue())
 	service=make_interface(transport);layouts=[];updates=[]

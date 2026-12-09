@@ -31,6 +31,13 @@ from tyx.ui.editor.colors import palette, text_options, color_widget
 
 class ReadOnlyMode:
 	def get(self) -> bool:
+		"""Report that folded previews use the rendered source projection.
+
+		Returns
+		-------
+		bool
+			False, since folded previews do not enable editable source mode.
+		"""
 		return False
 
 
@@ -51,17 +58,49 @@ class ReadOnlyText(WritingText):
 	folded_colors = True
 
 	def __init__(self, master: tk.Misc, session: ReadOnlyPreview, **options: Any) -> None:
+		"""Initialize the read only text.
+
+		Parameters
+		----------
+		master : tk.Misc
+			Parent Tk widget in the same Tcl interpreter.
+		session : ReadOnlyPreview
+			Shared document or editing session for this operation.
+		**options : dict, optional
+			Additional keyword options supplied to the underlying operation.
+		"""
 		super().__init__(master, session, **options)
 		self.editor_session = session.owner.editing_session
 		self.bind("<Button-1>", session.open_component)
 		self.bind("<KeyPress>", lambda e: "break")
 
 	def _proxy(self, command: str, *args: str) -> object:
+		"""Dispatch a Tk text operation through the source projection.
+
+		Parameters
+		----------
+		command : str
+			Command name, callback or source command to process.
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+
+		Returns
+		-------
+		object
+			Value produced by the requested operation.
+		"""
 		if command in ("insert", "delete", "replace"):
 			return ""
 		return super()._proxy(command, *args)
 
 	def project(self, cursor: int=0) -> None:
+		"""Project the read only text.
+
+		Parameters
+		----------
+		cursor : int, optional
+			Parser position or token cursor used to read source.
+		"""
 		self.raw("configure", "-state", "normal")
 		try:
 			super().project(cursor)
@@ -69,12 +108,48 @@ class ReadOnlyText(WritingText):
 			self.raw("configure", "-state", "disabled")
 
 	def paste(self, event: tk.Event | None=None) -> str:
+		"""Paste the read only text.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return "break"
 
 	def cut(self, event: tk.Event | None=None) -> str:
+		"""Return the cut for the read only text.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			The cut for the read only text.
+		"""
 		return "break"
 
 	def edit_at_cursor(self, event: tk.Event | None=None) -> str | None:
+		"""Edit the at cursor.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str | None
+			Result of the operation, or None when no value is available.
+		"""
 		return self.app.open_component()
 
 
@@ -99,6 +174,21 @@ class ReadOnlyPreview(ComponentController):
 	spell_readonly = True
 
 	def __init__(self, master: tk.Misc, owner: BlockPlaceholder, span: Span | None=None, literal: str | None=None, code: bool=False) -> None:
+		"""Initialize the read only preview.
+
+		Parameters
+		----------
+		master : tk.Misc
+			Parent Tk widget in the same Tcl interpreter.
+		owner : BlockPlaceholder
+			Object whose resource use is registered or being updated.
+		span : Span | None, optional
+			Half-open source range identifying the affected construct.
+		literal : str | None, optional
+			Literal content used without interpreting it as source markup.
+		code : bool, optional
+			Source code to inspect, translate or render.
+		"""
 		self.editing = EditorController(self)
 		self.owner = owner
 		self.root_application = owner.session.root_application
@@ -144,28 +234,65 @@ class ReadOnlyPreview(ComponentController):
 		self.schedule()
 
 	def refresh_gutter_font(self) -> None:
+		"""Refresh the gutter font."""
 		self.schedule()
 
 	def layout_pending(self) -> bool:
+		"""Layout the pending.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		return self.timer is not None
 
 	def invalidate_layout(self) -> None:
+		"""Invalidate the layout."""
 		self.schedule()
 
 	@property
 	def root_path(self) -> str:
+		"""Return the root path for the read only preview.
+
+		Returns
+		-------
+		str
+			The root path for the read only preview.
+		"""
 		return self.owner.session.root_path
 
 	def schedule(self, event: tk.Event | None=None) -> None:
+		"""Schedule deferred read only preview work without duplicating its timer.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.timer is None:
 			self.timer = self.editor.after_idle(self.fit)
 
 	def configured(self, event: tk.Event) -> None:
+		"""Update the read only preview after its widget geometry changes.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if event.width != self.last_width:
 			self.last_width = event.width
 			self.schedule()
 
 	def set_width(self, width: int) -> None:
+		"""Set the width.
+
+		Parameters
+		----------
+		width : int
+			Available or requested horizontal extent.
+		"""
 		if width != self.target_width:
 			self.target_width = width
 			self.container.configure(width=width)
@@ -173,6 +300,7 @@ class ReadOnlyPreview(ComponentController):
 			self.schedule()
 
 	def fit(self) -> None:
+		"""Fit the read only preview."""
 		self.timer = None
 		if not self.editor.winfo_exists():
 			return
@@ -195,18 +323,59 @@ class ReadOnlyPreview(ComponentController):
 		self.owner.schedule_resize()
 
 	def open_component(self, span: tyx.core.syntax.Span|None=None) -> str:
+		"""Open the component.
+
+		Parameters
+		----------
+		span : tyx.core.syntax.Span | None, optional
+			Half-open source range identifying the affected construct.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return self.owner.edit()
 
 	def document_break_group(self) -> None:
+		"""Finish the current undo coalescing group."""
 		pass
 
 	def undo(self) -> str:
+		"""Undo the read only preview.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return "break"
 
 	def redo(self) -> str:
+		"""Redo the read only preview.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return "break"
 
 	def make_equation(self, master: WritingText, span: tyx.core.syntax.Span) -> tk.Frame:
+		"""Make equation.
+
+		Parameters
+		----------
+		master : WritingText
+			Parent Tk widget in the same Tcl interpreter.
+		span : tyx.core.syntax.Span
+			Half-open source range identifying the affected construct.
+
+		Returns
+		-------
+		tk.Frame
+			Value produced by the requested operation.
+		"""
 		frame = tk.Frame(master)
 		color_widget(frame, background="folded_background")
 		frame.source_span = span
@@ -227,6 +396,7 @@ class ReadOnlyPreview(ComponentController):
 		return frame
 
 	def release(self) -> None:
+		"""Release the read only preview."""
 		if hasattr(self.editor, 'editor_menu'):self.editor.editor_menu.close()
 		if self.timer is not None:
 			self.editor.after_cancel(self.timer)
@@ -254,6 +424,19 @@ class BlockPlaceholder(tk.Frame):
 	"""
 
 	def __init__(self, master: tk.Misc, session: ComponentController, span: Span, block: Figure | CustomCommand) -> None:
+		"""Initialize the block placeholder.
+
+		Parameters
+		----------
+		master : tk.Misc
+			Parent Tk widget in the same Tcl interpreter.
+		session : ComponentController
+			Shared document or editing session for this operation.
+		span : Span
+			Half-open source range identifying the affected construct.
+		block : Figure | CustomCommand
+			Indexed figure or command whose content is being processed.
+		"""
 		super().__init__(master, borderwidth=0, relief="flat", highlightthickness=1, cursor="hand2")
 		color_widget(self, background="folded_background", highlightbackground="folded_border", highlightcolor="folded_border")
 		self.session, self.source_span = session, span
@@ -307,9 +490,23 @@ class BlockPlaceholder(tk.Frame):
 
 	@property
 	def render_request(self) -> tyx.services.rendering.Request|None:
+		"""Render the request.
+
+		Returns
+		-------
+		tyx.services.rendering.Request | None
+			Result of the operation, or None when no value is available.
+		"""
 		return self.lower.render_request
 
 	def update_label(self, block: Figure | CustomCommand) -> None:
+		"""Show a figure label beside its folded command indicator.
+
+		Parameters
+		----------
+		block : Figure | CustomCommand
+			Indexed figure or command whose content is being processed.
+		"""
 		if self.label_indicator is None:return
 		text=f"<{block.label.name}>" if block.label else ""
 		if self.label_indicator.cget("text")==text:return
@@ -318,10 +515,24 @@ class BlockPlaceholder(tk.Frame):
 		else:self.label_indicator.pack_forget()
 
 	def refresh_preview(self, block: tyx.core.commands.CustomCommand|tyx.core.figures.Figure|None=None) -> None:
+		"""Refresh the preview.
+
+		Parameters
+		----------
+		block : tyx.core.commands.CustomCommand | tyx.core.figures.Figure | None, optional
+			Indexed figure or command whose content is being processed.
+		"""
 		if block is not None:self.update_label(block)
 		self.lower.refresh(block, force=block is None)
 
 	def configured(self, event: tk.Event) -> None:
+		"""Update the block placeholder after its widget geometry changes.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if event.x!=self.last_x:
 			self.last_x=event.x
 			self.schedule_resize()
@@ -331,22 +542,56 @@ class BlockPlaceholder(tk.Frame):
 			self.session.invalidate_layout()
 
 	def master_configured(self, event: tk.Event) -> None:
+		"""Refit the folded block when its parent editor width changes.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if event.width != self.last_master_width:
 			self.last_master_width = event.width
 			self.schedule_resize()
 
 	def draw_divider(self, event: tk.Event | None=None) -> None:
+		"""Draw the divider.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		self.divider.coords("divider", 0, 1, self.divider.winfo_width(), 1)
 
 	def edit(self, event: tk.Event | None=None) -> str:
+		"""Edit the block placeholder.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		self.session.open_component(self.source_span)
 		return "break"
 
 	def schedule_resize(self, event: tk.Event | None=None) -> None:
+		"""Schedule the resize.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.resize_pending is None:
 			self.resize_pending = self.after_idle(self.fit_to_editor)
 
 	def fit_to_editor(self) -> None:
+		"""Fit the to editor."""
 		self.resize_pending = None
 		width = component_content_width(self.master,self)
 		if width != self.target_width:
@@ -360,6 +605,7 @@ class BlockPlaceholder(tk.Frame):
 			self.configure(width=width, height=height)
 
 	def destroy(self) -> None:
+		"""Destroy the block placeholder and release its resources."""
 		if self.resize_pending is not None:
 			self.after_cancel(self.resize_pending)
 			self.resize_pending = None

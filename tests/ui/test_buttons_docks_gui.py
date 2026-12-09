@@ -15,6 +15,13 @@ from tyx.settings.preferences import Preferences
 
 
 def test_icon_button_sizes_follow_their_icon_and_text_after_font_changes(app: Application) -> None:
+	"""Verify icon button sizes follow their icon and text after font changes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.style.theme_use('KDE Plasma')
 	frame=ttk.Frame(app);frame.pack()
 	short=IconButton(frame,text='OK');long=IconButton(frame,text='Restore all defaults')
@@ -32,6 +39,13 @@ def test_icon_button_sizes_follow_their_icon_and_text_after_font_changes(app: Ap
 
 
 def test_edge_resize_and_float_geometry_are_saved(app: Application) -> None:
+	"""Verify edge resize and float geometry are saved.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update();host=app.dock_host
 	panel=host.panels['build_output'];panel.dock('bottom');app.update()
 	for edge,delta in [('left',40),('right',-30),('bottom',-25)]:
@@ -51,6 +65,15 @@ def test_edge_resize_and_float_geometry_are_saved(app: Application) -> None:
 
 
 def test_layout_dimensions_are_restored_by_a_new_application(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify layout dimensions are restored by a new application.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui.app import Application
 	monkeypatch.setenv('TYX_CONFIG_DIR',str(tmp_path/'config'))
 	prefs=Preferences();prefs.save(docks={'references':'left','outline':'right','build_output':'floating'},dock_sizes={'left':330,'right':310,'top':150,'bottom':230},dock_geometry={'build_output':'620x290+30+40'})
@@ -68,6 +91,17 @@ def test_layout_dimensions_are_restored_by_a_new_application(tmp_path: Path,monk
 
 
 def test_preferences_footer_buttons_are_visible_at_large_interface_font(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify preferences footer buttons are visible at large interface font.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	config=tmp_path/'desktop';config.mkdir()
 	monkeypatch.setenv('XDG_CONFIG_HOME',str(config))
 	(config/'kdeglobals').write_text('[General]\nfont=Helvetica,18,-1,5,50,0\n')

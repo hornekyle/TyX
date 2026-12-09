@@ -18,6 +18,13 @@ from tyx.ui.themes.tyx import register_tyx_theme
 
 
 def test_default_identity_theme_and_icons(app: Application) -> None:
+	"""Verify default identity theme and icons.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	assert app.title() == 'Untitled.typ — TyX'
 	# Tk normalizes the capitalization of its internal class name.
 	assert app.winfo_class().casefold() == 'tyx'
@@ -34,6 +41,13 @@ def test_default_identity_theme_and_icons(app: Application) -> None:
 
 
 def test_theme_can_be_selected_persistently_and_large_controls_fit(app: Application) -> None:
+	"""Verify theme can be selected persistently and large controls fit.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	dialog = app.show_preferences('Appearance')
 	dialog.theme.set('TyX')

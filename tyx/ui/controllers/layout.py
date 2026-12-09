@@ -24,11 +24,19 @@ class MainWindowLayout:
 	"""Construct the main menus and docked workspace."""
 
 	def __init__(self, app: Application) -> None:
+		"""Initialize the main window layout.
+
+		Parameters
+		----------
+		app : Application
+			Application or editor controller that owns the operation.
+		"""
 		self.app = app
 		self.inline_command_menu: Menu | None = None
 		self.inline_command_editor: tk.Text | None = None
 
 	def setup_menu(self) -> None:
+		"""Return the setup menu for the main window layout."""
 		if hasattr(self.app,"menu_widget"): self.app.menu_widget.destroy()
 		from tyx.ui.menus import Menu, MenuBar
 		menu = self.app.menu_widget = MenuBar(self.app)
@@ -118,6 +126,13 @@ class MainWindowLayout:
 		if hasattr(self.app,'global_menu'):self.app.global_menu.set_menu(self.app.menu_widget)
 
 	def remember_inline_command_editor(self, event: tk.Event) -> None:
+		"""Remember the inline command editor.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		widget=self.app.command_focus()
 		self.inline_command_editor=widget if isinstance(widget,tk.Text) else None
 
@@ -187,6 +202,7 @@ class MainWindowLayout:
 			editor.edit_separator();editor.replace(first,last,value);editor.edit_separator()
 
 	def setup_widgets(self) -> None:
+		"""Return the setup widgets for the main window layout."""
 		from tyx.ui.workspace.toolbars import ToolbarDock
 		self.app.toolbar_dock=ToolbarDock(self.app)
 		toolbar = self.app.toolbar = ttk.Frame(self.app.toolbar_dock.bands['main'], padding=(4, 2))

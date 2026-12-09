@@ -10,10 +10,35 @@ import xml.etree.ElementTree as ET
 MAX_BOOKMARK_BYTES=2*1024*1024
 
 
-def local_name(tag: str) -> str:return tag.rsplit('}',1)[-1]
+def local_name(tag: str) -> str:
+	"""Return the local name for the kde places.
+
+	Parameters
+	----------
+	tag : str
+		Tag used by this operation.
+
+	Returns
+	-------
+	str
+		The local name for the kde places.
+	"""
+	return tag.rsplit('}',1)[-1]
 
 
 def metadata(element: ET.Element) -> dict[str, str]:
+	"""Return the metadata for the kde places.
+
+	Parameters
+	----------
+	element : ET.Element
+		Element used by this operation.
+
+	Returns
+	-------
+	dict[str, str]
+		The metadata for the kde places.
+	"""
 	result={}
 	for info in element:
 		if local_name(info.tag)=='info':

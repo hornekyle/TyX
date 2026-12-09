@@ -4,6 +4,18 @@ import unicodedata
 
 
 def _word(character: str) -> bool:
+	"""Classify a character for Unicode-aware word navigation.
+
+	Parameters
+	----------
+	character : str
+		Source character to classify or translate.
+
+	Returns
+	-------
+	bool
+		Whether the requested operation or condition succeeded.
+	"""
 	return character.isalnum() or character=='_' or unicodedata.category(character).startswith('M')
 
 

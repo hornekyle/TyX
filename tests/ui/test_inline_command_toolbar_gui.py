@@ -10,6 +10,13 @@ pytestmark=pytest.mark.skipif(not os.environ.get('DISPLAY'),reason='No Tk displa
 
 
 def test_toolbar_menu_inserts_at_cursor_and_undoes_once(app: Application) -> None:
+	"""Verify toolbar menu inserts at cursor and undoes once.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.set_inline_commands(['warning','package.note'])
 	set_document(app,'Before after');app.deiconify();app.update()
 	editor=app.editor;editor.focus_force();editor.mark_set('insert','1.7');app.update()
@@ -24,6 +31,13 @@ def test_toolbar_menu_inserts_at_cursor_and_undoes_once(app: Application) -> Non
 
 
 def test_menu_uses_current_preferences_and_handles_an_empty_list(app: Application) -> None:
+	"""Verify menu uses current preferences and handles an empty list.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update();app.editor.focus_force()
 	app.set_inline_commands(['first']);app.toolbar_buttons['Inline command'].invoke()
 	menu=app.layout_builder.inline_command_menu;assert menu.entrycget(0,'label')=='#first';menu.unpost()
@@ -36,6 +50,13 @@ def test_menu_uses_current_preferences_and_handles_an_empty_list(app: Applicatio
 
 
 def test_toolbar_inserts_in_a_staged_body_without_applying_the_parent(app: Application) -> None:
+	"""Verify toolbar inserts in a staged body without applying the parent.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.set_inline_commands(['note']);set_document(app,'#figure(caption:[Caption])[Body] <fig>')
 	app.open_component(app.document.index.figures[0].span);app.deiconify();app.update()
 	body=app.draft.body;body.editor.focus_force();body.editor.mark_set('insert','end-1c');app.update()
@@ -46,6 +67,13 @@ def test_toolbar_inserts_in_a_staged_body_without_applying_the_parent(app: Appli
 
 
 def test_toolbar_preserves_source_view_and_selection_replacement(app: Application) -> None:
+	"""Verify toolbar preserves source view and selection replacement.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.set_inline_commands(['note']);set_document(app,'replace this')
 	app.source_mode.set(True);app.toggle_source();app.deiconify();app.update()
 	editor=app.editor;editor.focus_force();editor.tag_add('sel','1.0','1.7');app.update()
@@ -56,6 +84,15 @@ def test_toolbar_preserves_source_view_and_selection_replacement(app: Applicatio
 
 @pytest.mark.parametrize('mode',['icons','text','both'])
 def test_inline_command_button_respects_toolbar_display_mode(app: Application, mode: str) -> None:
+	"""Verify inline command button respects toolbar display mode.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	mode : str
+		Selected operating or presentation mode.
+	"""
 	app.toolbar_display.set(mode);app.configure_toolbar(persist=False)
 	button=app.toolbar_buttons['Inline command']
 	assert bool(button.cget('text'))==(mode!='icons')
@@ -63,6 +100,13 @@ def test_inline_command_button_respects_toolbar_display_mode(app: Application, m
 
 
 def test_mouse_toolbar_click_inserts_into_focused_argument_field(app: Application) -> None:
+	"""Verify mouse toolbar click inserts into focused argument field.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.set_inline_commands(['note']);set_document(app,'#figure(caption:[C], supplement:[Text])[Body] <f>')
 	app.open_component(app.document.index.figures[0].span);app.deiconify();app.update()
 	editor=app.draft.arguments_text;editor.focus_force();editor.mark_set('insert','end-1c');app.update()

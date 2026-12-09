@@ -27,6 +27,15 @@ from tyx.ui.dialogs import files as file_dialogs
 class PreferencesDialog(tk.Toplevel):
 	shortcut_context = "dialog"
 	def __init__(self, app: tyx.ui.app.Application, page: str | None=None) -> None:
+		"""Initialize the preferences dialog.
+
+		Parameters
+		----------
+		app : tyx.ui.app.Application
+			Application or editor controller that owns the operation.
+		page : str | None, optional
+			Page number or page object to display or inspect.
+		"""
 		super().__init__(app)
 		from tyx.ui.themes.surfaces import register_surface
 		register_surface(self)
@@ -185,12 +194,20 @@ class PreferencesDialog(tk.Toplevel):
 		self.fit_interface()
 
 	def page_changed(self, event: tk.Event) -> None:
+		"""Handle changes to the page.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.notebook.select()==str(self.pages['Configuration Files']):self.transfer.configuration_files.refresh()
 		if self.notebook.select()==str(self.pages['Fonts']) and not self.font_scan_started:
 			self.font_scan_started=True
 			self.font_timer=self.after(1,self.scan_fonts)
 
 	def scan_fonts(self) -> None:
+		"""Scan the fonts."""
 		self.font_timer=None
 		for _ in range(8):
 			family=next(self.font_candidates,None)
@@ -229,6 +246,7 @@ class PreferencesDialog(tk.Toplevel):
 		self.shortcut_count.configure(text=f'{len(visible)} of {len(ACTIONS)} actions' if visible else 'No matching shortcuts')
 
 	def set_shortcut(self) -> None:
+		"""Set the shortcut."""
 		selection=self.shortcut_tree.selection()
 		if selection:
 			action=selection[0]; value=self.shortcut_entry.get().strip()
@@ -237,6 +255,7 @@ class PreferencesDialog(tk.Toplevel):
 			self.filter_shortcuts()
 
 	def reset_shortcuts(self) -> None:
+		"""Reset the shortcuts."""
 		from tyx.ui.shortcuts import DEFAULTS
 		self.shortcut_values=DEFAULTS.copy()
 		for action,value in self.shortcut_values.items(): self.shortcut_tree.set(action,'keys',value)
@@ -251,6 +270,7 @@ class PreferencesDialog(tk.Toplevel):
 		finally:self._fitting_interface=False
 
 	def _fit_interface(self) -> None:
+		"""Fit the interface."""
 		self.update_idletasks()
 		style=self.app.style
 		face=font.Font(root=self,font=style.lookup('TNotebook.Tab','font') or 'TkDefaultFont')
@@ -281,18 +301,35 @@ class PreferencesDialog(tk.Toplevel):
 			self.geometry(f'{max(width,self.winfo_width())}x{max(height,self.winfo_height())}')
 
 	def default_fonts(self) -> None:
+		"""Restore the default fonts in the pending preference controls."""
 		for role,values in DEFAULT_FONTS.items():
 			variables=self.font_vars[role]
 			variables['family'].set(values['family']);variables['size'].set(str(values['size']))
 			variables['bold'].set(values['weight']=='bold');variables['italic'].set(values['slant']=='italic')
 
 	def select_color(self,event: tk.Event | None=None) -> None:
+		"""Select the color.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		selection=self.color_tree.selection();role=selection[0] if selection and selection[0] in self.color_vars else None
 		self.color_entry.configure(state='normal' if role else 'disabled')
 		for button in (self.color_choose_button,self.color_default_button):button.state(['!disabled'] if role else ['disabled'])
 		if role:self.color_entry.configure(textvariable=self.color_vars[role])
 
 	def preview_colors(self,key: str, *, update_example: bool=True) -> None:
+		"""Preview the colors.
+
+		Parameters
+		----------
+		key : str
+			Key identifying the requested item or cached result.
+		update_example : bool, optional
+			Whether to refresh the color preview after the change.
+		"""
 		value=self.color_vars[key].get()
 		self.color_tree.set(key,'hex',value)
 		if valid_color(value):
@@ -306,13 +343,16 @@ class PreferencesDialog(tk.Toplevel):
 		self.color_example.update_colors(colors)
 
 	def default_color(self) -> None:
+		"""Restore the pending default for the selected editor color."""
 		selection=self.color_tree.selection()
 		if selection and selection[0] in self.color_vars:self.color_vars[selection[0]].set(DEFAULT_COLORS[selection[0]])
 
 	def default_colors(self) -> None:
+		"""Restore every editor color in the pending preference palette."""
 		for key,value in DEFAULT_COLORS.items(): self.color_vars[key].set(value)
 
 	def choose_color(self) -> None:
+		"""Choose the color."""
 		selection=self.color_tree.selection()
 		if not selection or selection[0] not in self.color_vars:return
 		key=selection[0]
@@ -321,6 +361,15 @@ class PreferencesDialog(tk.Toplevel):
 		if color:self.color_vars[key].set(color)
 
 	def choose_directory(self, variable: tk.StringVar | None=None, title: str='Build working directory') -> None:
+		"""Choose the directory.
+
+		Parameters
+		----------
+		variable : tk.StringVar | None, optional
+			Variable used by this operation.
+		title : str, optional
+			Title shown for the dialog, document or navigation item.
+		"""
 		from pathlib import Path
 		from tyx.services.build import working_directory
 		variable = self.directory if variable is None else variable
@@ -330,6 +379,18 @@ class PreferencesDialog(tk.Toplevel):
 		if value: variable.set(value)
 
 	def apply(self,close: bool=False) -> bool:
+		"""Apply the preferences dialog.
+
+		Parameters
+		----------
+		close : bool, optional
+			Whether to close the dialog after successfully applying changes.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		app = self.app
 		store_suspended=app.preferences.store.suspended
 		old_shortcuts=app.preferences.shortcuts.copy()
@@ -408,6 +469,7 @@ class PreferencesDialog(tk.Toplevel):
 		return True
 
 	def destroy(self) -> None:
+		"""Destroy the preferences dialog and release its resources."""
 		if getattr(self,'font_timer',None) is not None:self.after_cancel(self.font_timer);self.font_timer=None
 		if getattr(self, 'shortcut_search_trace', None):
 			self.shortcut_search.trace_remove('write', self.shortcut_search_trace)

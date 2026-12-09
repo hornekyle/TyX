@@ -26,6 +26,13 @@ from tyx.platform.global_menu import REGISTRAR, REGISTRAR_PATH, MENU_PATH, INTER
 def collect_tk_on_owner_thread() -> Iterator[Any]:
 	# These tests create several complete Tk applications. Reclaim their cycles
 	# on the Tk owner thread, before a subsequent bus worker can trigger GC.
+	"""Collect the Tk on owner thread.
+
+	Yields
+	------
+	object
+		Fixture value made available to the test until cleanup.
+	"""
 	gc.collect()
 	yield
 	gc.collect()
@@ -33,6 +40,20 @@ def collect_tk_on_owner_thread() -> Iterator[Any]:
 
 @pytest.fixture
 def desktop(monkeypatch: pytest.MonkeyPatch,tmp_path: Path) -> Iterator[Any]:
+	"""Return the desktop for the global menu GUI.
+
+	Parameters
+	----------
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+
+	Yields
+	------
+	object
+		The desktop for the global menu GUI.
+	"""
 	pytest.importorskip('dbus_next')
 	if not shutil.which('dbus-daemon'):pytest.skip('dbus-daemon is unavailable')
 	from dbus_next import Message,MessageType
@@ -43,7 +64,15 @@ def desktop(monkeypatch: pytest.MonkeyPatch,tmp_path: Path) -> Iterator[Any]:
 	from dbus_next.auth import AuthAnnonymous
 	import dbus_next.aio
 	class TestBus(MessageBus):
-		def __init__(self,**options: Any) -> None:super().__init__(auth=AuthAnnonymous(),**options)
+		def __init__(self,**options: Any) -> None:
+			"""Initialize the test bus.
+
+			Parameters
+			----------
+			**options : dict, optional
+				Additional keyword options supplied to the underlying operation.
+			"""
+			super().__init__(auth=AuthAnnonymous(),**options)
 	monkeypatch.setattr(dbus_next.aio,'MessageBus',TestBus)
 	config=tmp_path/'dbus.conf'
 	config.write_text('<busconfig><type>session</type><listen>tcp:host=127.0.0.1,port=0</listen><auth>ANONYMOUS</auth><allow_anonymous/><policy context="default"><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>')
@@ -52,17 +81,45 @@ def desktop(monkeypatch: pytest.MonkeyPatch,tmp_path: Path) -> Iterator[Any]:
 	state=SimpleNamespace(address=address,window=None,service=None,registrations=[],unregistered=[],errors=[])
 	loop=asyncio.new_event_loop();ready=threading.Event()
 	class Registrar(ServiceInterface):
-		def __init__(self) -> None:super().__init__(REGISTRAR)
+		def __init__(self) -> None:
+			"""Initialize the registrar."""
+			super().__init__(REGISTRAR)
 		@wire_signature(method(), window="u", path="o")
 		def RegisterWindow(self,window: int,path: str) -> None:
+			"""Register the window.
+
+			Parameters
+			----------
+			window : int
+				Test case window supplied to this regression check.
+			path : str
+				Filesystem path of the file or directory being processed.
+			"""
 			state.window=window;state.path=path;state.registrations.append((window,path))
 		@wire_signature(method(), window="u")
-		def UnregisterWindow(self,window: int) -> None:state.unregistered.append(window)
+		def UnregisterWindow(self,window: int) -> None:
+			"""Unregister the window.
+
+			Parameters
+			----------
+			window : int
+				Test case window supplied to this regression check.
+			"""
+			state.unregistered.append(window)
 	def run() -> None:
+		"""Simulate a subprocess result for the enclosing test."""
 		asyncio.set_event_loop(loop)
 		async def setup() -> None:
+			"""Return the setup for the run."""
 			state.bus=await TestBus(bus_address=address).connect()
 			def capture(msg: Any) -> None:
+				"""Capture the result or arguments produced by the tested operation.
+
+				Parameters
+				----------
+				msg : object
+					Test case msg supplied to this regression check.
+				"""
 				if msg.message_type==MessageType.METHOD_CALL and msg.interface==REGISTRAR and msg.member=='RegisterWindow':state.service=msg.sender
 			state.bus.add_message_handler(capture)
 			state.bus.export(REGISTRAR_PATH,Registrar());await state.bus.request_name(REGISTRAR)
@@ -76,6 +133,22 @@ def desktop(monkeypatch: pytest.MonkeyPatch,tmp_path: Path) -> Iterator[Any]:
 			loop.close()
 	thread=threading.Thread(target=run,daemon=True);thread.start();assert ready.wait(5) and not state.errors
 	async def call(member: Any,signature: str='',body: Any | None=None) -> Any:
+		"""Return the call for the desktop.
+
+		Parameters
+		----------
+		member : object
+			Test case member supplied to this regression check.
+		signature : str, optional
+			Metadata or type signature used to identify the value.
+		body : object | None, optional
+			Body content or syntax node being processed.
+
+		Returns
+		-------
+		object
+			The call for the desktop.
+		"""
 		return await state.bus.call(Message(destination=state.service,path=state.path,interface=INTERFACE,member=member,signature=signature,body=body or []))
 	state.submit=lambda coroutine:asyncio.run_coroutine_threadsafe(coroutine,loop)
 	state.call=lambda member,signature='',body=None:state.submit(call(member,signature,body))
@@ -85,6 +158,20 @@ def desktop(monkeypatch: pytest.MonkeyPatch,tmp_path: Path) -> Iterator[Any]:
 
 
 def result(app: Application,future: Any) -> Any:
+	"""Return the result for the global menu GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	future : object
+		Background task whose completion or result is being inspected.
+
+	Returns
+	-------
+	object
+		The result for the global menu GUI.
+	"""
 	wait_for(app,future.done,5);reply=future.result()
 	from dbus_next import MessageType
 	assert reply.message_type!=MessageType.ERROR,(reply.error_name,reply.body)
@@ -92,6 +179,20 @@ def result(app: Application,future: Any) -> Any:
 
 
 def locate(layout: Any,label: str) -> Any:
+	"""Return the locate for the global menu GUI.
+
+	Parameters
+	----------
+	layout : object
+		Test case layout supplied to this regression check.
+	label : str
+		Label identifying the item or reference target.
+
+	Returns
+	-------
+	object
+		The locate for the global menu GUI.
+	"""
 	if layout[1].get('label') and layout[1]['label'].value==label:return layout
 	for child in layout[2]:
 		found=locate(child.value,label)
@@ -99,6 +200,17 @@ def locate(layout: Any,label: str) -> Any:
 
 
 def test_real_registrar_layout_actions_state_and_service_restart(desktop: Any,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify real registrar layout actions state and service restart.
+
+	Parameters
+	----------
+	desktop : object
+		Test case desktop supplied to this regression check.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from dbus_next import Variant
 	from tyx.ui.app import Application
 	monkeypatch.setenv('TYX_CONFIG_DIR',str(tmp_path/'config'));app=Application()
@@ -149,6 +261,17 @@ def test_real_registrar_layout_actions_state_and_service_restart(desktop: Any,tm
 
 
 def test_dynamic_prepare_and_modal_action_guard(desktop: Any,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify dynamic prepare and modal action guard.
+
+	Parameters
+	----------
+	desktop : object
+		Test case desktop supplied to this regression check.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	import tkinter as tk
 	from dbus_next import Variant
 	from tyx.ui.app import Application
@@ -178,6 +301,17 @@ def test_dynamic_prepare_and_modal_action_guard(desktop: Any,tmp_path: Path,monk
 
 @pytest.mark.parametrize('missing',['bus','bindings'])
 def test_without_bus_or_bindings_local_menus_remain_available(tmp_path: Path,monkeypatch: pytest.MonkeyPatch,missing: Any) -> None:
+	"""Verify without bus or bindings local menus remain available.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	missing : object
+		Test case missing supplied to this regression check.
+	"""
 	from tyx.ui.app import Application
 	monkeypatch.setenv('TYX_CONFIG_DIR',str(tmp_path/'config'))
 	if missing=='bus':monkeypatch.delenv('DBUS_SESSION_BUS_ADDRESS',raising=False)
@@ -195,6 +329,17 @@ def test_without_bus_or_bindings_local_menus_remain_available(tmp_path: Path,mon
 
 
 def test_repeated_global_actions_keep_focus_registration_and_topology(desktop: Any,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify repeated global actions keep focus registration and topology.
+
+	Parameters
+	----------
+	desktop : object
+		Test case desktop supplied to this regression check.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	import tkinter as tk
 	from dbus_next import Variant,Message,MessageType
 	from tyx.ui.app import Application
@@ -212,7 +357,15 @@ def test_repeated_global_actions_keep_focus_registration_and_topology(desktop: A
 		_,layout=result(app,desktop.call('GetLayout','iias',[0,-1,[]]));identity=locate(layout,'New')[0]
 		before=len(desktop.registrations);signals=[]
 		async def listen() -> None:
+			"""Return the listen for the global menu GUI."""
 			def receive(msg: Any) -> None:
+				"""Return the receive for the listen.
+
+				Parameters
+				----------
+				msg : object
+					Test case msg supplied to this regression check.
+				"""
 				if msg.message_type==MessageType.SIGNAL and msg.interface==INTERFACE:signals.append(msg.member)
 			desktop.bus.add_message_handler(receive)
 			await desktop.bus.call(Message(destination='org.freedesktop.DBus',path='/org/freedesktop/DBus',interface='org.freedesktop.DBus',member='AddMatch',signature='s',body=["type='signal',interface='"+INTERFACE+"'"]))
@@ -237,6 +390,17 @@ def test_repeated_global_actions_keep_focus_registration_and_topology(desktop: A
 
 
 def test_workaround_recovers_stale_consumer_after_action_and_open(desktop: Any,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify workaround recovers stale consumer after action and open.
+
+	Parameters
+	----------
+	desktop : object
+		Test case desktop supplied to this regression check.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from dbus_next import Variant,Message,MessageType
 	from tyx.ui.app import Application
 	monkeypatch.setenv('TYX_CONFIG_DIR',str(tmp_path/'config'));app=Application()
@@ -257,11 +421,25 @@ def test_workaround_recovers_stale_consumer_after_action_and_open(desktop: Any,t
 		assert locate(fresh,'New')[0]==item
 		# One old endpoint stays valid for delayed close events; no unbounded aliases.
 		async def old_call() -> Any:
+			"""Return the old call for the global menu GUI.
+
+			Returns
+			-------
+			object
+				The old call for the global menu GUI.
+			"""
 			return await desktop.bus.call(Message(destination=desktop.service,path=original_path,interface=INTERFACE,member='GetLayout',signature='iias',body=[0,-1,[]]))
 		assert result(app,desktop.submit(old_call()))[1][0]==0
 		import time
 		# Late closing traffic for a retired path must not trigger a repair loop.
 		async def old_close() -> Any:
+			"""Return the old close for the global menu GUI.
+
+			Returns
+			-------
+			object
+				The old close for the global menu GUI.
+			"""
 			return await desktop.bus.call(Message(destination=desktop.service,path=original_path,interface=INTERFACE,member='Event',signature='isvu',body=[0,'closed',Variant('i',0),0]))
 		result(app,desktop.submit(old_close()));count=len(desktop.registrations)
 		until=time.monotonic()+.35
@@ -291,6 +469,17 @@ def test_workaround_recovers_stale_consumer_after_action_and_open(desktop: Any,t
 
 
 def test_recovery_waits_for_modal_close_and_coalesces(desktop: Any,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify recovery waits for modal close and coalesces.
+
+	Parameters
+	----------
+	desktop : object
+		Test case desktop supplied to this regression check.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	import tkinter as tk
 	import time
 	from tyx.ui.app import Application
@@ -310,6 +499,17 @@ def test_recovery_waits_for_modal_close_and_coalesces(desktop: Any,tmp_path: Pat
 
 
 def test_recovery_does_not_interrupt_an_open_desktop_menu(desktop: Any,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify recovery does not interrupt an open desktop menu.
+
+	Parameters
+	----------
+	desktop : object
+		Test case desktop supplied to this regression check.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	import time
 	from dbus_next import Variant
 	from tyx.ui.app import Application
