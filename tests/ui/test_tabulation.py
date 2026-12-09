@@ -25,10 +25,12 @@ def test_tab_width_default_validation_and_persistence(tmp_path: Path) -> None:
 	prefs=Preferences(path);assert prefs.tab_width==2
 	prefs.save(tab_width=2.5);prefs.save(mode='text')
 	assert Preferences(path).tab_width==2.5
-	before=path.read_bytes()
+	before={item.path: item.path.read_bytes() for item in prefs.configuration_files()}
 	for invalid in [0,0.25,17,True,float('nan'),float('inf'),'8']:
 		with pytest.raises(ValueError):prefs.save(tab_width=invalid)
-		assert path.read_bytes()==before
+		assert {file: file.read_bytes() for file in before}==before
+	path=tmp_path/'invalid'/'settings.json'
+	path.parent.mkdir()
 	path.write_text(json.dumps({'tab_width':0}))
 	assert Preferences(path).tab_width==2
 
@@ -63,7 +65,8 @@ def test_legacy_space_count_migrates_once(tmp_path: Path) -> None:
 	prefs=Preferences(path)
 	assert prefs.tab_width==3
 	prefs.save(mode='text')
-	assert json.loads(path.read_text())['tab_width_unit']=='em'
+	editing=next(item.path for item in prefs.configuration_files() if item.category=='Editing')
+	assert json.loads(editing.read_text())['tab_width_unit']=='em'
 	assert Preferences(path).tab_width==3
 
 

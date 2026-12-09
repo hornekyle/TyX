@@ -102,11 +102,29 @@ class InstallDialog(ModalDialog):
 		except OSError as error:self.status.configure(text='Could not open the Start-menu folder: '+str(error))
 
 	def choose_python(self) -> None:
-		"""Choose the python."""
+		"""Choose an interpreter while reporting invalid paths in the dialog."""
 		value=self.python_executable.get().strip().strip('"')
-		path=Path(value).expanduser() if value else None
-		choice=file_dialogs.askopenfilename(parent=self,title='Choose Python executable',initialdir=path.parent if path else Path.home(),initialfile=path.name if path else ('python.exe' if self.windows else 'python3'),filetypes=([('Executables','*.exe')] if self.windows else [])+[('All files','*')])
+		try:
+			path=Path(value).expanduser() if value else None
+			choice=file_dialogs.askopenfilename(parent=self,title='Choose Python executable',initialdir=path.parent if path else Path.home(),initialfile=path.name if path else ('python.exe' if self.windows else 'python3'),filetypes=([('Executables','*.exe')] if self.windows else [])+[('All files','*')])
+		except (OSError, ValueError, RuntimeError) as error:
+			self._cancel_review()
+			self.plan=None
+			self.install_button.state(['disabled'])
+			self.status.configure(text=str(error))
+			return
 		if choice:self.python_executable.set(choice)
+
+	def _cancel_review(self) -> None:
+		"""Cancel obsolete review work and invalidate its pending callbacks."""
+		if self.future is not None:
+			self.future.cancel()
+			self.future=None
+		for name in ('timer', 'scan_timer'):
+			timer=getattr(self, name)
+			if timer is not None:
+				self.after_cancel(timer)
+				setattr(self, name, None)
 
 	def schedule_scan(self) -> None:
 		"""Schedule the scan."""
@@ -121,9 +139,7 @@ class InstallDialog(ModalDialog):
 		self.phase='review'
 		self.python_entry.state(['!disabled']);self.browse_button.state(['!disabled'])
 		if hasattr(self,'settings_option'):self.settings_option.state(['!disabled'])
-		if self.scan_timer is not None:self.after_cancel(self.scan_timer);self.scan_timer=None
-		if self.future is not None:self.future.cancel()
-		if self.timer is not None:self.after_cancel(self.timer);self.timer=None
+		self._cancel_review()
 		self.plan=None;self.install_button.state(['disabled']);self.status.configure(text='Scanning; no installation files are being changed…')
 		self.review_choice=(self.python_executable.get(),self.remove_settings.get())
 		if self.uninstalling:self.future=self.pool.submit(review_uninstall,paths=self.paths,settings=self.app.preferences.path if self.remove_settings.get() else None)
@@ -203,9 +219,7 @@ class InstallDialog(ModalDialog):
 		"""Destroy the install dialog and release its resources."""
 		if self.closed:return
 		self.closed=True
-		for timer in (self.timer,self.scan_timer):
-			if timer is not None:self.after_cancel(timer)
-		self.timer=self.scan_timer=None
+		self._cancel_review()
 		self.python_executable.trace_remove('write',self.python_trace)
 		self.pool.shutdown(wait=False,cancel_futures=True)
 		super().destroy();self.python_executable=None;self.remove_settings=None

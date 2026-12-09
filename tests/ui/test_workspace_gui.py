@@ -173,7 +173,7 @@ def test_preferences_consolidate_theme_build_commands_and_panels(app: Applicatio
 	"""
 	from tyx.settings.preferences import Preferences
 	dialog=app.show_preferences()
-	assert set(dialog.pages)=={'Appearance','Editing','Colors','Fonts','Inline commands','Build','Panels','Spelling','Keyboard shortcuts'}
+	assert set(dialog.pages)=={'Appearance','Editing','Colors','Fonts','Inline commands','Build','Panels','Spelling','Keyboard shortcuts','Configuration Files'}
 	dialog.theme.set(app.detect_themes()[0])
 	dialog.toolbar.set('text');dialog.background.set('#eeddcc')
 	dialog.zoom.set('140');dialog.command.set('echo {file}');dialog.directory.set('..')

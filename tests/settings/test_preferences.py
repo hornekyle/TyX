@@ -110,3 +110,25 @@ def test_build_output_dock_migrates_legacy_settings(tmp_path: Path) -> None:
 	assert prefs.docks=={'references':'top','outline':'right','build_output':'hidden','find_replace':'hidden','archive':'hidden'}
 	prefs.save(docks={**prefs.docks,'build_output':'floating'})
 	assert Preferences(path).docks['build_output']=='floating'
+
+
+def test_invalid_saved_defaults_are_independent_between_instances(tmp_path: Path) -> None:
+	"""Keep recovered mutable defaults isolated across settings instances.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Temporary settings directory.
+	"""
+	import json
+	path = tmp_path/'preferences.json'
+	path.write_text(json.dumps({'editor_fonts': False, 'shortcuts': False, 'dock_sizes': False, 'toolbar_layout': False}))
+	first, second = Preferences(path), Preferences(path)
+	first.editor_fonts['body']['family'] = 'Changed'
+	first.shortcuts['save'] = '<F12>'
+	first.dock_sizes['outline'] = 999
+	first.toolbar_layout['main'] = {'row': 99}
+	assert second.editor_fonts['body']['family'] != 'Changed'
+	assert second.shortcuts['save'] != '<F12>'
+	assert second.dock_sizes.get('outline') != 999
+	assert second.toolbar_layout.get('main') != {'row': 99}

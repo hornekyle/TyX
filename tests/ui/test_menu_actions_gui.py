@@ -103,3 +103,19 @@ def test_checked_items_keep_icons_and_popup_pins_evicted_images(app: Application
 	for number in range(160):menu_icon(app,'#command'+str(number))
 	assert len(app.menu_icon_images)<=128 and first in app.tk.call('image','names')
 	assert popup.render_count==count
+
+
+def test_rebuilt_menus_follow_remapped_clipboard_and_source_actions(app: Application) -> None:
+	"""Keep displayed accelerators synchronized after shortcut changes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
+	keys = {'copy': '<Alt-c>', 'cut': '<Alt-x>', 'paste': '<Alt-v>', 'select_all': '<Alt-a>', 'source': '<Alt-s>'}
+	app.shortcuts.configure({**app.shortcuts.values, **keys})
+	app.setup_menu()
+	for label, action in (('Copy', 'copy'), ('Cut', 'cut'), ('Paste', 'paste'), ('Select all', 'select_all')):
+		assert app.edit_menu.entrycget(label, 'accelerator') == app.shortcuts.label(action)
+	assert app.view_menu.entrycget('Source view', 'accelerator') == app.shortcuts.label('source')

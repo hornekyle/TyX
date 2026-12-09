@@ -1,6 +1,6 @@
 """Translate structured TeX mathematics into native Unicode-first Typst."""
 from __future__ import annotations
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 import json
 import re
@@ -453,6 +453,32 @@ class _Parser(Cursor):
 				body=nested.sequence();self.expansions=nested.expansions;self.expanded_tokens=nested.expanded_tokens
 				return _Atom(body,'group')
 			return self.atom(single=single)
+		if name == 'begin':return self.environment()
+		handler = _ATOM_HANDLERS.get(name)
+		if handler is not None:return handler(self, name, token)
+		if name in symbols():
+			symbol=symbols()[name]
+			if symbol in '()[]⟨⟩⌊⌋⌈⌉√∛∜':symbol=_delimiter_code(symbol)
+			elif symbol=='.':symbol='"."'
+			return _Atom(symbol)
+		raise MathError('Unsupported TeX math command '+value+'. Original equation retained.',token.position)
+
+	def _atom_fraction(self, name: str, token: Token) -> _Atom:
+		"""Translate fractions and roots.
+
+		Parameters
+		----------
+		name : str
+			LaTeX command without its leading backslash.
+		token : Token
+			Original token used for source-position diagnostics.
+
+		Returns
+		-------
+		_Atom
+			Translated command and its math classification.
+		"""
+		value = token.value
 		if name in ('frac','dfrac','tfrac','cfrac','binom','dbinom','tbinom'):
 			if name=='cfrac' and self.peek()=='[':
 				alignment=literal(self.group('[',']')).strip()
@@ -492,6 +518,23 @@ class _Parser(Cursor):
 				body='lr('+delim(left)+' '+body+' '+delim(right)+')'
 			if style:body=('display','inline','script','sscript')[int(style)]+'('+body+')'
 			return _Atom(body)
+		raise AssertionError('Unregistered math command: '+name)
+
+	def _atom_styled(self, name: str, token: Token) -> _Atom:
+		"""Translate math fonts, text, operators and accents.
+
+		Parameters
+		----------
+		name : str
+			LaTeX command without its leading backslash.
+		token : Token
+			Original token used for source-position diagnostics.
+
+		Returns
+		-------
+		_Atom
+			Translated command and its math classification.
+		"""
 		if name in FONTS:
 			body=self.argument();styled=unicode_font(name,body)
 			if name=='mathsfit':return _Atom('italic(sans('+body+'))')
@@ -513,6 +556,23 @@ class _Parser(Cursor):
 		if name in ACCENTS:return _Atom('accent('+self.argument()+', '+_quote(ACCENTS[name])+')')
 		if name in ('overline','underline','overbrace','underbrace','overbracket','underbracket','overparen','underparen'):
 			return _Atom(name+'('+self.argument()+')',name)
+		raise AssertionError('Unregistered math command: '+name)
+
+	def _atom_decorated(self, name: str, token: Token) -> _Atom:
+		"""Translate attachments, brackets and visual decorations.
+
+		Parameters
+		----------
+		name : str
+			LaTeX command without its leading backslash.
+		token : Token
+			Original token used for source-position diagnostics.
+
+		Returns
+		-------
+		_Atom
+			Translated command and its math classification.
+		"""
 		if name in ('overset','underset','stackrel'):
 			annotation=self.argument();body=self.argument();result='attach('+body+(', b: ' if name=='underset' else ', t: ')+annotation+')'
 			return _Atom('class("relation", '+result+')' if name=='stackrel' else result)
@@ -543,6 +603,23 @@ class _Parser(Cursor):
 			if not re.fullmatch(r'(?:black|white|red|green|blue|yellow|orange|purple|gray|grey|cyan|magenta|#[0-9A-Fa-f]{6})',color):raise MathError('Unsupported math color specification.',token.position)
 			fill='rgb('+_quote(color)+')' if color.startswith('#') else 'gray' if color=='grey' else color
 			return _Atom('#text(fill: '+fill+')[$'+self.argument()+'$]')
+		raise AssertionError('Unregistered math command: '+name)
+
+	def _atom_spacing(self, name: str, token: Token) -> _Atom:
+		"""Translate explicit and named math spacing.
+
+		Parameters
+		----------
+		name : str
+			LaTeX command without its leading backslash.
+		token : Token
+			Original token used for source-position diagnostics.
+
+		Returns
+		-------
+		_Atom
+			Translated command and its math classification.
+		"""
 		if name in SPACING:return _Atom('#h('+SPACING[name]+')')
 		if name in ('hspace','kern','mkern','hskip','mskip'):
 			if name=='hspace':raw=literal(self.group())
@@ -554,6 +631,23 @@ class _Parser(Cursor):
 			if match is None:raise MathError('Unsupported TeX math spacing dimension.',token.position)
 			length=f'{float(match[1])/18:g}em' if match[2]=='mu' else match[1]+match[2]
 			return _Atom('#h('+length+')')
+		raise AssertionError('Unregistered math command: '+name)
+
+	def _atom_delimiter(self, name: str, token: Token) -> _Atom:
+		"""Translate paired and sized delimiters.
+
+		Parameters
+		----------
+		name : str
+			LaTeX command without its leading backslash.
+		token : Token
+			Original token used for source-position diagnostics.
+
+		Returns
+		-------
+		_Atom
+			Translated command and its math classification.
+		"""
 		if name=='left':
 			left=_delimiter_code(self.delimiter());body=self.sequence(frozenset(('\\right',)));self.expect('\\right');right=_delimiter_code(self.delimiter())
 			return _Atom('lr('+left+' '+body+' '+right+')')
@@ -561,12 +655,46 @@ class _Parser(Cursor):
 		if name in ('big','Big','bigg','Bigg','bigl','bigr','bigm','Bigl','Bigr','Bigm','biggl','biggr','biggm','Biggl','Biggr','Biggm'):
 			delimiter=_delimiter_code(self.delimiter());size={'big':'1.2','Big':'1.8','bigg':'2.4','Bigg':'3'}[name.rstrip('lrm')]
 			return _Atom('lr('+delimiter+', size: #'+size+'em)')
-		if name=='begin':return self.environment()
+		raise AssertionError('Unregistered math command: '+name)
+
+	def _atom_reference(self, name: str, token: Token) -> _Atom:
+		"""Translate math labels and native references.
+
+		Parameters
+		----------
+		name : str
+			LaTeX command without its leading backslash.
+		token : Token
+			Original token used for source-position diagnostics.
+
+		Returns
+		-------
+		_Atom
+			Translated command and its math classification.
+		"""
 		if name in ('label','ref','eqref','pageref'):
 			label=literal(self.group()).strip()
 			if not valid_label_name(label):raise MathError('Label cannot be represented as a Typst label.',token.position)
 			if name=='label':self.labels.append(label);return _Atom('')
 			return _Atom('#[@'+label+']')
+		raise AssertionError('Unregistered math command: '+name)
+
+	def _atom_equation_setting(self, name: str, token: Token) -> _Atom:
+		"""Consume equation settings while preserving their content rules.
+
+		Parameters
+		----------
+		name : str
+			LaTeX command without its leading backslash.
+		token : Token
+			Original token used for source-position diagnostics.
+
+		Returns
+		-------
+		_Atom
+			Translated command and its math classification.
+		"""
+		value = token.value
 		if name in ('tag','notag','nonumber'):
 			if name=='tag':
 				if self.peek()=='*':self.take()
@@ -592,6 +720,24 @@ class _Parser(Cursor):
 				elif value=='}':depth-=1
 			return _Atom('')
 		if name in ('lyxlock','lyxunlock','protect'):return _Atom('')
+		raise AssertionError('Unregistered math command: '+name)
+
+	def _atom_special(self, name: str, token: Token) -> _Atom:
+		"""Translate remaining structural and escaped math commands.
+
+		Parameters
+		----------
+		name : str
+			LaTeX command without its leading backslash.
+		token : Token
+			Original token used for source-position diagnostics.
+
+		Returns
+		-------
+		_Atom
+			Translated command and its math classification.
+		"""
+		value = token.value
 		if name in ('pmod','pod'):
 			body=self.argument();return _Atom('lr(('+('op("mod") ' if name=='pmod' else '')+body+'))')
 		if name=='substack':
@@ -605,12 +751,7 @@ class _Parser(Cursor):
 		if name in ('{','}','%','&','_','#','$'):
 			return _Atom('\\'+name if name in ('{','}') else _quote(name))
 		if name=='\\':return _Atom('\\')
-		if name in symbols():
-			symbol=symbols()[name]
-			if symbol in '()[]⟨⟩⌊⌋⌈⌉√∛∜':symbol=_delimiter_code(symbol)
-			elif symbol=='.':symbol='"."'
-			return _Atom(symbol)
-		raise MathError('Unsupported TeX math command '+value+'. Original equation retained.',token.position)
+		raise AssertionError('Unregistered math command: '+name)
 
 	def environment(self) -> _Atom:
 		"""Translate a supported LaTeX math environment.
@@ -623,58 +764,8 @@ class _Parser(Cursor):
 		name=literal(self.group()).strip();base=name.rstrip('*')
 		matrix=base in MATRIX_DELIMITERS;cases=base in ('cases','dcases','rcases','drcases')
 		if not matrix and not cases and base not in ALIGN_ENVIRONMENTS:raise self.error('Unsupported math environment '+name+'.')
-		alignment='center';vertical_rules: list[int]=[];expected_columns=0
-		if matrix and name.endswith('*') and self.peek()=='[':
-			choice=literal(self.group('[',']')).strip()
-			if choice not in ('l','c','r'):raise self.error('Unsupported matrix column alignment.')
-			alignment={'l':'left','c':'center','r':'right'}[choice]
-		if base in ('aligned','alignedat','gathered') and self.peek()=='[':
-			choice=literal(self.group('[',']')).strip()
-			if choice not in ('t','c','b'):raise self.error('Unsupported alignment position.')
-			self.notes.append(Diagnostic('info','math-layout',1,'TeX inline alignment position uses the Typst default.'))
-		if base=='array':
-			columns=literal(self.group()).strip()
-			if not re.fullmatch('[lcr| ]+',columns):raise self.error('Complex array column definitions require review.')
-			for character in columns:
-				if character=='|':vertical_rules.append(expected_columns)
-				elif character in 'lcr':expected_columns+=1
-			alignments={character for character in columns if character in 'lcr'}
-			if len(alignments)==1:alignment={'l':'left','c':'center','r':'right'}[next(iter(alignments))]
-			else:self.notes.append(Diagnostic('info','math-layout',1,'Mixed array column alignment uses native matrix centering.'))
-		if base in ('alignat','alignedat'):
-			count=literal(self.group()).strip()
-			if not count.isdigit():raise self.error('Expected an alignat column count.','malformed-math')
-		outer_labels=self.labels;outer_macros=dict(self.macros)
-		self.labels=[]
-		rows: list[list[str]]=[];metadata: list[_Row]=[];horizontal_rules: list[int]=[]
-		try:
-			while True:
-				if matrix and self.peek()=='\\hline':
-					self.take();horizontal_rules.append(len(rows));continue
-				if matrix and self.peek()=='\\end':
-					self.take();closing=literal(self.group()).strip()
-					if closing!=name:raise self.error('Mismatched math environment closing marker.','malformed-math')
-					break
-				cells=[self.sequence(frozenset(('&','\\\\','\\end')))]
-				while self.peek()=='&':self.take();cells.append(self.sequence(frozenset(('&','\\\\','\\end'))))
-				rows.append(cells);metadata.append(_Row(' & '.join(cells),tuple(self.labels)))
-				self.labels=[]
-				if self.peek()=='\\end':
-					self.take();closing=literal(self.group()).strip()
-					if closing!=name:raise self.error('Mismatched math environment closing marker.','malformed-math')
-					break
-				self.expect('\\\\')
-				if self.peek()=='*':self.take()
-				if self.peek()=='[':
-					self.group('[',']')
-					self.notes.append(Diagnostic('info','math-layout',1,'Explicit TeX row spacing omitted.'))
-				if self.peek()=='\\end':
-					self.take();closing=literal(self.group()).strip()
-					if closing!=name:raise self.error('Mismatched math environment closing marker.','malformed-math')
-					break
-		finally:
-			self.labels=outer_labels
-			self.macros=outer_macros;self.macros.update(self.global_macros)
+		alignment, vertical_rules, expected_columns = self._environment_options(name, base, matrix)
+		rows, metadata, horizontal_rules = self._environment_rows(name, matrix)
 		if matrix:
 			if not rows:raise self.error('Empty matrix requires at least one row.','malformed-math')
 			if any(row.labels for row in metadata):raise self.error('Labels inside a matrix require review.')
@@ -700,6 +791,132 @@ class _Parser(Cursor):
 			return _Atom(' \\\n'.join(row.body for row in metadata))
 		if any(row.labels for row in metadata):raise self.error('Labels inside a nested alignment require review.')
 		return _Atom('lr('+' \\\n'.join(row.body for row in metadata)+')')
+
+	def _environment_options(self, name: str, base: str, matrix: bool) -> tuple[str, list[int], int]:
+		"""Read supported alignment and column options before environment rows.
+
+		Parameters
+		----------
+		name : str
+			Full LaTeX environment name, including its optional star.
+		base : str
+			Environment name without its star.
+		matrix : bool
+			Whether the environment uses matrix column options.
+
+		Returns
+		-------
+		tuple of str, list of int and int
+			Alignment, vertical rule positions and expected column count.
+		"""
+		alignment='center';vertical_rules: list[int]=[];expected_columns=0
+		if matrix and name.endswith('*') and self.peek()=='[':
+			choice=literal(self.group('[',']')).strip()
+			if choice not in ('l','c','r'):raise self.error('Unsupported matrix column alignment.')
+			alignment={'l':'left','c':'center','r':'right'}[choice]
+		if base in ('aligned','alignedat','gathered') and self.peek()=='[':
+			choice=literal(self.group('[',']')).strip()
+			if choice not in ('t','c','b'):raise self.error('Unsupported alignment position.')
+			self.notes.append(Diagnostic('info','math-layout',1,'TeX inline alignment position uses the Typst default.'))
+		if base=='array':
+			columns=literal(self.group()).strip()
+			if not re.fullmatch('[lcr| ]+',columns):raise self.error('Complex array column definitions require review.')
+			for character in columns:
+				if character=='|':vertical_rules.append(expected_columns)
+				elif character in 'lcr':expected_columns+=1
+			alignments={character for character in columns if character in 'lcr'}
+			if len(alignments)==1:alignment={'l':'left','c':'center','r':'right'}[next(iter(alignments))]
+			else:self.notes.append(Diagnostic('info','math-layout',1,'Mixed array column alignment uses native matrix centering.'))
+		if base in ('alignat','alignedat'):
+			count=literal(self.group()).strip()
+			if not count.isdigit():raise self.error('Expected an alignat column count.','malformed-math')
+		return alignment, vertical_rules, expected_columns
+
+	def _close_environment(self, name: str) -> bool:
+		"""Consume a matching closing marker when one is present.
+
+		Parameters
+		----------
+		name : str
+			Expected environment name.
+
+		Returns
+		-------
+		bool
+			Whether a closing marker was consumed and validated.
+		"""
+		if self.peek() != '\\end':return False
+		self.take()
+		if literal(self.group()).strip() != name:
+			raise self.error('Mismatched math environment closing marker.', 'malformed-math')
+		return True
+
+	def _environment_rows(self, name: str, matrix: bool) -> tuple[list[list[str]], list[_Row], list[int]]:
+		"""Read cells and rows while restoring surrounding label/macro scope.
+
+		Parameters
+		----------
+		name : str
+			Expected closing environment name.
+		matrix : bool
+			Whether matrix rules and an empty matrix body are recognized.
+
+		Returns
+		-------
+		tuple of list, list and list of int
+			Rows, per-row metadata and horizontal rule positions.
+		"""
+		outer_labels=self.labels;outer_macros=dict(self.macros)
+		self.labels=[]
+		rows: list[list[str]]=[];metadata: list[_Row]=[];horizontal_rules: list[int]=[]
+		try:
+			while True:
+				if matrix and self.peek()=='\\hline':
+					self.take();horizontal_rules.append(len(rows));continue
+				if matrix and self._close_environment(name):break
+				cells=[self.sequence(frozenset(('&','\\\\','\\end')))]
+				while self.peek()=='&':self.take();cells.append(self.sequence(frozenset(('&','\\\\','\\end'))))
+				rows.append(cells);metadata.append(_Row(' & '.join(cells),tuple(self.labels)))
+				self.labels=[]
+				if self._close_environment(name):break
+				self.expect('\\\\')
+				if self.peek()=='*':self.take()
+				if self.peek()=='[':
+					self.group('[',']')
+					self.notes.append(Diagnostic('info','math-layout',1,'Explicit TeX row spacing omitted.'))
+				if self._close_environment(name):break
+		finally:
+			self.labels=outer_labels
+			self.macros=outer_macros;self.macros.update(self.global_macros)
+		return rows, metadata, horizontal_rules
+
+
+_ATOM_HANDLERS: dict[str, Callable[[_Parser, str, Token], _Atom]] = {}
+# Registration follows the original command-family precedence.
+for _names, _handler in (
+	(('frac', 'dfrac', 'tfrac', 'cfrac', 'binom', 'dbinom', 'tbinom',
+		'sqrt', 'root', 'genfrac'), _Parser._atom_fraction),
+	((*FONTS, 'text', 'textrm', 'textnormal', 'mbox', 'textup', 'textbf',
+		'textit', 'textsf', 'texttt', 'operatorname', 'mathop', 'mathrel',
+		'mathbin', 'mathord', 'mathopen', 'mathclose', 'mathpunct', 'mathinner',
+		*FUNCTIONS, *ACCENTS, 'overline', 'underline', 'overbrace', 'underbrace',
+		'overbracket', 'underbracket', 'overparen', 'underparen'), _Parser._atom_styled),
+	(('overset', 'underset', 'stackrel', 'prescript', 'abs', 'norm', 'bra',
+		'ket', 'braket', 'xrightarrow', 'xleftarrow', 'not', 'cancel', 'bcancel',
+		'xcancel', 'phantom', 'hphantom', 'vphantom', 'boxed', 'textcolor'), _Parser._atom_decorated),
+	((*SPACING, 'hspace', 'kern', 'mkern', 'hskip', 'mskip'), _Parser._atom_spacing),
+	(('left', 'middle', 'big', 'Big', 'bigg', 'Bigg', 'bigl', 'bigr', 'bigm',
+		'Bigl', 'Bigr', 'Bigm', 'biggl', 'biggr', 'biggm', 'Biggl', 'Biggr', 'Biggm'), _Parser._atom_delimiter),
+	(('label', 'ref', 'eqref', 'pageref'), _Parser._atom_reference),
+	(('tag', 'notag', 'nonumber', 'displaybreak', 'allowdisplaybreaks',
+		'raisetag', 'setcounter', 'addtocounter', 'setlength', 'addtolength',
+		'numberwithin', 'shoveleft', 'shoveright', 'eqno', 'leqno', 'lyxlock',
+		'lyxunlock', 'protect'), _Parser._atom_equation_setting),
+	(('pmod', 'pod', 'substack', 'limits', 'nolimits', 'displaylimits',
+		'right', 'end', '{', '}', '%', '&', '_', '#', '$', '\\'), _Parser._atom_special),
+):
+	for _name in _names:
+		_ATOM_HANDLERS.setdefault(_name, _handler)
 
 
 def translate_math(source: str, *, macros: Mapping[str,MathMacro] | None=None) -> MathTranslation:

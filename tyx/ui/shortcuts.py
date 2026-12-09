@@ -198,7 +198,7 @@ class ShortcutManager:
 		return None
 
 	def execute(self,action: str,widget: tk.Text|tkinter.ttk.Entry,event: tk.Event) -> bool:
-		"""Return the execute for the shortcut manager.
+		"""Dispatch a shortcut while preserving document and focus restrictions.
 
 		Parameters
 		----------
@@ -212,12 +212,36 @@ class ShortcutManager:
 		Returns
 		-------
 		bool
-			The execute for the shortcut manager.
+			Whether this shortcut was handled in the current context.
 		"""
 		app=self.app
 		if app.document.read_only and widget.winfo_toplevel() is app and action in ('equation','inline_equation','figure','reference','heading','table','source','find','disk_review'):return True
 		if not app.active_view.typst_commands and widget.winfo_toplevel() is app and action in ('equation','inline_equation','figure','reference','source'):return True
 		if action=='build' and not app.builds.can_build(app.active_view):return True
+		for handler in (self._execute_application, self._execute_dialog, self._execute_clipboard, self._execute_text):
+			result = handler(action, widget, event)
+			if result is not None:
+				return result
+		return False
+
+	def _execute_application(self, action: str, widget: tk.Text | tkinter.ttk.Entry, event: tk.Event) -> bool | None:
+		"""Dispatch main-window actions through the command table.
+
+		Parameters
+		----------
+		action : str
+			Configured action identifier.
+		widget : tk.Text or tkinter.ttk.Entry
+			Focused target of the keyboard action.
+		event : tk.Event
+			Keyboard event supplied to context-menu handlers.
+
+		Returns
+		-------
+		bool or None
+			Handled status, or None when this context does not own the action.
+		"""
+		app = self.app
 		commands={'split_horizontal':lambda:app.workspace.split('vertical'),'split_vertical':lambda:app.workspace.split('horizontal'),'disk_review':lambda:app.review_disk(app.active_tab),'disk_reload':lambda:app.reload_disk(app.active_tab),'menu':app.menu_widget.focus_first,'new':app.new,'new_archive':app.files.archives.new_project,'open':app.open,'save':app.save,'save_as':app.save_as,'save_all':app.save_all,
 			'close_tab':app.close_tab,'quit':app.close,'build':app.build_document,'find':app.show_find,
 			'equation':app.insert_equation,'inline_equation':lambda:app.insert_equation(False),
@@ -236,6 +260,26 @@ class ShortcutManager:
 		commands['statistics'] = app.show_statistics
 		commands['reading_level'] = app.show_reading_level
 		if action in commands:commands[action]();return True
+		return None
+
+	def _execute_dialog(self, action: str, widget: tk.Text | tkinter.ttk.Entry, event: tk.Event) -> bool | None:
+		"""Dispatch help, file-dialog and find-panel actions.
+
+		Parameters
+		----------
+		action : str
+			Configured action identifier.
+		widget : tk.Text or tkinter.ttk.Entry
+			Focused target of the keyboard action.
+		event : tk.Event
+			Keyboard event supplied to context-menu handlers.
+
+		Returns
+		-------
+		bool or None
+			Handled status, or None when this context does not own the action.
+		"""
+		app = self.app
 		if action.startswith('help_'):
 			window=widget.winfo_toplevel()
 			if action=='help_home':window.open_page('instructions.md')
@@ -259,6 +303,25 @@ class ShortcutManager:
 			if widget is not app.find_panel.tree:return False
 			app.find_panel.toggle_selected();return True
 		if action=='find_close':app.find_panel.hide();return True
+		return None
+
+	def _execute_clipboard(self, action: str, widget: tk.Text | tkinter.ttk.Entry, event: tk.Event) -> bool | None:
+		"""Apply clipboard operations to text and entry widgets.
+
+		Parameters
+		----------
+		action : str
+			Configured action identifier.
+		widget : tk.Text or tkinter.ttk.Entry
+			Focused target of the keyboard action.
+		event : tk.Event
+			Keyboard event supplied to context-menu handlers.
+
+		Returns
+		-------
+		bool or None
+			Handled status, or None when this context does not own the action.
+		"""
 		if action=='paste':paste_selection(widget);return True
 		if action in ('copy','cut'):
 			widget.event_generate({'copy':'<<Copy>>','cut':'<<Cut>>','paste':'<<Paste>>'}[action]);return True
@@ -267,6 +330,26 @@ class ShortcutManager:
 			elif isinstance(widget,tk.Text):widget.tag_add('sel','1.0','end-1c')
 			else:widget.selection_range(0,'end')
 			return True
+		return None
+
+	def _execute_text(self, action: str, widget: tk.Text | tkinter.ttk.Entry, event: tk.Event) -> bool | None:
+		"""Dispatch text navigation and embedded-component editing.
+
+		Parameters
+		----------
+		action : str
+			Configured action identifier.
+		widget : tk.Text or tkinter.ttk.Entry
+			Focused target of the keyboard action.
+		event : tk.Event
+			Keyboard event supplied to context-menu handlers.
+
+		Returns
+		-------
+		bool or None
+			Handled status, or None when this context does not own the action.
+		"""
+		app = self.app
 		if not isinstance(widget,tk.Text) and action not in ('apply_component','cancel_component'):return False
 		if action in ('indent','outdent'):indent_widget(widget,action=='outdent');return True
 		if action=='editor_context':

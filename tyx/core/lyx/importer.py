@@ -353,6 +353,11 @@ def _definition_parts(body: str) -> tuple[str,str]:
 	return body,''
 
 
+_INSET_ENVIRONMENTS = {'Note': 'note', 'Foot': 'footnote', 'Marginal': 'footnote'}
+_BODY_INSETS = frozenset(('Text', 'Argument', 'Caption', 'Tabular'))
+_LITERAL_INSETS = {'Newline': '\\\n', 'Newpage': '#pagebreak()'}
+
+
 class _Converter:
 	def __init__(self, document: LyXDocument) -> None:
 		"""Initialize the converter.
@@ -743,71 +748,19 @@ class _Converter:
 			self.findings.append(Diagnostic('warning','invalid-label',node.line,'Label or reference cannot be represented safely in Typst; retained in a comment.'))
 			return self.deferred(node,'invalid label or reference')
 		if name in ('Formula','FormulaMacro'):return self.math_results.get(id(node)) or (_comment('math',self.document.raw(node)) if id(node) not in self.math_results else '')
-		if name=='ERT':
-			python_call=parse_pythontex(_latex_source(node))
-			if python_call is not None:
-				arguments=() if python_call.session is None else (_escape(python_call.session),)
-				return self.custom(node,python_call.name,raw_python(python_call.code,block=python_call.name in BLOCK_INSETS),arguments=arguments)
-			if _latex_front_matter(_latex_source(node)):return ''
-			if id(node) in self.math_results:return self.math_results[id(node)]
-			image=self.latex_image(node)
-			return image if image is not None else self.deferred(node,'LaTeX')
-		if name=='Graphics':
-			properties=_properties(node);filename=properties.get('filename')
-			if not filename:return self.deferred(node,'image without filename')
-			options=[]
-			for dimension in ('width','height'):
-				value=properties.get(dimension,'')
-				match=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(cm|mm|in|pt|em|ex|text%|col%|page%)',value)
-				if match:
-					unit=match[2];options.append(dimension+': '+match[1]+('%' if unit.endswith('%') else unit))
-			mapped={'filename',*(option.split(':',1)[0] for option in options)}
-			extra=[]
-			for child in node.children:
-				if child.kind!='payload' or not child.value.strip():continue
-				parts=child.value.strip().split(None,1)
-				key=parts[0];value=parts[1] if len(parts)>1 else ''
-				if key not in mapped and not _discard_inset_setting(name,key,value):extra.append(child.value.strip())
-			result='#image('+json.dumps(filename,ensure_ascii=False)+(', '+', '.join(options) if options else '')+')'
-			if extra:
-				self.findings.append(Diagnostic('warning','image-options',node.line,'Unmapped image options are retained in a compact comment.'))
-				result+=_comment('image options','\n'.join(extra))
-			return result
-		if name=='External':
-			properties=_properties(node);filename=properties.get('filename','');template=properties.get('template','').casefold()
-			if filename and template=='tikz':
-				target=re.sub(r'(?i)\.(?:pgf|tikz|tex)$','.svg',filename)
-				if target!=filename:
-					self.findings.append(Diagnostic('warning','external-image-format',node.line,f'TikZ asset expects SVG companion {target!r}; the source asset was not converted or verified.'))
-					return '#image('+json.dumps(target,ensure_ascii=False)+')'+_comment('original TikZ asset',filename)
-				return '#image('+json.dumps(filename,ensure_ascii=False)+')'
-			if filename and re.search(r'(?i)\.(?:svg|png|jpe?g|gif|webp)$',filename):return '#image('+json.dumps(filename,ensure_ascii=False)+')'
-			return self.deferred(node,'unsupported external asset')
+		if name == 'ERT':return self._latex_inset(node)
+		if name == 'Graphics':return self._graphics_inset(node)
+		if name == 'External':return self._external_inset(node)
 		body=self.sequence(node)
-		if name=='Note':return '#note()[\n'+body+'\n]'
-		if name in ('Text','Argument'):return body
-		if name=='Flex':
-			python_identifier=python_name(node.value)
-			if python_identifier is not None:
-				code='\n'.join(raw_python(part,block=python_identifier in BLOCK_INSETS) if isinstance(part,str) else self.rendered[id(part)] for part in literal_parts(node))
-				if not code:code=raw_python('',block=python_identifier in BLOCK_INSETS)
-				return self.custom(node,python_identifier,code)
-			return self.custom(node,node.value,body)
-		if name in ('Foot','Marginal'):return '#footnote()[\n'+body+'\n]'
-		if name=='Caption':return body
+		environment = _INSET_ENVIRONMENTS.get(name)
+		if environment is not None:return '#'+environment+'()[\n'+body+'\n]'
+		if name in _BODY_INSETS:return body
+		if name == 'Flex':return self._flex_inset(node, body)
 		if name in ('Float','Wrap'):return self.floating_figure(node)
-		if name=='Tabular':return body
-		if name=='CommandInset':
-			if id(node) in self.extracted_float_parts:return ''
-			properties=_properties(node);command=properties.get('LatexCommand',node.value)
-			if command in ('tableofcontents','toc'):return '#outline()'
-			if command in ('includegraphics','image') and properties.get('filename'):
-				return '#image('+json.dumps(properties['filename'],ensure_ascii=False)+')'
-			return self.deferred(node,'LaTeX command '+command)
+		if name == 'CommandInset':return self._command_inset(node)
 		if name=='Quotes':return '“' if node.value.endswith('ld') else '”' if node.value.endswith('rd') else '"'
 		if name=='space':return '\u00a0' if node.value=='~' else ' '
-		if name=='Newline':return '\\\n'
-		if name=='Newpage':return '#pagebreak()'
+		if name in _LITERAL_INSETS:return _LITERAL_INSETS[name]
 		if self.structured_inset(node):
 			unmapped_properties: list[str]=[]
 			for child in node.children:
@@ -818,6 +771,129 @@ class _Converter:
 			if unmapped_properties:body=_comment('inset properties','\n'.join(unmapped_properties))+'\n'+body
 			return self.custom(node,name+(' '+node.value if node.value else ''),body)
 		return self.deferred(node,'unsupported inset '+name)
+
+	def _latex_inset(self, node: Node) -> str:
+		"""Convert embedded LaTeX, PythonTeX or an image command.
+
+		Parameters
+		----------
+		node : Node
+			Source inset to convert.
+
+		Returns
+		-------
+		str
+			Native Typst content or a source-preserving fallback.
+		"""
+		source = _latex_source(node)
+		python_call=parse_pythontex(source)
+		if python_call is not None:
+			arguments=() if python_call.session is None else (_escape(python_call.session),)
+			return self.custom(node,python_call.name,raw_python(python_call.code,block=python_call.name in BLOCK_INSETS),arguments=arguments)
+		if _latex_front_matter(source):return ''
+		if id(node) in self.math_results:return self.math_results[id(node)]
+		image=self.latex_image(node)
+		return image if image is not None else self.deferred(node,'LaTeX')
+
+	def _graphics_inset(self, node: Node) -> str:
+		"""Convert a graphics inset and retain meaningful unmapped options.
+
+		Parameters
+		----------
+		node : Node
+			Source inset to convert.
+
+		Returns
+		-------
+		str
+			Native Typst content or a source-preserving fallback.
+		"""
+		name = node.name
+		properties=_properties(node);filename=properties.get('filename')
+		if not filename:return self.deferred(node,'image without filename')
+		options=[]
+		for dimension in ('width','height'):
+			value=properties.get(dimension,'')
+			match=re.fullmatch(r'([0-9]+(?:\.[0-9]+)?)(cm|mm|in|pt|em|ex|text%|col%|page%)',value)
+			if match:
+				unit=match[2];options.append(dimension+': '+match[1]+('%' if unit.endswith('%') else unit))
+		mapped={'filename',*(option.split(':',1)[0] for option in options)}
+		extra=[]
+		for child in node.children:
+			if child.kind!='payload' or not child.value.strip():continue
+			parts=child.value.strip().split(None,1)
+			key=parts[0];value=parts[1] if len(parts)>1 else ''
+			if key not in mapped and not _discard_inset_setting(name,key,value):extra.append(child.value.strip())
+		result='#image('+json.dumps(filename,ensure_ascii=False)+(', '+', '.join(options) if options else '')+')'
+		if extra:
+			self.findings.append(Diagnostic('warning','image-options',node.line,'Unmapped image options are retained in a compact comment.'))
+			result+=_comment('image options','\n'.join(extra))
+		return result
+
+	def _external_inset(self, node: Node) -> str:
+		"""Convert a supported external image or report its fallback.
+
+		Parameters
+		----------
+		node : Node
+			Source inset to convert.
+
+		Returns
+		-------
+		str
+			Native Typst content or a source-preserving fallback.
+		"""
+		properties=_properties(node);filename=properties.get('filename','');template=properties.get('template','').casefold()
+		if filename and template=='tikz':
+			target=re.sub(r'(?i)\.(?:pgf|tikz|tex)$','.svg',filename)
+			if target!=filename:
+				self.findings.append(Diagnostic('warning','external-image-format',node.line,f'TikZ asset expects SVG companion {target!r}; the source asset was not converted or verified.'))
+				return '#image('+json.dumps(target,ensure_ascii=False)+')'+_comment('original TikZ asset',filename)
+			return '#image('+json.dumps(filename,ensure_ascii=False)+')'
+		if filename and re.search(r'(?i)\.(?:svg|png|jpe?g|gif|webp)$',filename):return '#image('+json.dumps(filename,ensure_ascii=False)+')'
+		return self.deferred(node,'unsupported external asset')
+
+	def _flex_inset(self, node: Node, body: str) -> str:
+		"""Convert custom inline environments and Python code insets.
+
+		Parameters
+		----------
+		node : Node
+			Source inset to convert.
+		body : str
+			Converted content of this inset.
+
+		Returns
+		-------
+		str
+			Native Typst content or a source-preserving fallback.
+		"""
+		python_identifier=python_name(node.value)
+		if python_identifier is not None:
+			code='\n'.join(raw_python(part,block=python_identifier in BLOCK_INSETS) if isinstance(part,str) else self.rendered[id(part)] for part in literal_parts(node))
+			if not code:code=raw_python('',block=python_identifier in BLOCK_INSETS)
+			return self.custom(node,python_identifier,code)
+		return self.custom(node,node.value,body)
+
+	def _command_inset(self, node: Node) -> str:
+		"""Convert outline or image commands with safe fallbacks.
+
+		Parameters
+		----------
+		node : Node
+			Source inset to convert.
+
+		Returns
+		-------
+		str
+			Native Typst content or a source-preserving fallback.
+		"""
+		if id(node) in self.extracted_float_parts:return ''
+		properties=_properties(node);command=properties.get('LatexCommand',node.value)
+		if command in ('tableofcontents','toc'):return '#outline()'
+		if command in ('includegraphics','image') and properties.get('filename'):
+			return '#image('+json.dumps(properties['filename'],ensure_ascii=False)+')'
+		return self.deferred(node,'LaTeX command '+command)
 
 	def table(self, node: Node) -> str:
 		"""Convert LyX table cells into header, alignment and content tuples.

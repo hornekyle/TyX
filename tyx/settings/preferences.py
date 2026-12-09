@@ -1,12 +1,13 @@
 """Small per-user application preferences, separate from document source."""
 from __future__ import annotations
 from dataclasses import replace
-from tyx.settings.schema import AppearanceSettings, EditingSettings, BuildSettings, WorkspaceSettings, SpellingSettings, SettingsSnapshot
+from tyx.settings.schema import SETTINGS_FIELDS, AppearanceSettings, EditingSettings, BuildSettings, WorkspaceSettings, SpellingSettings, SettingsSnapshot
 from tyx.settings.brackets import DEFAULT_BRACKET_PAIRS, validate_bracket_pairs
 from tyx.settings.configuration_files import ConfigurationStore, ConfigurationFile, configuration_files
 from tyx.settings.toolbars import toolbar_layout
 from tyx.settings.migrations import migrate_settings
 from tyx.settings.validation import validate_update
+from tyx.settings.fields import FIELD_RULES
 from tyx.settings.defaults import MODES, DOCK_POSITIONS, DEFAULT_DOCKS, DEFAULT_EDITOR_BACKGROUND
 from tyx.settings.recent import DEFAULT_RECENT_FILE_LIMIT, MAX_RECENT_FILE_LIMIT, validate_recent_file_limit, normalize_recent_files
 from typing import Iterable
@@ -28,10 +29,6 @@ from tyx.settings.tabs import DEFAULT_TAB_WIDTH, validate_tab_width
 from tyx.settings.colors import DEFAULT_COLORS, valid_color, validate_colors
 from tyx.settings.keybindings import validate_shortcuts, key_spec
 from tyx.settings.zoom import normalize_zoom, MIN_ZOOM, MAX_ZOOM
-
-
-DEFAULT_RECENT_FILE_LIMIT = 10
-MAX_RECENT_FILE_LIMIT = 100
 
 
 class Preferences:
@@ -78,24 +75,14 @@ class Preferences:
 		data : dict[str, object]
 			Input payload to inspect or transform.
 		"""
-		try:self.bracket_pairs=validate_bracket_pairs(data.get('bracket_pairs',DEFAULT_BRACKET_PAIRS))
-		except ValueError:self.bracket_pairs=DEFAULT_BRACKET_PAIRS
-		try:
-			width = data.get("tab_width", DEFAULT_TAB_WIDTH)
-			# Older versions stored whole space counts. Approximate two spaces per em
-			# once; future saves explicitly record the unit.
-			self.tab_width = validate_tab_width(width)
-		except ValueError: self.tab_width = DEFAULT_TAB_WIDTH
-		try: self.recent_file_limit = validate_recent_file_limit(data.get('recent_file_limit', DEFAULT_RECENT_FILE_LIMIT))
-		except ValueError: self.recent_file_limit = DEFAULT_RECENT_FILE_LIMIT
+		for name, rule in FIELD_RULES.items():
+			setattr(self, name, rule.load(data, name))
 		self.recent_files = normalize_recent_files(data.get('recent_files', []), self.recent_file_limit)
 		mode = data.get("toolbar_display")
 		self.toolbar_display = mode if mode in self.MODES else "both"
 		self.toolbar_visible = data.get("toolbar_visible", True) if isinstance(data.get("toolbar_visible", True), bool) else True
 		color = data.get("editor_background")
 		self.editor_background = color.lower() if self.valid_background(color) else self.DEFAULT_EDITOR_BACKGROUND
-		try: self.editor_fonts = validate_fonts(data.get("editor_fonts", {}))
-		except ValueError: self.editor_fonts = validate_fonts({})
 		stored_colors = data.get('editor_colors', {})
 		stored_colors = stored_colors if isinstance(stored_colors, dict) else {}
 		self.editor_colors = {key: stored_colors[key].lower() if valid_color(stored_colors.get(key)) else default for key, default in DEFAULT_COLORS.items()}
@@ -107,8 +94,6 @@ class Preferences:
 			self.inline_commands = ()
 
 		self.theme = data.get("theme", "TyX") if isinstance(data.get("theme", "TyX"), str) else "TyX"
-		try: self.render_threads = validate_render_threads(data.get('render_threads', DEFAULT_RENDER_THREADS))
-		except ValueError: self.render_threads = DEFAULT_RENDER_THREADS
 		self.build_command = data.get("build_command", "") if isinstance(data.get("build_command", ""), str) else ""
 		self.build_directory = data.get("build_directory", ".") if isinstance(data.get("build_directory", "."), str) else "."
 		# Preserve 0.20.18's preview location once; subsequent build changes are independent.
@@ -127,15 +112,6 @@ class Preferences:
 		self.default_zoom = normalize_zoom(zoom) if isinstance(zoom, (int, float)) and not isinstance(zoom, bool) else 100
 		self.spell_enabled = data.get("spell_enabled", True) is True
 		self.spell_language = data.get("spell_language", "") if isinstance(data.get("spell_language", ""), str) else ""
-		try:
-			shortcuts = data.get('shortcuts', {})
-			# Older saves wrote every default, including the previously unbound
-			# inline-math action. Upgrade that default once, respecting other uses
-			# of Ctrl+M and preserving explicit unbinding in subsequent versions.
-			self.shortcuts = validate_shortcuts(shortcuts)
-		except ValueError: self.shortcuts = validate_shortcuts({})
-		try:self.toolbar_layout=toolbar_layout(data.get('toolbar_layout',{}))
-		except ValueError:self.toolbar_layout=toolbar_layout({})
 		self.toolbars_locked=data.get('toolbars_locked',False) is True
 		positions = data.get("docks", {})
 		positions = positions if isinstance(positions, dict) else {}
@@ -147,11 +123,6 @@ class Preferences:
 			default = position if position in ('left','right','top','bottom') else self.DEFAULT_DOCKS[name]
 			if default not in ('left','right','top','bottom'):default = 'left' if name=='archive' else 'bottom'
 			self.dock_edges[name] = edges.get(name) if edges.get(name) in ('left','right','top','bottom') else default
-
-		try:self.dock_sizes = validate_sizes(data.get('dock_sizes',{}))
-		except ValueError:self.dock_sizes=validate_sizes({})
-		try:self.dock_geometry = validate_geometries(data.get('dock_geometry',{}))
-		except ValueError:self.dock_geometry={}
 
 	@classmethod
 	def defaults(cls) -> SettingsSnapshot:
@@ -265,38 +236,7 @@ class Preferences:
 			Independent typed snapshot of appearance, editing and other
 			settings.
 		"""
-		return SettingsSnapshot.from_flat({
-			'toolbar_display': self.toolbar_display,
-			'toolbar_visible': self.toolbar_visible,
-			'theme': self.theme,
-			'editor_background': self.editor_background,
-			'editor_colors': self.editor_colors,
-			'editor_fonts': self.editor_fonts,
-			'inline_commands': self.inline_commands,
-			'bracket_pairs': self.bracket_pairs,
-			'tab_width': self.tab_width,
-			'shortcuts': self.shortcuts,
-			'build_command': self.build_command,
-			'build_directory': self.build_directory,
-			'preview_root': self.preview_root,
-			'render_figures': self.render_figures,
-			'render_inline_commands': self.render_inline_commands,
-			'render_threads': self.render_threads,
-			'build_method':self.build_method,
-			'build_configurations':self.build_configurations,
-			'active_build_configuration':self.active_build_configuration,
-			'toolbar_layout':self.toolbar_layout,
-			'toolbars_locked':self.toolbars_locked,
-			'default_zoom': self.default_zoom,
-			'docks': self.docks,
-			'dock_edges': self.dock_edges,
-			'dock_sizes': self.dock_sizes,
-			'dock_geometry': self.dock_geometry,
-			'recent_file_limit': self.recent_file_limit,
-			'recent_files': self.recent_files,
-			'spell_enabled': self.spell_enabled,
-			'spell_language': self.spell_language,
-		})
+		return SettingsSnapshot.from_flat({name: getattr(self, name) for name in SETTINGS_FIELDS})
 
 	def apply(self, snapshot: SettingsSnapshot) -> None:
 		"""Validate and save a complete settings snapshot.

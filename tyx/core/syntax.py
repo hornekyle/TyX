@@ -140,7 +140,7 @@ class Index:
 		stop : int
 			Stop used by this operation.
 		top : bool
-			Upper boundary of the affected display region.
+			Whether this scan may produce top-level components.
 		"""
 		s, i = self.source, start
 		markers: list[tuple[str, int]] = []
@@ -169,77 +169,7 @@ class Index:
 				item = list_item(s,i,start,stop)
 				if item is not None: self.list_items.append(item)
 			if s[i] == "#":
-				match = IDENT.match(s, i + 1)
-				name = match.group() if match else ""
-				if match is not None and name in ('for','if','while','context','not'):
-					end = expression_end(s,i+1)
-					if end is not None and end <= stop:
-						self.commands.append(Span(i, end, 'command'))
-						self._scan_code(match.end(), end)
-						i = end
-						continue
-				if name in self.inline_commands:
-					from tyx.core.commands import command_at
-					command = command_at(s, i, self.inline_commands)
-					if command is not None and command.span.end <= stop:
-						self.custom_commands.append(command)
-						self.commands.append(Span(i, command.body.start-1, "command"))
-						self._scan_code(command.arguments.start, command.arguments.end)
-						self._scan(command.body.start, command.body.end, False)
-						if command.label:
-							self.labels.append(command.label)
-						i = command.span.end
-						continue
-				if name == "figure":
-					from tyx.core.figures import figure_at, is_table_body
-					figure = figure_at(s, i)
-					if figure is not None and figure.span.end <= stop:
-						self.figures.append(figure)
-						if top:
-							self.components.append(figure.span)
-						kind = "table" if is_table_body(s[figure.body.start:figure.body.end]) else "figure"
-						self.targets.append(Target(Span(figure.span.start, figure.span.end, kind), figure.label, kind.title() + ": " + " ".join(s[figure.caption.start:figure.caption.end].split())[:80]))
-						self.commands.append(Span(i, figure.body.start - 1, "command"))
-						self._scan(figure.caption.start, figure.caption.end, False)
-						for part in figure.argument_parts:
-							self._scan_code(part.start,part.end)
-						self._scan(figure.body.start, figure.body.end, False)
-						if figure.label:
-							self.labels.append(figure.label)
-						i = figure.span.end
-						continue
-				if name in ("let", "import", "include", "set", "show", "return"):
-					end = statement_end(s, i)
-					self.commands.append(Span(i, end, "command"))
-					if top and name in ("let", "import", "set"):
-						self.declarations.append(Span(i, end, name))
-					self._scan_code(i + 1, end)
-					i = max(i + 1, end)
-					continue
-				j = match.end() if match else i + 1
-				if not match and j<stop and s[j] not in '([{':
-					j=expression_end(s,j)
-				command_end = j
-				while j < stop:
-					if s[j]=='.' and (field:=IDENT.match(s,j+1)):
-						j=command_end=field.end()
-						continue
-					if s[j] not in '([{':break
-					from tyx.core.lexing import group_end
-					end = group_end(s,j) or stop
-					if s[j] != "[":
-						command_end = end
-					if s[j] == "[":
-						if name in ('strong','emph'):self.formatting.append(Span(j+1,end-1,name))
-						self._scan(j + 1, end - 1, False)
-					else:
-						self._scan_code(j + 1, end - 1, content_style=name if name in ('strong','emph') else None)
-					j = end
-				self.commands.append(Span(i, command_end, "command"))
-				if top and name in ("figure", "table", "math.equation"):
-					span = Span(i, j, 'equation' if name=='math.equation' else "table" if name == "table" or TABLE_FIGURE.match(s,i,j) else "figure")
-					self._target(span)
-				i = max(i + 1, j)
+				i = self._scan_command(i, stop, top)
 				continue
 			if s[i] == "$":
 				closed=math_end(s,i,stop)
@@ -277,6 +207,97 @@ class Index:
 					self._prose_ranges[-1][1]=i+1
 				else:self._prose_ranges.append([i,i+1])
 			i += 1
+
+	def _scan_command(self, i: int, stop: int, top: bool) -> int:
+		"""Index one hash expression and return its first unconsumed offset.
+
+		Parameters
+		----------
+		i : int
+			Offset of the hash introducing the expression.
+		stop : int
+			Exclusive end of the enclosing scan range.
+		top : bool
+			Whether top-level components and declarations should be recorded.
+
+		Returns
+		-------
+		int
+			Offset at which the enclosing scanner should resume.
+		"""
+		s = self.source
+		match = IDENT.match(s, i + 1)
+		name = match.group() if match else ""
+		if match is not None and name in ('for','if','while','context','not'):
+			end = expression_end(s,i+1)
+			if end is not None and end <= stop:
+				self.commands.append(Span(i, end, 'command'))
+				self._scan_code(match.end(), end)
+				i = end
+				return i
+		if name in self.inline_commands:
+			from tyx.core.commands import command_at
+			command = command_at(s, i, self.inline_commands)
+			if command is not None and command.span.end <= stop:
+				self.custom_commands.append(command)
+				self.commands.append(Span(i, command.body.start-1, "command"))
+				self._scan_code(command.arguments.start, command.arguments.end)
+				self._scan(command.body.start, command.body.end, False)
+				if command.label:
+					self.labels.append(command.label)
+				i = command.span.end
+				return i
+		if name == "figure":
+			from tyx.core.figures import figure_at, is_table_body
+			figure = figure_at(s, i)
+			if figure is not None and figure.span.end <= stop:
+				self.figures.append(figure)
+				if top:
+					self.components.append(figure.span)
+				kind = "table" if is_table_body(s[figure.body.start:figure.body.end]) else "figure"
+				self.targets.append(Target(Span(figure.span.start, figure.span.end, kind), figure.label, kind.title() + ": " + " ".join(s[figure.caption.start:figure.caption.end].split())[:80]))
+				self.commands.append(Span(i, figure.body.start - 1, "command"))
+				self._scan(figure.caption.start, figure.caption.end, False)
+				for part in figure.argument_parts:
+					self._scan_code(part.start,part.end)
+				self._scan(figure.body.start, figure.body.end, False)
+				if figure.label:
+					self.labels.append(figure.label)
+				i = figure.span.end
+				return i
+		if name in ("let", "import", "include", "set", "show", "return"):
+			end = statement_end(s, i)
+			self.commands.append(Span(i, end, "command"))
+			if top and name in ("let", "import", "set"):
+				self.declarations.append(Span(i, end, name))
+			self._scan_code(i + 1, end)
+			i = max(i + 1, end)
+			return i
+		j = match.end() if match else i + 1
+		if not match and j<stop and s[j] not in '([{':
+			j=expression_end(s,j)
+		command_end = j
+		while j < stop:
+			if s[j]=='.' and (field:=IDENT.match(s,j+1)):
+				j=command_end=field.end()
+				continue
+			if s[j] not in '([{':break
+			from tyx.core.lexing import group_end
+			end = group_end(s,j) or stop
+			if s[j] != "[":
+				command_end = end
+			if s[j] == "[":
+				if name in ('strong','emph'):self.formatting.append(Span(j+1,end-1,name))
+				self._scan(j + 1, end - 1, False)
+			else:
+				self._scan_code(j + 1, end - 1, content_style=name if name in ('strong','emph') else None)
+			j = end
+		self.commands.append(Span(i, command_end, "command"))
+		if top and name in ("figure", "table", "math.equation"):
+			span = Span(i, j, 'equation' if name=='math.equation' else "table" if name == "table" or TABLE_FIGURE.match(s,i,j) else "figure")
+			self._target(span)
+		i = max(i + 1, j)
+		return i
 
 	def _scan_code(self, start: int, stop: int, references: bool=True, content_style: str | None=None) -> None:
 		"""Scan a Typst code region while respecting protected literals.
