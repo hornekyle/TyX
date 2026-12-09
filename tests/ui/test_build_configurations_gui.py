@@ -14,6 +14,13 @@ if TYPE_CHECKING:
 
 
 def test_toolbar_and_menu_share_persistent_configuration_selection(app: Application) -> None:
+	"""Verify toolbar and menu share persistent configuration selection.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	profiles={'Draft':dict(BUILD_DEFAULTS,build_command='echo draft'),'Native':dict(BUILD_DEFAULTS,build_method='typst',render_threads=2,render_figures=False)}
 	app.preferences.save(build_configurations=profiles,active_build_configuration='Draft');app.builds.refresh_configurations()
 	selector=app.builds.selector;menu=app.builds.configuration_menu
@@ -28,6 +35,15 @@ def test_toolbar_and_menu_share_persistent_configuration_selection(app: Applicat
 
 
 def test_preferences_copy_rename_apply_and_cancel_keep_all_settings(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify preferences copy rename apply and cancel keep all settings.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	dialog=app.show_preferences('Build');editor=dialog.build_profiles
 	dialog.command.set('echo custom');dialog.directory.set('../build');dialog.preview_root.set('..');dialog.render_figures.set(False);dialog.render_inline_commands.set(False);dialog.render_threads.set('2')
 	monkeypatch.setattr('tyx.ui.dialogs.build_profiles.simpledialog.askstring',lambda *args,**kwargs:'Copied')
@@ -47,11 +63,27 @@ def test_preferences_copy_rename_apply_and_cancel_keep_all_settings(app: Applica
 
 
 def native_profile(app: Application) -> None:
+	"""Return the native profile for the build configurations GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.preferences.save(build_configurations={'Native':dict(BUILD_DEFAULTS,build_method='typst',preview_root='missing-root',build_directory='missing-directory')},active_build_configuration='Native')
 	app.builds.refresh_configurations()
 
 
 def test_native_archive_build_saves_changes_opens_pdf_and_reuses_tab(app: Application,tmp_path: Path) -> None:
+	"""Verify native archive build saves changes opens PDF and reuses tab.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'source.typz';make_archive(path);app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive
 	tab=app.files.archives.open_member(project,'shared.typ');tab.editor.insert('end-1c','\nNative archive edit');app.update();native_profile(app)
@@ -72,6 +104,15 @@ def test_native_archive_build_saves_changes_opens_pdf_and_reuses_tab(app: Applic
 
 
 def test_archive_rebuild_refreshes_visible_pdf_without_switching_panes(app: Application,tmp_path: Path) -> None:
+	"""Verify archive rebuild refreshes visible PDF without switching panes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'source.typz';make_archive(path);app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);source=app.active_tab;native_profile(app)
 	app.build_document();wait_for(app,lambda:not app.builds.native.busy and app.active_tab.session.file_type=='pdf')
@@ -90,6 +131,15 @@ def test_archive_rebuild_refreshes_visible_pdf_without_switching_panes(app: Appl
 
 
 def test_native_build_is_independent_of_archive_tab_lifetime(app: Application,tmp_path: Path) -> None:
+	"""Verify native build is independent of archive tab lifetime.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'source.typz';make_archive(path);app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive;native_profile(app)
 	app.build_document();assert app.builds.native.busy
@@ -99,6 +149,15 @@ def test_native_build_is_independent_of_archive_tab_lifetime(app: Application,tm
 
 
 def test_native_failure_keeps_previous_pdf_and_reports_error(app: Application,tmp_path: Path) -> None:
+	"""Verify native failure keeps previous PDF and reports error.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'source.typz';make_archive(path);app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);main=app.active_tab;native_profile(app)
 	app.build_document();wait_for(app,lambda:not app.builds.native.busy and app.active_tab.session.file_type=='pdf')

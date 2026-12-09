@@ -12,6 +12,13 @@ from tyx.settings.preferences import Preferences
 
 
 def test_rendering_defaults_and_independent_persistence(tmp_path: Path) -> None:
+	"""Verify rendering defaults and independent persistence.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'preferences.json';prefs=Preferences(path)
 	assert prefs.render_figures and prefs.render_inline_commands
 	prefs.save(render_figures=False)
@@ -26,6 +33,13 @@ def test_rendering_defaults_and_independent_persistence(tmp_path: Path) -> None:
 
 
 def test_invalid_rendering_settings_do_not_overwrite_preferences(tmp_path: Path) -> None:
+	"""Verify invalid rendering settings do not overwrite preferences.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'preferences.json'
 	path.write_text(json.dumps(dict(render_figures='false',render_inline_commands=0)))
 	prefs=Preferences(path)

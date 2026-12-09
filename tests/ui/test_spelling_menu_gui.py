@@ -16,6 +16,18 @@ from tyx.ui.editor.spell_overlay import MarkedWord
 
 
 def popup(app: Application) -> Any:
+	"""Popup the spelling menu GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+
+	Returns
+	-------
+	object
+		Fixture or simulated result consumed by the test.
+	"""
 	app.deiconify();app.spell_enabled.set(True);app.spell_language='en_US'
 	set_document(app,'mispellled word')
 	editor=app.editor;overlay=editor.spelling
@@ -58,6 +70,13 @@ def native_click(x: int,y: int) -> None:
 
 
 def test_clicking_outside_spelling_menu_dismisses_it(app: Application) -> None:
+	"""Verify clicking outside spelling menu dismisses it.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	menu=popup(app)
 	assert app.grab_current() is menu.surface
 	native_click(menu.winfo_rootx()+menu.winfo_width()+30,menu.winfo_rooty()+10)
@@ -68,12 +87,26 @@ def test_clicking_outside_spelling_menu_dismisses_it(app: Application) -> None:
 
 
 def test_escape_dismisses_spelling_menu_and_releases_grab(app: Application) -> None:
+	"""Verify escape dismisses spelling menu and releases grab.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	menu=popup(app)
 	menu.event_generate('<KeyPress-Escape>');app.update()
 	assert not menu.winfo_ismapped() and app.grab_current() is None
 
 
 def test_selecting_correction_dismisses_menu_and_edits_word(app: Application) -> None:
+	"""Verify selecting correction dismisses menu and edits word.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	menu=popup(app)
 	native_click(menu.winfo_rootx()+20,menu.winfo_rooty()+menu.yposition(0)+7)
 	wait_for(app,lambda:app.document.text=='misspelled word')

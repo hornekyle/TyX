@@ -11,9 +11,41 @@ from tests.ui.test_gui import app,set_document,wait_for,pytestmark
 
 
 def setup_spelling(app: Application,monkeypatch: pytest.MonkeyPatch,source: str) -> Any:
+	"""Return the setup spelling for the changed words GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	source : str
+		Source text or source resource consumed by the operation.
+
+	Returns
+	-------
+	object
+		The setup spelling for the changed words GUI.
+	"""
 	app.deiconify();app.spell_language='en_US'
 	batches=[]
 	def check(language: str,words: Iterable[str],cancel: Any | None=None) -> Any:
+		"""Check the condition required by the enclosing regression case.
+
+		Parameters
+		----------
+		language : str
+			Language or dictionary identifier for the requested operation.
+		words : Iterable[str]
+			Test case words supplied to this regression check.
+		cancel : object | None, optional
+			Test case cancel supplied to this regression check.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		batches.append(list(words))
 		return {word:['fixed'] for word in words if word.startswith('typo')}
 	monkeypatch.setattr(app.spell_service,'check',check)
@@ -24,10 +56,28 @@ def setup_spelling(app: Application,monkeypatch: pytest.MonkeyPatch,source: str)
 
 
 def finish(app: Application,overlay: Any) -> None:
+	"""Finish the changed words GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	overlay : object
+		Test case overlay supplied to this regression check.
+	"""
 	wait_for(app,lambda:overlay.pending_ranges==[] and overlay.future is None)
 
 
 def test_new_word_keeps_same_line_mistakes_and_never_rechecks_neighbors(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify new word keeps same line mistakes and never rechecks neighbors.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	overlay,batches=setup_spelling(app,monkeypatch,'typoFirst correct typoLast')
 	wait_for(app,lambda:len(overlay.canvases)==2)
 	records=dict(overlay.records);drawings=dict(overlay.drawings)
@@ -41,6 +91,15 @@ def test_new_word_keeps_same_line_mistakes_and_never_rechecks_neighbors(app: App
 
 
 def test_delete_whole_word_keeps_adjacent_squiggle_and_cleans_deleted_marks(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify delete whole word keeps adjacent squiggle and cleans deleted marks.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	overlay,batches=setup_spelling(app,monkeypatch,'typoGone typoStay')
 	record=next(record for record in overlay.records.values() if record.word=='typoStay')
 	app.editor.delete('1.0','1.9');finish(app,overlay)
@@ -50,6 +109,15 @@ def test_delete_whole_word_keeps_adjacent_squiggle_and_cleans_deleted_marks(app:
 
 
 def test_splitting_joining_and_accumulated_keystrokes_check_only_changed_words(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify splitting joining.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	overlay,batches=setup_spelling(app,monkeypatch,'before joined after')
 	app.editor.insert('1.9',' ');finish(app,overlay)
 	assert batches[-1]==['jo','ined']
@@ -60,6 +128,15 @@ def test_splitting_joining_and_accumulated_keystrokes_check_only_changed_words(a
 
 
 def test_new_url_removes_old_squiggle_and_prefix_removal_checks_newly_eligible_words(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify new URL removes old squiggle.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	overlay,batches=setup_spelling(app,monkeypatch,'keep typoDomain.com after')
 	assert len(overlay.mistakes)==1
 	app.editor.insert('1.5','www.');finish(app,overlay)
@@ -70,6 +147,15 @@ def test_new_url_removes_old_squiggle_and_prefix_removal_checks_newly_eligible_w
 
 
 def test_whole_word_replacement_releases_old_marks(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify whole word replacement releases old marks.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	overlay,batches=setup_spelling(app,monkeypatch,'typoOld typoNeighbor')
 	neighbor=next(record for record in overlay.records.values() if record.word=='typoNeighbor')
 	app.editor.replace('1.0','1.7','typoNew');finish(app,overlay)
@@ -82,6 +168,15 @@ def test_whole_word_replacement_releases_old_marks(app: Application,monkeypatch:
 
 
 def test_random_edits_match_fresh_spelling_without_orphaned_records(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify random edits match fresh spelling without orphaned records.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	import random
 	from tyx.core.prose import prose_words
 	app.deiconify();app.spell_language='en_US'

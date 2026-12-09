@@ -18,6 +18,7 @@ from tyx.ui.editor.colors import DEFAULT_COLORS
 
 
 def test_gap_positions_for_insert_delete_replace_and_final_newline() -> None:
+	"""Verify gap positions for insert delete replace and final newline."""
 	model = LineComparison('a\nlocal\nb\n', 'a\nremote\nextra\nb\n')
 	assert model.gaps == ([(3, 2, 'merge_disk_background')], [(4, 1, 'merge_editor_background')])
 	assert LineComparison('', 'added\n').gaps == ([(1, 1, 'merge_disk_background')], [])
@@ -27,6 +28,7 @@ def test_gap_positions_for_insert_delete_replace_and_final_newline() -> None:
 
 
 def test_anchor_uses_nearest_visible_common_line_in_either_direction() -> None:
+	"""Verify anchor uses nearest visible common line in either direction."""
 	common = ''.join(f'line {n}\n' for n in range(100))
 	left = common + 'mine\n'*60 + common
 	right = common + 'disk\n'*10 + common
@@ -41,6 +43,13 @@ def test_anchor_uses_nearest_visible_common_line_in_either_direction() -> None:
 
 
 def test_new_default_accents_and_custom_colors_persist(tmp_path: Path) -> None:
+	"""Verify new default accents and custom colors persist.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	assert len(SEQUENCE) == 10 and DEFAULT_COLORS['labels'] == TAB10['purple']
 	prefs = Preferences(tmp_path/'prefs.json')
 	assert prefs.editor_colors['raw_inline'] == TAB10['blue']
@@ -54,6 +63,13 @@ def test_new_default_accents_and_custom_colors_persist(tmp_path: Path) -> None:
 
 
 def test_ctrl_m_upgrade_preserves_custom_bindings_and_explicit_new_unbinding(tmp_path: Path) -> None:
+	"""Verify ctrl m upgrade preserves custom bindings and explicit new unbinding.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path = tmp_path/'prefs.json'
 	path.write_text(json.dumps({'shortcuts':{'inline_equation':''}}))
 	prefs = Preferences(path)

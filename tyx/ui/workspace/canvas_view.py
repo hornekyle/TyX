@@ -8,9 +8,35 @@ from tyx.ui.workspace.view import DocumentView
 
 class CanvasPane(Protocol):
 	canvas: tk.Canvas
-	def pack(self, **options: object) -> None: ...
-	def create_controls(self, toolbar: ttk.Frame) -> None: ...
-	def set_zoom(self, percent: float, *, defer: bool=False) -> None: ...
+	def pack(self, **options: object) -> None:
+		"""Pack the canvas pane.
+
+		Parameters
+		----------
+		**options : dict, optional
+			Additional keyword options supplied to the underlying operation.
+		"""
+		...
+	def create_controls(self, toolbar: ttk.Frame) -> None:
+		"""Create the controls.
+
+		Parameters
+		----------
+		toolbar : ttk.Frame
+			Toolbar used by this operation.
+		"""
+		...
+	def set_zoom(self, percent: float, *, defer: bool=False) -> None:
+		"""Set the zoom.
+
+		Parameters
+		----------
+		percent : float
+			Percent used by this operation.
+		defer : bool, optional
+			Whether to enable defer for this operation.
+		"""
+		...
 
 
 class CanvasView(DocumentView):

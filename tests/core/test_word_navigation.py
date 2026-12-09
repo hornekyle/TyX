@@ -14,4 +14,17 @@ from tyx.core.word_navigation import word_offset
 	('',0,-1,0),('',0,1,0),('alpha',0,-1,0),('alpha',5,1,5),
 ])
 def test_word_offsets(source: str, position: int, direction: int, expected: int) -> None:
+	"""Verify word offsets.
+
+	Parameters
+	----------
+	source : str
+		Source text or source resource consumed by the operation.
+	position : int
+		Position at which the operation applies.
+	direction : int
+		Direction of traversal, movement or replay.
+	expected : int
+		Test case expected supplied to this regression check.
+	"""
 	assert word_offset(source,position,direction)==expected

@@ -17,6 +17,13 @@ if TYPE_CHECKING:
 
 class SettingsTransfer:
 	def __init__(self, dialog: PreferencesDialog) -> None:
+		"""Initialize the settings transfer.
+
+		Parameters
+		----------
+		dialog : PreferencesDialog
+			Dialog used by this operation.
+		"""
 		self.dialog=dialog;self.workspace=None
 		row=dialog.pages['Configuration Files']
 		IconButton(row,text='Export settings…',icon_action='save',command=self.export_settings).grid(row=0,column=0,sticky='w',padx=(0,6))
@@ -29,6 +36,7 @@ class SettingsTransfer:
 		IconButton(colors,text='Import color scheme…',icon_action='open',command=self.import_colors).grid(row=2,column=1,sticky='ew',pady=(10,0))
 
 	def reset_settings(self) -> None:
+		"""Confirm and immediately apply the initial configuration defaults."""
 		dialog=self.dialog;app=dialog.app
 		if app.inline_commands and any(view.draft is not None for tab in app.tabs for view in tab.views):
 			dialog.error.configure(text='Apply or cancel inline component edits before resetting settings.');return
@@ -43,6 +51,20 @@ class SettingsTransfer:
 			app.status.set('All TyX configuration files reset to defaults.')
 
 	def choose(self, *, save: bool, colors: bool=False) -> Path | None:
+		"""Choose the settings transfer.
+
+		Parameters
+		----------
+		save : bool
+			Whether the file picker selects an export destination.
+		colors : bool, optional
+			Editor palette mapping display roles to color values.
+
+		Returns
+		-------
+		Path | None
+			Resolved filesystem location produced by the operation.
+		"""
 		options=dict(parent=self.dialog,title=('Export ' if save else 'Import ')+('editor color scheme' if colors else 'TyX settings'),filetypes=[('JSON files','*.json'),('All files','*')] if colors else [('ZIP archives','*.zip'),('All files','*')])
 		if save:options.update(initialfile='TyX-colors.json' if colors else 'TyX-settings.zip',defaultextension='.json' if colors else '.zip')
 		value=(files.asksaveasfilename if save else files.askopenfilename)(**options)
@@ -54,6 +76,7 @@ class SettingsTransfer:
 		return path
 
 	def export_colors(self) -> None:
+		"""Export the colors."""
 		path=self.choose(save=True,colors=True)
 		if path is None:return
 		try:transfer.export_colors(path,{key:var.get() for key,var in self.dialog.color_vars.items()})
@@ -61,6 +84,7 @@ class SettingsTransfer:
 		self.dialog.error.configure(text=f'Exported color scheme to {path.name}.')
 
 	def import_colors(self) -> None:
+		"""Import the colors."""
 		path=self.choose(save=False,colors=True)
 		if path is None:return
 		try:colors=transfer.import_colors(path)
@@ -69,6 +93,13 @@ class SettingsTransfer:
 		self.dialog.error.configure(text='Color scheme loaded. Choose Apply or OK to save it.')
 
 	def set_colors(self, colors: dict[str,str]) -> None:
+		"""Set the colors.
+
+		Parameters
+		----------
+		colors : dict[str, str]
+			Editor palette mapping display roles to color values.
+		"""
 		dialog=self.dialog;dialog.batching_colors=True
 		try:
 			for key,value in colors.items():dialog.color_vars[key].set(value)
@@ -76,6 +107,7 @@ class SettingsTransfer:
 		dialog.color_example.update_colors({key:var.get() for key,var in dialog.color_vars.items()})
 
 	def export_settings(self) -> None:
+		"""Export the settings."""
 		selected=choose_categories(self.dialog,transfer.category_names())
 		if selected is None:return
 		path=self.choose(save=True)
@@ -85,6 +117,7 @@ class SettingsTransfer:
 		self.dialog.error.configure(text=f'Exported saved settings to {path.name}. Unsaved dialog edits are not included.')
 
 	def import_settings(self) -> None:
+		"""Import the settings."""
 		path=self.choose(save=False)
 		if path is None:return
 		try:payloads=transfer.read_settings_archive(path)
@@ -97,6 +130,15 @@ class SettingsTransfer:
 		self.dialog.error.configure(text='Settings loaded for review. Choose Apply or OK to save and activate them; Cancel leaves saved settings unchanged.')
 
 	def stage(self, snapshot: SettingsSnapshot, categories: tuple[str,...] | None=None) -> None:
+		"""Load selected settings groups into the pending preference controls.
+
+		Parameters
+		----------
+		snapshot : SettingsSnapshot
+			Captured immutable state to read, compare or restore.
+		categories : tuple[str, ...] | None, optional
+			Categories selected for export, import or display.
+		"""
 		selected=set(transfer.category_names() if categories is None else categories)
 		dialog=self.dialog;appearance=snapshot.appearance;editing=snapshot.editing;workspace=snapshot.workspace
 		if 'Appearance' in selected:
@@ -125,6 +167,7 @@ class SettingsTransfer:
 			profiles.current=snapshot.build.active_build_configuration;profiles.rebuild();profiles.load(profiles.current)
 
 	def activate_workspace(self) -> None:
+		"""Activate imported or reset panel and toolbar layout settings."""
 		if self.workspace is None:return
 		dialog=self.dialog;app=dialog.app;prefs=app.preferences;host=app.dock_host
 		if host.save_timer is not None:app.after_cancel(host.save_timer);host.save_timer=None

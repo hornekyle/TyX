@@ -13,9 +13,34 @@ from tyx.ui.editor.spell_overlay import SpellOverlay
 
 
 def fake_spelling(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Create a spelling test fixture.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.spell_language='en_US'
 	monkeypatch.setattr(SpellOverlay,'DELAY_MS',1)
 	def request(language: str,source: str,*args: Any) -> Any:
+		"""Request the fake spelling.
+
+		Parameters
+		----------
+		language : str
+			Language or dictionary identifier for the requested operation.
+		source : str
+			Source text or source resource consumed by the operation.
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		future=Future()
 		a=source.find('mispellled')
 		future.set_result([] if a<0 else [(a,a+10,'mispellled',['misspelled'])])
@@ -25,6 +50,17 @@ def fake_spelling(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize('field',['caption','body'])
 def test_spelling_correction_then_figure_apply(app: Application,monkeypatch: pytest.MonkeyPatch,field: Any) -> None:
+	"""Verify spelling correction then figure apply.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	field : object
+		Test case field supplied to this regression check.
+	"""
 	fake_spelling(app,monkeypatch)
 	errors=[]
 	app.report_callback_exception=lambda *args:errors.append(args)
@@ -57,6 +93,15 @@ def test_spelling_correction_then_figure_apply(app: Application,monkeypatch: pyt
 
 
 def test_dispose_editor_after_native_parent_already_destroyed(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify dispose editor after native parent already destroyed.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	fake_spelling(app,monkeypatch)
 	set_document(app,'#figure(caption:[mispellled])[body]')
 	app.open_component(app.document.index.figures[0].span)
@@ -73,6 +118,17 @@ def test_dispose_editor_after_native_parent_already_destroyed(app: Application,m
 
 @pytest.mark.parametrize('action',['cancel','close_tab'])
 def test_discard_figure_with_spelling_marks_and_pending_work(app: Application,monkeypatch: pytest.MonkeyPatch,action: str) -> None:
+	"""Verify discard figure with spelling marks and pending work.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	action : str
+		Action identifier or callback to dispatch.
+	"""
 	fake_spelling(app,monkeypatch)
 	errors=[]
 	app.report_callback_exception=lambda *args:errors.append(args)

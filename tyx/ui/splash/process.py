@@ -24,10 +24,18 @@ WORKER="import sys;sys.path.insert(0,sys.argv[1]);from tyx.splash_window import 
 class SplashProcess:
 	"""Send milestones without creating a second Tk interpreter in the editor."""
 	def __init__(self) -> None:
+		"""Initialize the splash process."""
 		self.process = None; self.closed = False
 		self._bounds = None; self._placement_ready = Event()
 
 	def __enter__(self) -> SplashProcess:
+		"""Return this instance for context-managed resource use.
+
+		Returns
+		-------
+		SplashProcess
+			This instance for context-managed resource use.
+		"""
 		try:
 			python=Path(sys.executable)
 			if sys.platform=='win32' and python.name.lower()=='pythonw.exe' and python.with_name('python.exe').is_file():
@@ -42,6 +50,15 @@ class SplashProcess:
 		return self
 
 	def progress(self,value: int,message: str) -> None:
+		"""Progress the splash process.
+
+		Parameters
+		----------
+		value : int
+			Value to validate, assign or convert.
+		message : str
+			User-facing or diagnostic message for the operation.
+		"""
 		self.send([max(0,min(100,int(value))),str(message)[:100]])
 
 	def read_placement(self,stream: io.StringIO|io.TextIOWrapper) -> None:
@@ -60,6 +77,18 @@ class SplashProcess:
 		finally:self._placement_ready.set()
 
 	def placement(self,timeout: int=1) -> tuple[int, ...] | None:
+		"""Return the placement for the splash process.
+
+		Parameters
+		----------
+		timeout : int, optional
+			Maximum wait duration for the operation.
+
+		Returns
+		-------
+		tuple[int, ...] | None
+			The placement for the splash process.
+		"""
 		if self.process is None:return None
 		if not self._placement_ready.wait(timeout):
 			# A late splash must not appear after the editor has already been placed.
@@ -68,6 +97,13 @@ class SplashProcess:
 		return self._bounds
 
 	def send(self,message: list[int | str]) -> None:
+		"""Send the splash process.
+
+		Parameters
+		----------
+		message : list[int | str]
+			User-facing or diagnostic message for the operation.
+		"""
 		if self.closed or self.process is None or self.process.poll() is not None:return
 		try:
 			self.process.stdin.write(json.dumps(message)+'\n')
@@ -75,6 +111,7 @@ class SplashProcess:
 		except (OSError,ValueError):self.close()
 
 	def close(self) -> None:
+		"""Close the splash process and release its resources."""
 		if self.closed:return
 		self.closed=True
 		if self.process is None:return
@@ -85,6 +122,13 @@ class SplashProcess:
 
 	@staticmethod
 	def reap(process: subprocess.Popen|types.SimpleNamespace) -> None:
+		"""Collect the exited splash process without blocking the editor.
+
+		Parameters
+		----------
+		process : subprocess.Popen | types.SimpleNamespace
+			Subprocess being monitored, read or terminated.
+		"""
 		try:process.wait(timeout=2)
 		except subprocess.TimeoutExpired:
 			try:
@@ -95,4 +139,12 @@ class SplashProcess:
 			stream=getattr(process,'stdout',None)
 			if stream is not None:stream.close()
 
-	def __exit__(self,*error: None) -> None:self.close()
+	def __exit__(self,*error: None) -> None:
+		"""Release resources when leaving the managed context.
+
+		Parameters
+		----------
+		*error : tuple, optional
+			Additional positional values supplied by the caller.
+		"""
+		self.close()

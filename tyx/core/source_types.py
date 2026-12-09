@@ -44,4 +44,11 @@ class Target:
 
 	@property
 	def kind(self) -> str:
+		"""Return the navigation target category for its source span.
+
+		Returns
+		-------
+		str
+			The navigation target category for its source span.
+		"""
 		return self.span.kind

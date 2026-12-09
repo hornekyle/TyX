@@ -15,6 +15,13 @@ from tyx.platform.global_menu import client_window
 
 
 def test_main_window_and_leader_have_stable_native_identity(app: Application) -> None:
+	"""Verify main window and leader have stable native identity.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update();app.native_window.refresh()
 	with Connection() as x:
 		window,screen=x.client(app.winfo_id())
@@ -36,6 +43,15 @@ def test_main_window_and_leader_have_stable_native_identity(app: Application) ->
 
 
 def test_maximized_focus_mismatch_repairs_once_without_faking_wm_state(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify maximized focus mismatch repairs once without faking wm state.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.platform import x11_activation
 	app.deiconify();app.editor.focus_force();app.update();native=app.native_window;calls=[]
 	monkeypatch.setattr(x11_activation,'activate_client',lambda window:calls.append(window) or True)
@@ -60,6 +76,15 @@ def test_maximized_focus_mismatch_repairs_once_without_faking_wm_state(app: Appl
 
 
 def test_modal_and_unfocused_windows_do_not_request_activation(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify modal and unfocused windows do not request activation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	import tkinter as tk
 	from tyx.platform import x11_activation
 	app.deiconify();app.update();calls=[]
@@ -74,6 +99,15 @@ def test_modal_and_unfocused_windows_do_not_request_activation(app: Application,
 
 
 def test_maximized_repair_leaves_an_open_global_menu_alone(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify maximized repair leaves an open global menu alone.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.platform import x11_activation
 	app.deiconify();app.editor.focus_force();app.update();calls=[]
 	monkeypatch.setattr(x11_activation,'activate_client',lambda window:calls.append(window))

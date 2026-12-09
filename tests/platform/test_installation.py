@@ -16,6 +16,22 @@ from tyx.platform import installation as inst
 
 
 def user_environment(tmp_path: Path,monkeypatch: pytest.MonkeyPatch,unusual: bool=False) -> Any:
+	"""Configure an isolated user installation environment.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	unusual : bool, optional
+		Whether to enable unusual for this operation.
+
+	Returns
+	-------
+	object
+		Fixture or simulated result consumed by the test.
+	"""
 	home=tmp_path/('Home Δ spaces %F $quote" slash\\' if unusual else 'Home')
 	home.mkdir();data=home/'Desktop data'
 	monkeypatch.setenv('HOME',str(home));monkeypatch.setenv('XDG_DATA_HOME',str(data))
@@ -25,6 +41,18 @@ def user_environment(tmp_path: Path,monkeypatch: pytest.MonkeyPatch,unusual: boo
 
 
 def spy_archive(tmp_path: Path) -> Any:
+	"""Create a archive test fixture.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+
+	Returns
+	-------
+	object
+		Fixture or simulated result consumed by the test.
+	"""
 	path=tmp_path/'download.pyz'
 	with zipfile.ZipFile(path,'w') as z:
 		z.writestr('__main__.py','import sys,os,json\nfrom pathlib import Path\nPath(os.environ["TYPST_INSTALL_LAUNCH_LOG"]).write_text(json.dumps(sys.argv),encoding="utf-8")\n')
@@ -33,6 +61,15 @@ def spy_archive(tmp_path: Path) -> Any:
 
 
 def test_install_paths_honor_xdg_metadata_but_keep_archive_in_local(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify install paths honor xdg metadata but keep archive in local.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	home,data=user_environment(tmp_path,monkeypatch)
 	paths=inst.install_paths()
 	assert paths.archive==home/'.local/share/tyx/tyx.pyz'
@@ -46,6 +83,15 @@ def test_install_paths_honor_xdg_metadata_but_keep_archive_in_local(tmp_path: Pa
 
 
 def test_installation_copies_archive_exactly_and_preserves_default_associations(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify installation copies archive exactly.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	home,data=user_environment(tmp_path,monkeypatch);source=spy_archive(tmp_path)
 	defaults=home/'config/mimeapps.list';defaults.parent.mkdir();defaults.write_text('[Default Applications]\ntext/vnd.typst=other.desktop;\n')
 	monkeypatch.setattr(inst,'check_python',lambda python:None)
@@ -68,6 +114,15 @@ def test_installation_copies_archive_exactly_and_preserves_default_associations(
 
 
 def test_dependency_warnings_do_not_block_installation(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify dependency warnings do not block installation.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.platform.dependencies import PACKAGES
 	user_environment(tmp_path,monkeypatch)
 	packages=[[item[0],'Missing/unavailable' if item[0]=='typst' else 'Detected','10','not installed' if item[0]=='typst' else ''] for item in PACKAGES]
@@ -81,6 +136,15 @@ def test_dependency_warnings_do_not_block_installation(tmp_path: Path,monkeypatc
 
 
 def test_failed_staging_preserves_existing_archive_and_removes_temporaries(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify failed staging preserves existing archive and removes temporaries.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	archive=tmp_path/'app.pyz';archive.write_bytes(b'old version')
 	blocked=tmp_path/'not-a-directory';blocked.write_text('file')
 	with pytest.raises(OSError):inst.write_installation([(archive,b'new version'),(blocked/'launcher.desktop',b'launcher')])
@@ -89,6 +153,7 @@ def test_failed_staging_preserves_existing_archive_and_removes_temporaries(tmp_p
 
 
 def test_packaging_extracted_application_retains_code_docs_and_icons() -> None:
+	"""Verify packaging extracted application retains code docs and icons."""
 	data=inst.archive_bytes(Path(inst.__file__).parents[1])
 	from io import BytesIO
 	with zipfile.ZipFile(BytesIO(data)) as z:
@@ -97,6 +162,15 @@ def test_packaging_extracted_application_retains_code_docs_and_icons() -> None:
 
 
 def test_real_desktop_validator_and_mime_database(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify real desktop validator and mime database.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	for command in ('desktop-file-validate','update-mime-database','update-desktop-database'):
 		if not shutil.which(command):pytest.skip(command+' unavailable')
 	_,data=user_environment(tmp_path,monkeypatch,unusual=True)
@@ -126,6 +200,15 @@ assert app is not None and app.get_id()==sys.argv[3],app
 
 
 def test_real_gio_launcher_preserves_spaces_unicode_quotes_percent_and_multiple_files(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify real GIO launcher retains spaces unicode quotes percent.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	if not Path('/usr/bin/python3').exists():pytest.skip('system Python unavailable')
 	probe=subprocess.run(['/usr/bin/python3','-c','from gi.repository import Gio'],capture_output=True)
 	if probe.returncode:pytest.skip('GIO Python bindings unavailable')
@@ -148,9 +231,32 @@ while not os.path.exists(os.environ['TYPST_INSTALL_LAUNCH_LOG']) and time.monoto
 
 
 def test_cache_refresh_notices_and_commands_do_not_use_a_shell(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify cache refresh notices and commands do not use a shell.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	user_environment(tmp_path,monkeypatch);commands=[]
 	monkeypatch.setattr(inst.shutil,'which',lambda program:'/usr/bin/'+program)
 	def run(command: str,**kwargs: Any) -> Any:
+		"""Simulate a subprocess result for the enclosing test.
+
+		Parameters
+		----------
+		command : str
+			Command name, callback or source command to process.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		assert kwargs['shell'] is False;commands.append(command)
 		return SimpleNamespace(returncode=0,stdout='',stderr='')
 	monkeypatch.setattr(inst.subprocess,'run',run)
@@ -161,14 +267,51 @@ def test_cache_refresh_notices_and_commands_do_not_use_a_shell(tmp_path: Path,mo
 
 
 def test_dependency_probe_allows_missing_package_metadata(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+	"""Verify dependency probe allows missing package metadata.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	capsys : pytest.CaptureFixture[str]
+		Fixture capturing standard output and standard error.
+	"""
 	import importlib
 	from importlib import metadata
 	captured=[]
 	def run(arguments: list[str], **kwargs: object) -> SimpleNamespace:
+		"""Simulate a subprocess result for the enclosing test.
+
+		Parameters
+		----------
+		arguments : list[str]
+			Arguments supplied to the command or component.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		SimpleNamespace
+			Fixture or simulated result consumed by the test.
+		"""
 		captured.append(arguments[arguments.index('-c')+1]);return SimpleNamespace(returncode=0,stdout=json.dumps({'version':[3,14],'executable':'python','packages':[]}),stderr='')
 	monkeypatch.setattr(inst.subprocess,'run',run)
 	inst.check_python(tmp_path/'python')
 	def missing(distribution: str) -> str:
+		"""Return the missing for the installation.
+
+		Parameters
+		----------
+		distribution : str
+			Test case distribution supplied to this regression check.
+
+		Returns
+		-------
+		str
+			The missing for the installation.
+		"""
 		raise metadata.PackageNotFoundError(distribution)
 	monkeypatch.setattr(metadata,'version',missing)
 	monkeypatch.setattr(importlib,'import_module',lambda name:SimpleNamespace(TkVersion=9.0) if name=='tkinter' else SimpleNamespace())

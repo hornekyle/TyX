@@ -8,6 +8,18 @@ MAX_RECENT_FILE_LIMIT = 100
 
 
 def validate_recent_file_limit(value: int) -> int:
+	"""Validate the configured maximum number of remembered file paths.
+
+	Parameters
+	----------
+	value : int
+		Value to validate, assign or convert.
+
+	Returns
+	-------
+	int
+		Validated values with supported defaults and normalization applied.
+	"""
 	if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_RECENT_FILE_LIMIT:
 		raise ValueError(f'Recent files must be a whole number from 0 to {MAX_RECENT_FILE_LIMIT}.')
 	return value

@@ -20,6 +20,13 @@ pytestmark = pytest.mark.skipif(not os.environ.get('DISPLAY'),reason='No Tk disp
 
 
 def test_embedded_theme_registers_without_selecting_or_removing_other_themes(app: Application) -> None:
+	"""Verify embedded theme registers without selecting or removing other themes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	before=app.style.theme_use()
 	available=set(app.detect_themes())
 	assert THEME_NAME in available and {'clam','alt','default','classic'}<=available
@@ -30,6 +37,13 @@ def test_embedded_theme_registers_without_selecting_or_removing_other_themes(app
 
 
 def test_preferences_select_beos_and_can_switch_back(app: Application) -> None:
+	"""Verify preferences select beos and can switch back.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	original=app.style.theme_use()
 	background=app.editor.cget('background')
 	dialog=app.show_preferences('Appearance')
@@ -46,6 +60,13 @@ def test_preferences_select_beos_and_can_switch_back(app: Application) -> None:
 
 
 def test_beos_scroll_arrows_spinbox_and_checkbutton_still_work(app: Application) -> None:
+	"""Verify beos scroll arrows spinbox and checkbutton still work.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.style.theme_use(THEME_NAME)
 	app.deiconify()
 	window=tk.Toplevel(app)
@@ -88,6 +109,13 @@ def test_beos_scroll_arrows_spinbox_and_checkbutton_still_work(app: Application)
 
 
 def test_tall_combobox_keeps_one_centered_arrow_and_opens_from_button(app: Application) -> None:
+	"""Verify tall combobox keeps one centered arrow and opens from button.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.style.theme_use(THEME_NAME)
 	app.deiconify()
 	window=tk.Toplevel(app)

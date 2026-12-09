@@ -12,6 +12,13 @@ from tests.ui.test_gui import app, set_document, wait_for, pytestmark
 
 
 def test_live_squiggles_correct_and_undo(app: Application) -> None:
+	"""Verify live squiggles correct and undo.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	if 'en_US' not in app.spell_service.languages:
 		import pytest;pytest.skip('No native dictionary')
 	app.deiconify();app.spell_language='en_US'
@@ -29,6 +36,13 @@ def test_live_squiggles_correct_and_undo(app: Application) -> None:
 
 
 def test_tab_preserves_selection_and_undo(app: Application) -> None:
+	"""Verify tab preserves selection and undo.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'α first\n  second\nthird')
 	editor=app.editor;editor.focus_force();app.update()
 	editor.tag_add('sel','1.2','3.0')
@@ -41,6 +55,13 @@ def test_tab_preserves_selection_and_undo(app: Application) -> None:
 
 
 def test_nested_field_tab_and_raw_equation_undo(app: Application) -> None:
+	"""Verify nested field tab and raw equation undo.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'#figure(caption: [Caption])[Body]')
 	app.open_component(app.document.index.components[0]);app.update()
 	caption=app.draft.sessions[0];editor=caption.editor
@@ -59,6 +80,15 @@ def test_nested_field_tab_and_raw_equation_undo(app: Application) -> None:
 
 
 def test_remap_disables_previous_keys_and_preserves_entry_typing(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify remap disables previous keys and preserves entry typing.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify();set_document(app,'Text')
 	dialog=app.show_preferences('Keyboard shortcuts');app.update()
 	dialog.shortcut_values['find']='<Control-g>'
@@ -75,6 +105,13 @@ def test_remap_disables_previous_keys_and_preserves_entry_typing(app: Applicatio
 
 
 def test_markdown_help_readonly_and_bundled(app: Application) -> None:
+	"""Verify markdown help readonly and bundled.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	window=app.help();app.update()
 	assert window.text.cget('state')=='disabled'
 	content=window.text.get('1.0','end-1c')
@@ -86,6 +123,13 @@ def test_markdown_help_readonly_and_bundled(app: Application) -> None:
 
 
 def test_component_and_completion_shortcuts_can_be_remapped(app: Application) -> None:
+	"""Verify component and completion shortcuts can be remapped.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.shortcuts.configure({**app.shortcuts.values,'apply_component':'<F6>','cancel_component':'<F7>','completion_accept':'<F8>'})
 	app.deiconify();set_document(app,'$ x $')
 	app.open_component(app.document.index.components[0]);app.update()
@@ -106,6 +150,13 @@ def test_component_and_completion_shortcuts_can_be_remapped(app: Application) ->
 
 
 def test_find_field_space_backspace_and_raw_arguments_indent(app: Application) -> None:
+	"""Verify find field space backspace and raw arguments indent.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'#figure(caption: [Caption])[Body]')
 	app.show_find();app.update()
 	entry=app.find_panel.find_entry;entry.focus_force();app.update()

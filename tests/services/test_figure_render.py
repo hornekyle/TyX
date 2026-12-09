@@ -15,6 +15,13 @@ from tyx.services.build import working_directory
 
 
 def test_real_figure_and_table_png_bytes(tmp_path: Path) -> None:
+	"""Verify real figure and table PNG bytes.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	for body in ('#rect(width:30pt,height:20pt,fill:red)', '#table(columns:2,[A],[B],[1],[2])'):
 		result = render_equation(Request(body, root=str(tmp_path), kind='figure', width=200))
 		assert not result.error, result.error
@@ -24,6 +31,13 @@ def test_real_figure_and_table_png_bytes(tmp_path: Path) -> None:
 
 
 def test_all_prior_imports_and_build_root_for_local_and_absolute_assets(tmp_path: Path) -> None:
+	"""Verify all prior imports and build root for local and absolute assets.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	project = tmp_path/'Project';notes=project/'notes';notes.mkdir(parents=True)
 	(project/'helper.typ').write_text('#let shape = rect(width:20pt,height:10pt,fill:blue)')
 	(project/'unused.typ').write_text('#let unused = 1')
@@ -43,6 +57,7 @@ def test_all_prior_imports_and_build_root_for_local_and_absolute_assets(tmp_path
 
 
 def test_imports_in_fragments_keep_parent_order_and_skip_comments() -> None:
+	"""Verify imports in fragments keep parent order and skip comments."""
 	source = '#import "outer.typ": outer\n// #import "fake.typ": fake\n#figure(caption:[])[#import "inner.typ": inner\n#figure(caption:[])[#outer #inner]]'
 	document = Document(source)
 	outer = document.index.figures[0]
@@ -52,6 +67,13 @@ def test_imports_in_fragments_keep_parent_order_and_skip_comments() -> None:
 
 
 def test_figure_errors_returned_without_exceptions_and_root_stays_fixed(tmp_path: Path) -> None:
+	"""Verify figure errors returned without exceptions and root stays fixed.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	for request in (Request('#unknown()',kind='figure'), Request('Body',kind='figure',setup_error='Invalid build directory')):
 		result = render_equation(request)
 		assert result.error and result.png is None
@@ -62,6 +84,13 @@ def test_figure_errors_returned_without_exceptions_and_root_stays_fixed(tmp_path
 
 
 def test_figure_zoom_is_native_and_kind_is_part_of_cache_key(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify figure zoom is native and kind is part of cache key.
+
+	Parameters
+	----------
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.services import rendering as render
 	calls=[]
 	monkeypatch.setattr(render,'compile_pages',lambda source,root,**options:(calls.append((source,root,options)) or (b'PNG unchanged',)))
@@ -73,6 +102,13 @@ def test_figure_zoom_is_native_and_kind_is_part_of_cache_key(monkeypatch: pytest
 
 
 def test_document_relative_parent_paths_inside_explicit_root(tmp_path: Path) -> None:
+	"""Verify document relative parent paths inside explicit root.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	project=tmp_path/'Project';notes=project/'Notes';assets=project/'Assets';modules=project/'Modules'
 	for directory in (notes,assets,modules):directory.mkdir(parents=True)
 	Image.new('RGB',(20,10),'red').save(assets/'plot.png')
@@ -89,6 +125,13 @@ def test_document_relative_parent_paths_inside_explicit_root(tmp_path: Path) -> 
 
 
 def test_configured_root_does_not_allow_dependencies_outside_it(tmp_path: Path) -> None:
+	"""Verify configured root does not allow dependencies outside it.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	project=tmp_path/'Project';notes=project/'Notes';notes.mkdir(parents=True)
 	(tmp_path/'outside.typ').write_text('#let value = 1')
 	result=render_equation(Request('#value','#import "../../outside.typ": value',str(project),
@@ -99,6 +142,13 @@ def test_configured_root_does_not_allow_dependencies_outside_it(tmp_path: Path) 
 
 
 def test_same_relative_body_in_distinct_document_folders(tmp_path: Path) -> None:
+	"""Verify same relative body in distinct document folders.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	for name,color in (('First','red'),('Second','blue')):
 		directory=tmp_path/name;directory.mkdir()
 		Image.new('RGB',(10,10),color).save(directory/'local.png')

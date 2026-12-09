@@ -42,6 +42,13 @@ class SpellOverlay:
 	DELAY_MS = 700
 
 	def __init__(self, editor: WritingText) -> None:
+		"""Initialize the spell overlay.
+
+		Parameters
+		----------
+		editor : WritingText
+			Text editor that owns the source-to-display projection.
+		"""
 		self.editor = editor
 		self.root = editor.app.root_application
 		self.timer = self.paint_timer = self.poll_timer = self.add_timer = None
@@ -65,16 +72,38 @@ class SpellOverlay:
 
 	@property
 	def canvases(self) -> list[tk.Canvas]:
+		"""Return the canvases for the spell overlay.
+
+		Returns
+		-------
+		list[tk.Canvas]
+			The canvases for the spell overlay.
+		"""
 		return list(self.drawings.values())
 
 	@property
 	def mistakes(self) -> list[tuple[int, int, str, list[str]]]:
+		"""Return the mistakes for the spell overlay.
+
+		Returns
+		-------
+		list[tuple[int, int, str, list[str]]]
+			The mistakes for the spell overlay.
+		"""
 		return [item for record in self.records.values() if (item := self.current_item(record)) is not None]
 
 	def enabled(self) -> bool:
+		"""Return the enabled for the spell overlay.
+
+		Returns
+		-------
+		bool
+			The enabled for the spell overlay.
+		"""
 		return not self.closed and self.root.spell_enabled.get() and bool(self.root.spell_language) and not getattr(self.editor.app, 'spell_readonly', False)
 
 	def stop_request(self) -> None:
+		"""Stop the request."""
 		if self.cancel_event is not None:
 			self.cancel_event.set()
 		if self.future is not None:
@@ -109,9 +138,44 @@ class SpellOverlay:
 		return anchors
 
 	def restore_source_anchors(self,anchors: list[tuple[MarkedWord, int, int]],edit: tuple[int, int, str]) -> None:
+		"""Restore the source anchors.
+
+		Parameters
+		----------
+		anchors : list[tuple[MarkedWord, int, int]]
+			Anchors used by this operation.
+		edit : tuple[int, int, str]
+			Edit used by this operation.
+		"""
 		start,end,value=edit;delta=len(value)-(end-start)
-		def first(x: int) -> int:return x if x<start else x+delta if x>=end else start
-		def last(x: int) -> int:return x if x<=start else x+delta if x>=end else start+len(value)
+		def first(x: int) -> int:
+			"""Return the first for the restore source anchors.
+
+			Parameters
+			----------
+			x : int
+				Horizontal position in the coordinate system of the operation.
+
+			Returns
+			-------
+			int
+				The first for the restore source anchors.
+			"""
+			return x if x<start else x+delta if x>=end else start
+		def last(x: int) -> int:
+			"""Return the last for the restore source anchors.
+
+			Parameters
+			----------
+			x : int
+				Horizontal position in the coordinate system of the operation.
+
+			Returns
+			-------
+			int
+				The last for the restore source anchors.
+			"""
+			return x if x<=start else x+delta if x>=end else start+len(value)
 		retained={record.identity for record,a,b in anchors}
 		for identity in self.records.keys()-retained:
 			record=self.records.pop(identity)
@@ -187,6 +251,7 @@ class SpellOverlay:
 		self.poll()
 
 	def poll(self) -> None:
+		"""Collect completed spell overlay work and dispatch pending results."""
 		if self.closed: return
 		self.poll_timer = None
 		if self.future is None:
@@ -242,6 +307,18 @@ class SpellOverlay:
 		self.schedule_paint()
 
 	def current_item(self, record: MarkedWord) -> tuple[int, int, str, list[str]] | None:
+		"""Return the current item for the spell overlay.
+
+		Parameters
+		----------
+		record : MarkedWord
+			Record used by this operation.
+
+		Returns
+		-------
+		tuple[int, int, str, list[str]] | None
+			The current item for the spell overlay.
+		"""
 		if self.document is not self.editor.app.document or not self.enabled():
 			return None
 		if self.editor.get(record.first, record.last) != record.word:
@@ -262,10 +339,12 @@ class SpellOverlay:
 		return a, b, record.word, record.suggestions
 
 	def schedule_paint(self) -> None:
+		"""Schedule the paint."""
 		if not self.closed and self.paint_timer is None:
 			self.paint_timer = self.editor.after(16, self.paint)
 
 	def paint(self) -> None:
+		"""Paint the spell overlay."""
 		if self.closed: return
 		self.paint_timer = None
 		wanted = set()
@@ -330,6 +409,18 @@ class SpellOverlay:
 				self.drawings.pop(key).destroy()
 
 	def forward_click(self, event: tk.Event) -> str:
+		"""Return the forward click for the spell overlay.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			The forward click for the spell overlay.
+		"""
 		x = event.x_root-self.editor.winfo_rootx()
 		y = event.y_root-self.editor.winfo_rooty()
 		self.editor.focus_set()
@@ -338,15 +429,55 @@ class SpellOverlay:
 		return 'break'
 
 	def popup_record(self, event: tk.Event, identity: int) -> str | None:
+		"""Popup the record.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		identity : int
+			Identity used by this operation.
+
+		Returns
+		-------
+		str | None
+			Result of the operation, or None when no value is available.
+		"""
 		record = self.records.get(identity)
 		if record is not None and (item := self.current_item(record)) is not None:
 			return self.popup(event, item)
 		return None
 
 	def popup(self, event: types.SimpleNamespace, item: tuple[int, int, str, list[str]] | None=None) -> str:
+		"""Popup the spell overlay.
+
+		Parameters
+		----------
+		event : types.SimpleNamespace
+			Event that triggered this handler; omitted for a direct call.
+		item : tuple[int, int, str, list[str]] | None, optional
+			Individual value or widget item being processed.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		return self.editor.editor_menu.popup(event, item)
 
 	def item_at(self, index: _tkinter.Tcl_Obj|str) -> tuple[int, int, str, list[str]] | None:
+		"""Return the item at for the spell overlay.
+
+		Parameters
+		----------
+		index : _tkinter.Tcl_Obj | str
+			Index identifying the requested item or source position.
+
+		Returns
+		-------
+		tuple[int, int, str, list[str]] | None
+			The item at for the spell overlay.
+		"""
 		if not self.enabled():return None
 		mark = self.editor.mark_previous(f'{index}+1c')
 		while mark:
@@ -359,6 +490,15 @@ class SpellOverlay:
 		return None
 
 	def correct(self, item: tuple[int, int, str, list[str]], value: str) -> None:
+		"""Replace a misspelled source word with the selected suggestion.
+
+		Parameters
+		----------
+		item : tuple[int, int, str, list[str]]
+			Individual value or widget item being processed.
+		value : str
+			Value to validate, assign or convert.
+		"""
 		if self.closed: return
 		a, b, word, _ = item
 		if item not in self.mistakes:
@@ -371,14 +511,29 @@ class SpellOverlay:
 		self.editor.focus_set()
 
 	def ignore(self, word: str) -> None:
+		"""Ignore the spell overlay.
+
+		Parameters
+		----------
+		word : str
+			Word to inspect, check or add to the dictionary.
+		"""
 		if self.closed: return
 		self.root.spell_service.ignore(self.language, word)
 		self.root.refresh_spelling()
 
 	def add(self, word: str) -> None:
+		"""Add the spell overlay.
+
+		Parameters
+		----------
+		word : str
+			Word to inspect, check or add to the dictionary.
+		"""
 		if self.closed: return
 		future = self.root.spell_service.add(self.language, word)
 		def finish() -> None:
+			"""Finish the pending operation and update its completion state."""
 			if not future.done():
 				self.add_timer = self.editor.after(50, finish)
 				return
@@ -391,6 +546,7 @@ class SpellOverlay:
 		finish()
 
 	def clear(self) -> None:
+		"""Clear the spell overlay."""
 		for canvas in self.drawings.values():
 			canvas.destroy()
 		self.drawings.clear()
@@ -404,6 +560,7 @@ class SpellOverlay:
 		self.mark_records.clear()
 
 	def close(self) -> None:
+		"""Close the spell overlay and release its resources."""
 		if self.closed: return
 		self.closed = True
 		for name in ('timer', 'paint_timer', 'poll_timer', 'add_timer'):

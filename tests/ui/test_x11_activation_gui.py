@@ -20,6 +20,13 @@ from tyx.platform.x11_activation import activate_client, Event
 
 
 def test_activation_notifies_window_manager_with_timestamp_and_real_client(app: Application) -> None:
+	"""Verify activation notifies window manager with timestamp and real client.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update()
 	x=c.CDLL(ctypes.util.find_library('X11'));pointer=c.c_void_p;ulong=c.c_ulong
 	x.XOpenDisplay.argtypes=[c.c_char_p];x.XOpenDisplay.restype=pointer

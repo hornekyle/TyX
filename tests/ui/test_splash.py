@@ -17,6 +17,13 @@ from tyx.ui.splash import process as splash
 
 
 def test_transport_uses_current_python_and_bounded_messages(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify transport uses current python and bounded messages.
+
+	Parameters
+	----------
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	closed=Event();sink=io.StringIO();calls=[]
 	process=SimpleNamespace(stdin=sink,poll=lambda:None,wait=lambda **kw:closed.set())
 	monkeypatch.setattr(splash.subprocess,'Popen',lambda *args,**kw:(calls.append((args,kw)) or process))
@@ -30,13 +37,37 @@ def test_transport_uses_current_python_and_bounded_messages(monkeypatch: pytest.
 
 
 def test_unavailable_splash_does_not_block_startup(monkeypatch: pytest.MonkeyPatch) -> None:
-	def fail(*args: Any,**kwargs: Any) -> None:raise OSError('Process unavailable')
+	"""Verify unavailable splash does not block startup.
+
+	Parameters
+	----------
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
+	def fail(*args: Any,**kwargs: Any) -> None:
+		"""Raise the failure required by this regression case.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+		"""
+		raise OSError('Process unavailable')
 	monkeypatch.setattr(splash.subprocess,'Popen',fail)
 	with splash.SplashProcess() as screen:screen.progress(50,'Continue loading')
 	assert screen.closed and screen.process is None
 
 
 def test_parent_reads_one_placement_before_mapping_its_window(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify parent reads one placement before mapping its window.
+
+	Parameters
+	----------
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	closed=Event();sink=io.StringIO()
 	process=SimpleNamespace(stdin=sink,stdout=io.StringIO('[0,0,1920,1080]\n'),poll=lambda:None,wait=lambda **kw:closed.set())
 	monkeypatch.setattr(splash.subprocess,'Popen',lambda *a,**kw:process)
@@ -48,6 +79,13 @@ def test_parent_reads_one_placement_before_mapping_its_window(monkeypatch: pytes
 
 
 def test_bad_placement_is_optional_and_old_movement_messages_are_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify bad placement is optional and old movement messages are ignored.
+
+	Parameters
+	----------
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	process=SimpleNamespace(stdin=io.StringIO(),stdout=io.StringIO('[true,0,500,600]\n'),poll=lambda:None,wait=lambda **kw:None)
 	monkeypatch.setattr(splash.subprocess,'Popen',lambda *a,**kw:process)
 	with splash.SplashProcess() as screen:assert screen.placement() is None
@@ -59,6 +97,7 @@ def test_bad_placement_is_optional_and_old_movement_messages_are_ignored(monkeyp
 
 
 def test_reader_accepts_progress_ignores_bad_input_and_signals_eof() -> None:
+	"""Verify reader accepts progress ignores bad input and signals eof."""
 	from tyx.ui.splash.window import receive
 	messages=SimpleQueue()
 	receive(io.StringIO('bad\n[40,"Loading"]\nnull\n[Infinity,"bad"]\n'),messages)
@@ -66,18 +105,77 @@ def test_reader_accepts_progress_ignores_bad_input_and_signals_eof() -> None:
 
 
 def test_launcher_shows_and_closes_splash_before_editor_mainloop(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify launcher shows and closes splash before editor mainloop.
+
+	Parameters
+	----------
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.application import cli, startup
 	order=[]
 	class Screen:
-		def __enter__(self) -> Any:order.append('splash');return self
-		def progress(self,*args: Any) -> None:order.append('progress')
-		def __exit__(self,*args: Any) -> None:order.append('closed')
+		def __enter__(self) -> Any:
+			"""Return this instance for context-managed resource use.
+
+			Returns
+			-------
+			object
+				This instance for context-managed resource use.
+			"""
+			order.append('splash');return self
+		def progress(self,*args: Any) -> None:
+			"""Progress the screen.
+
+			Parameters
+			----------
+			*args : tuple, optional
+				Additional positional values supplied by the caller.
+			"""
+			order.append('progress')
+		def __exit__(self,*args: Any) -> None:
+			"""Release resources when leaving the managed context.
+
+			Parameters
+			----------
+			*args : tuple, optional
+				Additional positional values supplied by the caller.
+			"""
+			order.append('closed')
 	class Resources:
-		def __enter__(self) -> Any:return self
-		def __exit__(self,*args: Any) -> None:pass
+		def __enter__(self) -> Any:
+			"""Return this instance for context-managed resource use.
+
+			Returns
+			-------
+			object
+				This instance for context-managed resource use.
+			"""
+			return self
+		def __exit__(self,*args: Any) -> None:
+			"""Release resources when leaving the managed context.
+
+			Parameters
+			----------
+			*args : tuple, optional
+				Additional positional values supplied by the caller.
+			"""
+			pass
 	class App:
-		def __init__(self,*args: Any,**kwargs: Any) -> None:assert order[0]=='splash';order.append('editor')
-		def mainloop(self) -> None:assert order[-1]=='closed';order.append('mainloop')
+		def __init__(self,*args: Any,**kwargs: Any) -> None:
+			"""Initialize the app.
+
+			Parameters
+			----------
+			*args : tuple, optional
+				Additional positional values supplied by the caller.
+			**kwargs : dict, optional
+				Additional keyword options supplied to the underlying operation.
+			"""
+			assert order[0]=='splash';order.append('editor')
+		def mainloop(self) -> None:
+			"""Return the mainloop for the app."""
+			assert order[-1]=='closed';order.append('mainloop')
 	monkeypatch.setattr(splash,'SplashProcess',Screen)
 	monkeypatch.setattr(startup,'StartupResources',Resources)
 	monkeypatch.setitem(sys.modules,'tyx.ui.app',SimpleNamespace(Application=App))

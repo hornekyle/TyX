@@ -51,6 +51,15 @@ class LineNumbers(tk.Canvas):
 	"""
 
 	def __init__(self, master: tk.Misc, editor: WritingText) -> None:
+		"""Initialize the line numbers.
+
+		Parameters
+		----------
+		master : tk.Misc
+			Parent Tk widget in the same Tcl interpreter.
+		editor : WritingText
+			Text editor that owns the source-to-display projection.
+		"""
 		background = palette(master)["gutter_background"]
 		super().__init__(master, width=38, height=1, background=background, highlightthickness=0, takefocus=False)
 		color_widget(self, background="gutter_background")
@@ -64,10 +73,18 @@ class LineNumbers(tk.Canvas):
 		install_wheel_routing(self)
 
 	def schedule(self, event: tk.Event | None=None) -> None:
+		"""Schedule deferred line numbers work without duplicating its timer.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.pending is None:
 			self.pending = self.after_idle(self.redraw)
 
 	def redraw(self) -> None:
+		"""Draw the line numbers using its current state and dimensions."""
 		self.pending = None
 		text = self.editor.app.document.text
 		if getattr(self, '_numbered_source', None) is not text:
@@ -107,6 +124,7 @@ class LineNumbers(tk.Canvas):
 		self._drawn_state = state
 
 	def destroy(self) -> None:
+		"""Destroy the line numbers and release its resources."""
 		if self.pending is not None:
 			self.after_cancel(self.pending)
 			self.pending = None

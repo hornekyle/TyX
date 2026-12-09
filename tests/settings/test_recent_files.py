@@ -12,6 +12,13 @@ from tyx.settings.preferences import Preferences, DEFAULT_RECENT_FILE_LIMIT
 
 
 def test_recent_files_persist_deduplicate_trim_and_preserve_other_settings(tmp_path: Path) -> None:
+	"""Verify recent files persist deduplicate trim and preserve other settings.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	prefs=Preferences(tmp_path/'prefs.json')
 	assert prefs.recent_file_limit==DEFAULT_RECENT_FILE_LIMIT and prefs.recent_files==[]
 	paths=[str(tmp_path/name) for name in ('a.typ','b.typ','a.typ','c.typ')]
@@ -28,6 +35,15 @@ def test_recent_files_persist_deduplicate_trim_and_preserve_other_settings(tmp_p
 
 @pytest.mark.parametrize('bad',[-1,101,True,1.5,'5',None,{}])
 def test_invalid_stored_recent_limit_falls_back_and_invalid_saves_refuse(tmp_path: Path,bad: Any) -> None:
+	"""Verify invalid stored recent limit falls back and invalid saves refuse.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	bad : object
+		Test case bad supplied to this regression check.
+	"""
 	path=tmp_path/'prefs.json';path.write_text(json.dumps({'recent_file_limit':bad,'recent_files':['relative.typ',None,'/good.typ','/good.typ','/bad\0.typ']}))
 	prefs=Preferences(path)
 	assert prefs.recent_file_limit==DEFAULT_RECENT_FILE_LIMIT and prefs.recent_files==['/good.typ']

@@ -62,6 +62,30 @@ class SearchMatch:
 
 
 def find_matches(source: str,query: str,*,case_sensitive: bool=False,whole_word: bool=False,regex: bool=False,escapes: bool=False,scope: tuple[int, int] | None=None) -> list[SearchMatch]:
+	"""Find source-text matches using the requested search options.
+
+	Parameters
+	----------
+	source : str
+		Source text or source resource consumed by the operation.
+	query : str
+		Query used by this operation.
+	case_sensitive : bool, optional
+		Whether to enable case sensitive for this operation.
+	whole_word : bool, optional
+		Whether to enable whole word for this operation.
+	regex : bool, optional
+		Whether to enable regex for this operation.
+	escapes : bool, optional
+		Whether to enable escapes for this operation.
+	scope : tuple[int, int] | None, optional
+		Scope used by this operation.
+
+	Returns
+	-------
+	list[SearchMatch]
+		Matching source intervals with their captured search groups.
+	"""
 	query=decode_escapes(query) if escapes else query
 	if not query: raise ValueError('Enter text to find.')
 	pattern=query if regex else re.escape(query)
@@ -84,6 +108,24 @@ def find_matches(source: str,query: str,*,case_sensitive: bool=False,whole_word:
 
 
 def replacement_edits(matches: list[SearchMatch],replacement: str,*,escapes: bool=False,regex: bool=False) -> list[tuple[int, int, str]]:
+	"""Build replacement edits for the selected source-text matches.
+
+	Parameters
+	----------
+	matches : list[SearchMatch]
+		Matches used by this operation.
+	replacement : str
+		Text or edits that replace matching source content.
+	escapes : bool, optional
+		Whether to enable escapes for this operation.
+	regex : bool, optional
+		Whether to enable regex for this operation.
+
+	Returns
+	-------
+	list[tuple[int, int, str]]
+		Replacement source intervals and their substituted text.
+	"""
 	value=decode_escapes(replacement) if escapes else replacement
 	try:
 		return [(item.start,item.end,item.match.expand(value) if regex else value) for item in matches if item.checked]

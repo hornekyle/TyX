@@ -25,6 +25,17 @@ class EdgeButton(tk.Canvas):
 		Dock edge containing the panel tab.
 	"""
 	def __init__(self, master: tk.Misc, panel: DockPanel, edge: str) -> None:
+		"""Initialize the edge button.
+
+		Parameters
+		----------
+		master : tk.Misc
+			Parent Tk widget in the same Tcl interpreter.
+		panel : DockPanel
+			Dockable panel to update or inspect.
+		edge : str
+			Dock edge used for placement.
+		"""
 		super().__init__(master, highlightthickness=0, borderwidth=0, takefocus=True, cursor='hand2')
 		self.panel, self.edge, self.hover, self.selected = panel, edge, False, None
 		self.style = ttk.Style(self)
@@ -42,13 +53,28 @@ class EdgeButton(tk.Canvas):
 		self.draw()
 
 	def activate(self) -> str:
+		"""Activate the edge button.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		self.panel.toggle()
 		return 'break'
 
 	def highlight(self,value: bool) -> None:
+		"""Highlight the edge button.
+
+		Parameters
+		----------
+		value : bool
+			Value to validate, assign or convert.
+		"""
 		self.hover=value;self.draw()
 
 	def draw(self) -> None:
+		"""Draw the edge button using its current state and dimensions."""
 		style=self.style
 		face=self.panel.title_font
 		layout_key=(self.panel.title_font_key,self.panel.title,self.edge)
@@ -75,6 +101,7 @@ class EdgeButton(tk.Canvas):
 		self.selected=selected
 
 	def fit_interface(self) -> None:
+		"""Fit the interface."""
 		self.panel.refresh_title_font()
 		self.layout_key=self.paint_key=None
 		self.draw()
@@ -82,6 +109,15 @@ class EdgeButton(tk.Canvas):
 
 class DockHost(ttk.Frame):
 	def __init__(self, master: tyx.ui.app.Application, app: tyx.ui.app.Application) -> None:
+		"""Initialize the dock host.
+
+		Parameters
+		----------
+		master : tyx.ui.app.Application
+			Parent Tk widget in the same Tcl interpreter.
+		app : tyx.ui.app.Application
+			Application or editor controller that owns the operation.
+		"""
 		super().__init__(master)
 		self.app, self.panels, self.edges = app, {}, {}
 		self.sizes = app.preferences.dock_sizes.copy()
@@ -108,10 +144,28 @@ class DockHost(ttk.Frame):
 			sash.bind('<ButtonRelease-1>',lambda e:self.app.save_docks())
 
 	def start_resize(self, event: types.SimpleNamespace, edge: str) -> None:
+		"""Start the resize.
+
+		Parameters
+		----------
+		event : types.SimpleNamespace
+			Event that triggered this handler; omitted for a direct call.
+		edge : str
+			Dock edge used for placement.
+		"""
 		region = self.edges[edge]
 		self.resize_start = event.x_root, event.y_root, region.winfo_width(), region.winfo_height()
 
 	def resize(self, event: types.SimpleNamespace, edge: str) -> None:
+		"""Resize the dock host.
+
+		Parameters
+		----------
+		event : types.SimpleNamespace
+			Event that triggered this handler; omitted for a direct call.
+		edge : str
+			Dock edge used for placement.
+		"""
 		x,y,width,height = self.resize_start
 		if edge in ('left','right'):
 			value = width + (event.x_root-x)*(1 if edge=='left' else -1)
@@ -123,15 +177,25 @@ class DockHost(ttk.Frame):
 			self.edges[edge].configure(height=self.sizes[edge])
 
 	def queue_save(self) -> None:
+		"""Queue the save."""
 		if getattr(self.app,'_closing',False):return
 		if self.save_timer is not None:self.after_cancel(self.save_timer)
 		self.save_timer=self.after(300,self.finish_save)
 
 	def finish_save(self) -> None:
+		"""Finish the save."""
 		self.save_timer=None
 		if not getattr(self.app,'_closing',False):self.app.save_docks()
 
 	def snapshot(self) -> tuple[dict[str, int], dict[str, str]]:
+		"""Snapshot the dock host.
+
+		Returns
+		-------
+		tuple[dict[str, int], dict[str, str]]
+			Collected values in the order and structure defined by this
+			operation.
+		"""
 		geometries=self.app.preferences.dock_geometry.copy()
 		for name,panel in self.panels.items():
 			if panel.floating:panel.remember_geometry()
@@ -139,10 +203,25 @@ class DockHost(ttk.Frame):
 		return self.sizes.copy(),geometries
 
 	def destroy(self) -> None:
+		"""Destroy the dock host and release its resources."""
 		if self.save_timer is not None:self.after_cancel(self.save_timer);self.save_timer=None
 		super().destroy()
 
 	def nearest_edge(self, x: int, y: int) -> str:
+		"""Return the nearest edge for the dock host.
+
+		Parameters
+		----------
+		x : int
+			Horizontal position in the coordinate system of the operation.
+		y : int
+			Vertical position in the coordinate system of the operation.
+
+		Returns
+		-------
+		str
+			The nearest edge for the dock host.
+		"""
 		x -= self.winfo_rootx(); y -= self.winfo_rooty()
 		width, height = max(1,self.winfo_width()), max(1,self.winfo_height())
 		if not (0 <= x <= width and 0 <= y <= height):
@@ -151,6 +230,7 @@ class DockHost(ttk.Frame):
 		return min(distances,key=distances.get)
 
 	def refresh_edges(self) -> None:
+		"""Refresh the edges."""
 		for name,panel in self.panels.items():
 			button=self.edge_buttons.get(name)
 			if button is not None and (button.edge!=panel.last_edge or panel.floating):
@@ -169,6 +249,17 @@ class DockHost(ttk.Frame):
 class DockPanel(tk.Frame):
 	shortcut_context = "panel"
 	def __init__(self, host: DockHost, name: str, title: str) -> None:
+		"""Initialize the dock panel.
+
+		Parameters
+		----------
+		host : DockHost
+			Host used by this operation.
+		name : str
+			Name of the requested item, field or resource.
+		title : str
+			Title shown for the dialog, document or navigation item.
+		"""
 		super().__init__(host, borderwidth=1, relief='solid')
 		from tyx.ui.themes.surfaces import register_surface
 		register_surface(self)
@@ -202,6 +293,13 @@ class DockPanel(tk.Frame):
 		self.content.pack(fill='both', expand=True)
 
 	def refresh_title_font(self, event: tk.Event | None=None) -> None:
+		"""Refresh the title font.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		face=ttk.Style(self).lookup('TLabel','font') or 'TkDefaultFont'
 		options=font.Font(self,font=face).actual();options['weight']='bold'
 		key=tuple(sorted(options.items()))
@@ -209,6 +307,15 @@ class DockPanel(tk.Frame):
 			self.title_font.configure(**options);self.title_font_key=key
 
 	def dock(self, position: str, persist: bool=True) -> None:
+		"""Dock the dock panel.
+
+		Parameters
+		----------
+		position : str
+			Position at which the operation applies.
+		persist : bool, optional
+			Whether to save the changed values in user preferences.
+		"""
 		if position not in ('left','right','top','bottom','floating','hidden'):raise ValueError('Unknown panel position.')
 		if self.floating:
 			self.remember_geometry()
@@ -231,6 +338,7 @@ class DockPanel(tk.Frame):
 			self.host.app.save_docks()
 
 	def toggle(self) -> None:
+		"""Toggle the dock panel."""
 		if self.position=='hidden':
 			if self.name=='find_replace':self.host.app.show_find()
 			else:self.host.app.show_panel(self.name)
@@ -239,6 +347,7 @@ class DockPanel(tk.Frame):
 			self.host.app.editor.focus_set()
 
 	def remember_geometry(self) -> None:
+		"""Remember the geometry."""
 		if self.floating and self.winfo_exists():
 			geometry=str(self.tk.call('wm','geometry',self._w))
 			# Ignore transient 1x1 dimensions before the WM has mapped the panel.
@@ -248,14 +357,35 @@ class DockPanel(tk.Frame):
 			self.saved_floating_geometry=geometry
 
 	def geometry_changed(self,event: tk.Event) -> None:
+		"""Handle changes to the geometry.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if event.widget is self and self.floating and not getattr(self.host.app,'_closing',False):
 			self.remember_geometry();self.host.queue_save()
 
 	def drag_start(self, event: tk.Event) -> None:
+		"""Start dragging the docked panel.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		self.drag_origin = event.x_root, event.y_root, self.winfo_rootx(), self.winfo_rooty()
 		self.dragged = False
 
 	def drag_move(self, event: tk.Event) -> None:
+		"""Update dragging the docked panel.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if abs(event.x_root-self.drag_origin[0])+abs(event.y_root-self.drag_origin[1]) < 5:
 			return
 		self.dragged = True
@@ -267,6 +397,13 @@ class DockPanel(tk.Frame):
 			self.tk.call('wm','geometry',self._w,f'+{max(0,x)}+{max(0,y)}')
 
 	def drag_end(self, event: tk.Event) -> None:
+		"""Finish dragging the docked panel.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.dragged:
 			self.dock(self.host.nearest_edge(event.x_root,event.y_root))
 			if self.floating:

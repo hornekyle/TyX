@@ -15,6 +15,13 @@ from tyx.core.document import Document
 
 
 def test_build_directories_and_quoted_placeholders(tmp_path: Path) -> None:
+	"""Verify build directories and quoted placeholders.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	folder = tmp_path/'folder with spaces'; folder.mkdir()
 	out = folder/'output'; out.mkdir()
 	doc = Document(path=folder/'notes file.typ')
@@ -27,6 +34,13 @@ def test_build_directories_and_quoted_placeholders(tmp_path: Path) -> None:
 
 
 def test_build_runs_without_blocking_and_collects_output(tmp_path: Path) -> None:
+	"""Verify build runs without blocking and collects output.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	runner = BuildRunner()
 	try:
 		runner.start(shlex.quote(sys.executable)+' -c '+shlex.quote('import os; print(os.getcwd()); raise SystemExit(3)'),tmp_path)
@@ -39,6 +53,13 @@ def test_build_runs_without_blocking_and_collects_output(tmp_path: Path) -> None
 
 
 def test_build_streams_partial_lines_before_process_exits(tmp_path: Path) -> None:
+	"""Verify build streams partial lines before process exits.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	runner=BuildRunner()
 	try:
 		code='import os,time; os.write(1,"α progress".encode()); time.sleep(.7); os.write(2,b" done\\n")'

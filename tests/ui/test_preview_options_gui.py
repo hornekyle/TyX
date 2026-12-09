@@ -18,11 +18,29 @@ from tyx.services.rendering import Result
 
 
 def loaded(app: Application) -> None:
+	"""Return the loaded for the preview options GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	wait_for(app,lambda:all(card.populated for session in app.render_sessions() for card in session.preview_bindings))
 
 
 @pytest.mark.parametrize('figures,commands',[(True,True),(False,True),(True,False),(False,False)])
 def test_independent_options_on_document_load(app: Application,figures: Any,commands: Any) -> None:
+	"""Verify independent options on document load.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	figures : object
+		Test case figures supplied to this regression check.
+	commands : object
+		Test case commands supplied to this regression check.
+	"""
 	app.preferences.save(render_figures=figures,render_inline_commands=commands)
 	app.set_inline_commands(['note'])
 	set_document(app,'#figure(caption:[Caption])[Figure $x$]\n#note(title:"Note")[Command $y$]\n$z$')
@@ -40,6 +58,13 @@ def test_independent_options_on_document_load(app: Application,figures: Any,comm
 
 
 def test_preferences_apply_restore_each_kind_without_touching_equations(app: Application) -> None:
+	"""Verify preferences apply restore each kind without touching equations.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.set_inline_commands(['note'])
 	source='#figure(caption:[Caption])[Figure]\n#note(title:"Note")[Command]\n$x$'
 	set_document(app,source);loaded(app)
@@ -65,6 +90,15 @@ def test_preferences_apply_restore_each_kind_without_touching_equations(app: App
 
 
 def test_disable_cancels_pending_timer_and_ignores_late_result(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify disable cancels pending timer and ignores late result.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	requests=[]
 	monkeypatch.setattr(app.renderer,'request',lambda values:requests.append(list(values)))
 	set_document(app,'#figure(caption:[])[Body]')
@@ -81,6 +115,13 @@ def test_disable_cancels_pending_timer_and_ignores_late_result(app: Application,
 
 
 def test_hidden_nested_previews_follow_preferences_before_becoming_visible(app: Application) -> None:
+	"""Verify hidden nested previews follow preferences before becoming visible.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.set_inline_commands(['note'])
 	set_document(app,'#note[#figure(caption:[Inner])[Nested]]')
 	parent=app.editor.command_widgets[0];loaded(app)

@@ -21,6 +21,13 @@ ALIGN_ENVIRONMENTS=frozenset(('align','alignat','flalign','eqnarray','aligned','
 
 @lru_cache(maxsize=1)
 def symbols() -> dict[str,str]:
+	"""Return the LaTeX-to-Typst math symbol mapping.
+
+	Returns
+	-------
+	dict[str, str]
+		The LaTeX-to-Typst math symbol mapping.
+	"""
 	data: object=json.loads(files('tyx').joinpath('assets/latex_symbols.json').read_text(encoding='utf-8'))
 	if not isinstance(data,dict):raise ValueError('Invalid bundled symbol table.')
 	result={key[1:]:value for key,value in data.items() if isinstance(key,str) and isinstance(value,str) and re.fullmatch(r'\\[A-Za-z]+',key) and value and not unicodedata.category(value[0]).startswith('M')}
@@ -29,6 +36,20 @@ def symbols() -> dict[str,str]:
 
 
 def unicode_font(command: str, body: str) -> str | None:
+	"""Map styled math characters to their Unicode alphabet equivalents.
+
+	Parameters
+	----------
+	command : str
+		Command name, callback or source command to process.
+	body : str
+		Body content or syntax node being processed.
+
+	Returns
+	-------
+	str | None
+		Result of the operation, or None when no value is available.
+	"""
 	styles={'mathbb':'DOUBLE-STRUCK','mathbf':'BOLD','boldsymbol':'BOLD ITALIC','bm':'BOLD ITALIC','mathcal':'SCRIPT','mathfrak':'FRAKTUR','mathit':'ITALIC'}
 	if command not in styles:return None
 	plain=body.replace(' ','')

@@ -17,6 +17,13 @@ class ViewControlSlot(ttk.Frame):
 		Shared pane header containing the split, swap and close buttons.
 	"""
 	def __init__(self, parent: ttk.Frame) -> None:
+		"""Initialize the view control slot.
+
+		Parameters
+		----------
+		parent : ttk.Frame
+			Parent widget or controller that owns the created resource.
+		"""
 		super().__init__(parent)
 		self.pending: str | None=None;self.closed=False
 		self.canvas=tk.Canvas(self,width=1,height=1,highlightthickness=0)
@@ -32,9 +39,17 @@ class ViewControlSlot(ttk.Frame):
 		self.canvas.bind('<Shift-MouseWheel>',self.wheel)
 
 	def schedule(self, event: tk.Event | None=None) -> None:
+		"""Schedule deferred view control slot work without duplicating its timer.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if not self.closed and self.pending is None:self.pending=self.after_idle(self.refresh)
 
 	def refresh(self) -> None:
+		"""Refresh the view control slot from its current state."""
 		if self.pending is not None:self.after_cancel(self.pending)
 		self.pending=None
 		if self.closed:return
@@ -54,9 +69,22 @@ class ViewControlSlot(ttk.Frame):
 		self.canvas.itemconfigure(self.window,width=width,height=height)
 
 	def wheel(self, event: tk.Event) -> str:
+		"""Return the wheel for the view control slot.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			The wheel for the view control slot.
+		"""
 		self.canvas.xview_scroll(-1 if event.delta>0 else 1,'units');return 'break'
 
 	def destroy(self) -> None:
+		"""Destroy the view control slot and release its resources."""
 		self.closed=True
 		if self.pending is not None:self.after_cancel(self.pending);self.pending=None
 		super().destroy()

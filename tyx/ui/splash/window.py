@@ -28,6 +28,13 @@ class SplashScreen:
 		Application interpreter owning the affected widgets.
 	"""
 	def __init__(self,root: tk.Tk) -> None:
+		"""Initialize the splash screen.
+
+		Parameters
+		----------
+		root : tk.Tk
+			Root directory or owning application for this operation.
+		"""
 		self.root = root; self.closed = False; self.timer = None; self.value = 0; self.message = 'Starting...'; self.logo = None
 		self.started = monotonic()
 		from tyx.ui.splash.position import startup_area
@@ -43,7 +50,28 @@ class SplashScreen:
 		self.canvas = tk.Canvas(root,width=self.width,height=self.height,background='#f8f3e7',highlightthickness=0,borderwidth=0)
 		self.canvas.pack(fill='both',expand=True)
 		c=self.canvas
-		def rectangle(x1: int,y1: int,x2: int,y2: int,**options: Any) -> int:return c.create_rectangle(x1*s,y1*s,x2*s,y2*s,**options)
+		def rectangle(x1: int,y1: int,x2: int,y2: int,**options: Any) -> int:
+			"""Return the rectangle for the init.
+
+			Parameters
+			----------
+			x1 : int
+				X1 used by this operation.
+			y1 : int
+				Y1 used by this operation.
+			x2 : int
+				X2 used by this operation.
+			y2 : int
+				Y2 used by this operation.
+			**options : dict, optional
+				Additional keyword options supplied to the underlying operation.
+
+			Returns
+			-------
+			int
+				The rectangle for the init.
+			"""
+			return c.create_rectangle(x1*s,y1*s,x2*s,y2*s,**options)
 		face=font.nametofont('TkDefaultFont',root=root).actual('family')
 		rectangle(0,0,560,5,fill='#e6e4df',outline='')
 		rectangle(0,5,560,300,outline='#d0cdbd',width=1)
@@ -65,6 +93,15 @@ class SplashScreen:
 		c.create_text(524*s,276*s,text=__version__,anchor='e',fill='#626871',font=(face,-round(11*s)))
 
 	def progress(self,value: int,message: str) -> None:
+		"""Progress the splash screen.
+
+		Parameters
+		----------
+		value : int
+			Value to validate, assign or convert.
+		message : str
+			User-facing or diagnostic message for the operation.
+		"""
 		if self.closed:return
 		value=max(self.value,max(0,min(100,int(value))))
 		if value!=self.value:
@@ -74,6 +111,13 @@ class SplashScreen:
 			self.message=message;self.canvas.itemconfigure(self.status,text=message)
 
 	def tick(self,messages: SimpleQueue) -> None:
+		"""Advance the scheduled display update and its animation state.
+
+		Parameters
+		----------
+		messages : SimpleQueue
+			Messages used by this operation.
+		"""
 		self.timer=None
 		if self.closed:return
 		last=None;finished=False
@@ -93,6 +137,7 @@ class SplashScreen:
 		self.timer=self.root.after(30,self.tick,messages)
 
 	def close(self) -> None:
+		"""Close the splash screen and release its resources."""
 		if self.closed:return
 		self.closed=True
 		if self.timer is not None:self.root.after_cancel(self.timer);self.timer=None
@@ -120,6 +165,7 @@ def receive(stream: io.StringIO,messages: SimpleQueue) -> None:
 
 
 def main() -> None:
+	"""Run the window entry point."""
 	messages=SimpleQueue()
 	Thread(target=receive,args=(sys.stdin,messages),name='startup progress',daemon=True).start()
 	root=tk.Tk(baseName='tyx-splash',className='TyXSplash')

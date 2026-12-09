@@ -17,11 +17,27 @@ from tests.ui.test_gui import app,set_document,wait_for,pytestmark
 
 
 def ready(app: Application) -> None:
+	"""Return the ready for the equation stability GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	wait_for(app,lambda:all(card.populated for session in app.render_sessions() for card in session.preview_bindings))
 	app.update()
 
 
 def test_displayed_equations_survive_cache_cleanup_and_real_keypresses(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify displayed equations survive cache cleanup and real keypresses.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify();app.spell_enabled.set(False)
 	set_document(app,'Type here\n\n$ x^2 $\n\n$x$\n#figure(caption:[Caption $y$])[Body $z$]\n')
 	ready(app)
@@ -31,6 +47,22 @@ def test_displayed_equations_survive_cache_cleanup_and_real_keypresses(app: Appl
 	for label,_,_ in cards:
 		original=label.configure
 		def configure(*args: Any,_original: Any=original,**kwargs: Any) -> Any:
+			"""Configure the equation stability GUI.
+
+			Parameters
+			----------
+			_original : object, optional
+				Test case original supplied to this regression check.
+			*args : tuple, optional
+				Additional positional values supplied by the caller.
+			**kwargs : dict, optional
+				Additional keyword options supplied to the underlying operation.
+
+			Returns
+			-------
+			object
+				Fixture or simulated result consumed by the test.
+			"""
 			if 'image' in kwargs:assignments.append(kwargs['image'])
 			return _original(*args,**kwargs)
 		monkeypatch.setattr(label,'configure',configure)
@@ -49,6 +81,13 @@ def test_displayed_equations_survive_cache_cleanup_and_real_keypresses(app: Appl
 
 
 def test_equation_draft_keeps_previous_preview_until_new_render_completes(app: Application) -> None:
+	"""Verify equation draft keeps previous preview until new render completes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'$x$ and $y$')
 	ready(app)
 	other=app.preview_bindings[1].widget;other_image=str(other.cget('image'))
@@ -64,6 +103,13 @@ def test_equation_draft_keeps_previous_preview_until_new_render_completes(app: A
 
 
 def test_image_owner_is_released_when_equation_widget_is_destroyed(app: Application) -> None:
+	"""Verify image owner is released when equation widget is destroyed.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'$x$');ready(app)
 	label=app.preview_bindings[0].widget;name=app.tk.splitlist(label.cget('image'))[0]
 	assert label._equation_photo is not None
@@ -75,6 +121,17 @@ def test_image_owner_is_released_when_equation_widget_is_destroyed(app: Applicat
 
 @pytest.mark.parametrize('source',['$x$','$ x^2 $'])
 def test_equation_editor_immediately_adopts_displayed_photo_without_rendering(app: Application,monkeypatch: pytest.MonkeyPatch,source: str) -> None:
+	"""Verify equation editor adopts displayed photo without rendering.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	source : str
+		Source text or source resource consumed by the operation.
+	"""
 	set_document(app,source);ready(app)
 	card=app.preview_bindings[0];photo=card.widget._equation_photo;result=app.render_result(card.key)
 	app.photos.clear();app.renderer.cache.clear()
@@ -91,6 +148,13 @@ def test_equation_editor_immediately_adopts_displayed_photo_without_rendering(ap
 
 
 def test_nested_equation_editor_adopts_its_fragment_image(app: Application) -> None:
+	"""Verify nested equation editor adopts its fragment image.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'#figure(caption: [Caption])[Body $y$]')
 	app.open_component(app.document.index.figures[0].span);body=app.draft.body
 	ready(app);card=body.preview_bindings[0];photo=card.widget._equation_photo
@@ -100,6 +164,15 @@ def test_nested_equation_editor_adopts_its_fragment_image(app: Application) -> N
 
 
 def test_cached_image_is_not_reused_for_changed_render_settings(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify cached image is not reused for changed render settings.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from dataclasses import replace
 	set_document(app,'$x$');ready(app)
 	old=app.preview_bindings[0].key;request=app.active_view.equation_request
@@ -111,10 +184,33 @@ def test_cached_image_is_not_reused_for_changed_render_settings(app: Application
 
 
 def test_equation_edits_share_analysis_and_cancel_preview_timer(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify equation edits share analysis and cancel preview timer.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui.components import equation as widgets
 	set_document(app,'$x$');ready(app)
 	calls=[];index=widgets.Index
 	def analyze(*args: Any,**kwargs: Any) -> Any:
+		"""Return the analyze for the equation stability GUI.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		object
+			The analyze for the equation stability GUI.
+		"""
 		calls.append(1);return index(*args,**kwargs)
 	monkeypatch.setattr(widgets,'Index',analyze)
 	app.open_equation(app.document.index.equations[0]);draft=app.draft
@@ -129,6 +225,13 @@ def test_equation_edits_share_analysis_and_cancel_preview_timer(app: Application
 
 
 def test_unchanged_result_does_not_emit_preview_changed(app: Application) -> None:
+	"""Handle changes to the test unchanged result does not emit preview.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'$x$');ready(app)
 	card=app.preview_bindings[0];events=[]
 	card.widget.bind('<<EquationPreviewChanged>>',lambda event:events.append(1),add=True)

@@ -95,11 +95,28 @@ class ProjectIndex:
 	"""Cache disk documents while always preferring live, unsaved tab buffers."""
 
 	def __init__(self) -> None:
+		"""Initialize the project index."""
 		self.cache: OrderedDict[Path, tuple[tuple[int, int], Document]] = OrderedDict()
 		self.documents: list[Document] = []
 		self.diagnostics: list[str] = []
 
 	def read(self, path: pathlib.Path, open_documents: dict[pathlib.Path, Document], commands: Iterable[str]) -> Document:
+		"""Read project source for include and navigation analysis.
+
+		Parameters
+		----------
+		path : pathlib.Path
+			Filesystem path of the file or directory being processed.
+		open_documents : dict[pathlib.Path, Document]
+			Open documents used by this operation.
+		commands : Iterable[str]
+			Commands used by this operation.
+
+		Returns
+		-------
+		Document
+			Value produced by the requested operation.
+		"""
 		commands = tuple(commands)
 		path = Path(path).resolve()
 		if path in open_documents:
@@ -117,12 +134,38 @@ class ProjectIndex:
 		return cached[1]
 
 	def collect(self, entry: Document, open_documents: dict[pathlib.Path, Document], commands: Iterable[str], *, root_directory: Path | None=None) -> list[Document]:
+		"""Collect navigation targets from the document and its local includes.
+
+		Parameters
+		----------
+		entry : Document
+			Entry used by this operation.
+		open_documents : dict[pathlib.Path, Document]
+			Open documents used by this operation.
+		commands : Iterable[str]
+			Commands used by this operation.
+		root_directory : Path | None, optional
+			Root directory used by this operation.
+
+		Returns
+		-------
+		list[Document]
+			Collected values in the order and structure defined by this
+			operation.
+		"""
 		self.documents, self.diagnostics = [], []
 		commands = tuple(commands)
 		root = root_directory or (entry.path.parent if entry.path else Path.cwd())
 		seen: set[Path | int] = set()
 		stack: set[Path | int] = set()
 		def visit(document: Document) -> None:
+			"""Visit the collect.
+
+			Parameters
+			----------
+			document : Document
+				Source document or shared document model.
+			"""
 			identity = document.path or id(document)
 			if identity in stack:
 				self.diagnostics.append(f"Include cycle: {document.path}")

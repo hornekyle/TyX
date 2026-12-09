@@ -39,6 +39,18 @@ class UninstallResult:
 
 
 def signature(path: Path) -> tuple[object,...] | None:
+	"""Return the signature for the maintenance.
+
+	Parameters
+	----------
+	path : Path
+		Filesystem path of the file or directory being processed.
+
+	Returns
+	-------
+	tuple[object, ...] | None
+		The signature for the maintenance.
+	"""
 	try:
 		stat=path.lstat()
 		return stat.st_mtime_ns,stat.st_ctime_ns,stat.st_size,stat.st_ino,stat.st_mode,os.readlink(path) if path.is_symlink() else ''
@@ -46,6 +58,20 @@ def signature(path: Path) -> tuple[object,...] | None:
 
 
 def review_install(python_executable: str='', *, paths: InstallPaths | None=None) -> MaintenancePlan:
+	"""Review the install.
+
+	Parameters
+	----------
+	python_executable : str, optional
+		Python executable selected for launching the application.
+	paths : InstallPaths | None, optional
+		Resolved file locations used by the operation.
+
+	Returns
+	-------
+	MaintenancePlan
+		Value produced by the requested operation.
+	"""
 	paths=paths or install_paths();python=resolve_python(python_executable);report=check_python(python)
 	files=[paths.archive,paths.desktop,paths.icon]+([paths.mime] if paths.mime else [])
 	associations=() if paths.platform=='win32' else tuple(path for path,_ in default_payloads(PROJECT_MIME,paths.desktop.name))
@@ -60,6 +86,20 @@ def review_install(python_executable: str='', *, paths: InstallPaths | None=None
 
 
 def review_uninstall(*, paths: InstallPaths | None=None, settings: Path | None=None) -> MaintenancePlan:
+	"""Review the uninstall.
+
+	Parameters
+	----------
+	paths : InstallPaths | None, optional
+		Resolved file locations used by the operation.
+	settings : Path | None, optional
+		Configuration values controlling the operation.
+
+	Returns
+	-------
+	MaintenancePlan
+		Value produced by the requested operation.
+	"""
 	paths=paths or install_paths();files=[paths.archive,paths.desktop,paths.icon]+([paths.mime] if paths.mime else [])
 	integration_changes=any(path.exists() or path.is_symlink() for path in files)
 	if settings is not None:files.extend(item.path for item in configuration_files(settings))
@@ -81,11 +121,30 @@ def review_uninstall(*, paths: InstallPaths | None=None, settings: Path | None=N
 
 
 def validate_plan(plan: MaintenancePlan) -> None:
+	"""Validate plan before they are applied.
+
+	Parameters
+	----------
+	plan : MaintenancePlan
+		Reviewed work plan describing the authorized file changes.
+	"""
 	for path,before in plan.baselines:
 		if signature(path)!=before:raise OSError(f'{path} changed after the review. Rescan before continuing.')
 
 
 def uninstall_application(plan: MaintenancePlan) -> UninstallResult:
+	"""Uninstall the application.
+
+	Parameters
+	----------
+	plan : MaintenancePlan
+		Reviewed work plan describing the authorized file changes.
+
+	Returns
+	-------
+	UninstallResult
+		Value produced by the requested operation.
+	"""
 	if plan.operation!='uninstall':raise ValueError('Expected an uninstall plan.')
 	validate_plan(plan);removed=[];notices=[]
 	files=[plan.paths.archive,plan.paths.desktop,plan.paths.icon]+([plan.paths.mime] if plan.paths.mime else [])

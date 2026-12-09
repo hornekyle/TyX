@@ -15,6 +15,15 @@ if TYPE_CHECKING:
 
 @pytest.mark.parametrize('name',['Plastik','QNX'])
 def test_classic_theme_registration_and_states(app: Application,name: str) -> None:
+	"""Verify classic theme registration and states.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	name : str
+		Name of the requested item, field or resource.
+	"""
 	module=plastik if name=='Plastik' else qnx;register=module.register_plastik_theme if name=='Plastik' else module.register_qnx_theme
 	before=app.style.theme_use();images=app.classic_theme_images[name]
 	assert register(app.style)==name and app.style.theme_use()==before
@@ -34,6 +43,15 @@ def test_classic_theme_registration_and_states(app: Application,name: str) -> No
 
 @pytest.mark.parametrize('name',['Plastik','QNX'])
 def test_classic_themes_fit_large_controls_and_preserve_editor_colors(app: Application,name: str) -> None:
+	"""Verify classic themes fit large controls and preserve editor colors.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	name : str
+		Name of the requested item, field or resource.
+	"""
 	app.style.theme_use(name);app.deiconify();large=font.Font(root=app,family='sans',size=20)
 	app.style.configure('Large.TButton',font=large)
 	frame=ttk.Frame(app);frame.pack()

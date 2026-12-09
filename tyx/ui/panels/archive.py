@@ -26,6 +26,13 @@ class ArchivePanel(DockPanel):
 		Docking and application owner.
 	"""
 	def __init__(self, host: DockHost) -> None:
+		"""Initialize the archive panel.
+
+		Parameters
+		----------
+		host : DockHost
+			Host used by this operation.
+		"""
 		super().__init__(host,'archive','Archive contents')
 		self.entries: dict[str,tuple[ArchiveProject,str]]={}
 		self.icons=file_icons(self)
@@ -56,6 +63,17 @@ class ArchivePanel(DockPanel):
 		self.drag=ArchiveDrag(self);self.populate()
 
 	def add_buttons(self, frame: ttk.Frame, actions: tuple[tuple[str,Callable[[],object]],...], start_row: int=0) -> None:
+		"""Add the buttons.
+
+		Parameters
+		----------
+		frame : ttk.Frame
+			Container widget for the controls or rendered content.
+		actions : tuple[tuple[str, Callable[[], object]], ...]
+			Actions used by this operation.
+		start_row : int, optional
+			Start row used by this operation.
+		"""
 		frame.columnconfigure((0,1),weight=1)
 		for index,(label,command) in enumerate(actions):
 			button=IconButton(frame,text='Delete file' if label=='Delete' else label,command=command,image=menu_icon(self,label))
@@ -63,6 +81,13 @@ class ArchivePanel(DockPanel):
 			self.buttons[label]=button
 
 	def wrap_description(self, event: tk.Event) -> None:
+		"""Fit the archive description to the available control width.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		width=max(40,event.width-4)
 		if int(self.message.cget('wraplength'))!=width:self.message.configure(wraplength=width)
 

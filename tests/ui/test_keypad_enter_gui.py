@@ -19,12 +19,30 @@ from tyx.ui.dialogs.files import FileDialog
 
 
 def press(app: Application,widget: tk.Widget,state: int=0) -> None:
+	"""Press the keypad enter GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	widget : tk.Widget
+		Widget to configure, inspect or associate with the operation.
+	state : int, optional
+		State to inspect, store or apply.
+	"""
 	app.deiconify();widget.focus_force();app.update()
 	widget.event_generate('<KeyPress>',keysym='KP_Enter',state=state)
 	app.update()
 
 
 def test_keypad_enter_inserts_one_newline_in_document(app: Application) -> None:
+	"""Verify keypad enter inserts one newline in document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'Text');app.editor.mark_set('insert','end-1c')
 	press(app,app.editor)
 	app.editor.event_generate('<KeyRelease>',keysym='KP_Enter');app.update()
@@ -32,6 +50,13 @@ def test_keypad_enter_inserts_one_newline_in_document(app: Application) -> None:
 
 
 def test_keypad_press_release_preserve_shift_and_lock_state(app: Application) -> None:
+	"""Verify keypad press release preserve shift and lock state.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	entry=ttk.Entry(app);entry.pack();events=[]
 	entry.bind('<Shift-Return>',lambda e:events.append(('press',e.keysym,e.state)))
 	entry.bind('<KeyRelease-Return>',lambda e:events.append(('release',e.keysym,e.state)))
@@ -41,6 +66,13 @@ def test_keypad_press_release_preserve_shift_and_lock_state(app: Application) ->
 
 
 def test_control_keypad_enter_applies_equation(app: Application) -> None:
+	"""Verify control keypad enter applies equation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'$x$');app.open_equation(app.document.index.equations[0]);app.update()
 	draft=app.draft;draft.code.delete('1.0','end');draft.code.insert('1.0','$y$')
 	draft.request_preview();wait_for(app,lambda:app.render_result(draft.key) is not None)
@@ -49,6 +81,13 @@ def test_control_keypad_enter_applies_equation(app: Application) -> None:
 
 
 def test_keypad_enter_accepts_prompt_once(app: Application) -> None:
+	"""Verify keypad enter accepts prompt once.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=StringDialog(app,'Test','Value:','answer');dialog.deiconify()
 	errors=[];app.report_callback_exception=lambda *args:errors.append(args)
 	press(app,dialog.entry)
@@ -56,6 +95,13 @@ def test_keypad_enter_accepts_prompt_once(app: Application) -> None:
 
 
 def test_remapped_return_also_disables_old_keypad_binding(app: Application) -> None:
+	"""Verify remapped return also disables old keypad binding.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.shortcuts.configure({**app.shortcuts.values,'prompt_accept':'<F6>'})
 	dialog=StringDialog(app,'Test','Value:','answer');dialog.deiconify()
 	press(app,dialog.entry)
@@ -65,6 +111,15 @@ def test_remapped_return_also_disables_old_keypad_binding(app: Application) -> N
 
 
 def test_keypad_enter_accepts_file_dialog(app: Application,tmp_path: Path) -> None:
+	"""Verify keypad enter accepts file dialog.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'notes.typ';path.write_text('Text')
 	dialog=FileDialog(app,initialdir=tmp_path);dialog.deiconify()
 	wait_for(app,lambda:not dialog.busy)
@@ -74,6 +129,13 @@ def test_keypad_enter_accepts_file_dialog(app: Application,tmp_path: Path) -> No
 
 
 def test_keypad_enter_selects_native_combobox_popup_item(app: Application) -> None:
+	"""Verify keypad enter selects native combobox popup item.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	combo=ttk.Combobox(app,values=('one','two'),state='readonly');combo.pack()
 	app.deiconify();combo.focus_force();app.update()
 	app.tk.call('ttk::combobox::Post',str(combo));app.update()

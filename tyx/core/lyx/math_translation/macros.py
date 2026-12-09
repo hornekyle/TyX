@@ -39,10 +39,36 @@ class MathMacro:
 
 
 def literal(tokens: list[Token]) -> str:
+	"""Recover a literal macro token sequence without expanding it.
+
+	Parameters
+	----------
+	tokens : list[Token]
+		Ordered lexical tokens to inspect or translate.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	return ''.join(token.value for token in tokens)
 
 
 def definition(cursor: Cursor, macros: dict[str,MathMacro]) -> MathMacro:
+	"""Parse a supported LaTeX math macro definition.
+
+	Parameters
+	----------
+	cursor : Cursor
+		Parser position or token cursor used to read source.
+	macros : dict[str, MathMacro]
+		Macros used by this operation.
+
+	Returns
+	-------
+	MathMacro
+		Value produced by the requested operation.
+	"""
 	command=cursor.take();starred=cursor.peek()=='*'
 	if starred:cursor.take()
 	name_tokens=cursor.group() if cursor.peek()=='{' else [cursor.take()]
@@ -111,6 +137,23 @@ def collect_macros(source: str, initial: Mapping[str,MathMacro] | None=None) -> 
 
 
 def expand(cursor: Cursor, macro: MathMacro, invocation: Token) -> list[Token]:
+	"""Expand supported LaTeX math macros before expression translation.
+
+	Parameters
+	----------
+	cursor : Cursor
+		Parser position or token cursor used to read source.
+	macro : MathMacro
+		Macro used by this operation.
+	invocation : Token
+		Invocation used by this operation.
+
+	Returns
+	-------
+	list[Token]
+		Collected values in the order and structure defined by this
+		operation.
+	"""
 	arguments: list[list[Token]]=[]
 	if macro.default is not None:
 		arguments.append(cursor.group('[',']') if cursor.peek()=='[' else tokenize(macro.default))

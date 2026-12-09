@@ -10,6 +10,13 @@ from tyx.settings.preferences import Preferences
 
 
 def test_math_preference_refreshes_existing_and_draft_previews(app: Application) -> None:
+	"""Verify math preference refreshes existing and draft previews.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source='Inline $x$ and display\n$ x^2 $\n'
 	set_document(app,source)
 	views=list(app.editor._views.values())

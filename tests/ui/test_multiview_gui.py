@@ -17,6 +17,15 @@ from tests.ui.test_gui import app,set_document,wait_for,pytestmark
 
 @pytest.mark.parametrize('orient',['horizontal','vertical'])
 def test_split_synchronizes_typing_undo_and_identity(app: Application,orient: Any) -> None:
+	"""Verify split synchronizes typing undo and identity.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	orient : object
+		Test case orient supplied to this regression check.
+	"""
 	app.deiconify();set_document(app,'Before $x$ after\n'+'Line\n'*60)
 	first=app.active_view;owner=app.active_tab
 	app.workspace.split(orient);app.update();second=app.active_view
@@ -38,6 +47,17 @@ def test_split_synchronizes_typing_undo_and_identity(app: Application,orient: An
 
 
 def test_tabs_assign_documents_to_focused_pane_and_nested_splits_close(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify tabs assign documents to focused pane and nested splits close.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui import app as module
 	monkeypatch.setattr(module.messagebox,"askyesnocancel",lambda *a,**k:False)
 	app.deiconify();a=app.active_tab;set_document(app,'First')
@@ -57,6 +77,15 @@ def test_tabs_assign_documents_to_focused_pane_and_nested_splits_close(app: Appl
 
 
 def test_inline_draft_protection_and_source_mode_are_per_view(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify inline draft protection and source mode are per view.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify();set_document(app,'Before $x$ after')
 	first=app.active_view;app.workspace.split('horizontal');second=app.active_view
 	second.source_mode.set(True);second.toggle_source();app.update()
@@ -70,6 +99,13 @@ def test_inline_draft_protection_and_source_mode_are_per_view(app: Application,m
 
 
 def test_shared_equation_images_survive_typing_swap_close_and_zoom(app: Application) -> None:
+	"""Verify shared equation images survive typing swap close and zoom.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'Before $x^2$ after\n')
 	first=app.active_view;app.workspace.split('horizontal');second=app.active_view
 	wait_for(app,lambda: all(card.populated for session in app.render_sessions() for card in session.preview_bindings))
@@ -86,6 +122,15 @@ def test_shared_equation_images_survive_typing_swap_close_and_zoom(app: Applicat
 
 
 def test_external_reload_updates_all_views_and_independent_source_modes(app: Application,tmp_path: Path) -> None:
+	"""Verify external reload updates all views and independent source modes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'file.typ';path.write_text('Before $x$ after');app.open_path(path);app.deiconify()
 	owner=app.active_tab;first=app.active_view;app.workspace.split('horizontal');second=app.active_view
 	second.source_mode.set(True);second.toggle_source()
@@ -101,6 +146,13 @@ def test_external_reload_updates_all_views_and_independent_source_modes(app: App
 
 
 def test_closing_primary_pane_keeps_editable_document_and_root_tab(app: Application) -> None:
+	"""Verify closing primary pane keeps editable document and root tab.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'Shared')
 	first=app.active_view;owner=app.active_tab;app.workspace.split('horizontal');second=app.active_view
 	app.workspace.close_view(first);app.update()
@@ -112,6 +164,13 @@ def test_closing_primary_pane_keeps_editable_document_and_root_tab(app: Applicat
 
 
 def test_nested_pair_swap_moves_subtree_and_preserves_buffers(app: Application) -> None:
+	"""Verify nested pair swap moves subtree and preserves buffers.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'Buffer')
 	app.workspace.split('horizontal');app.workspace.split('vertical');app.update()
 	before=list(app.workspace.leaves());left=before[0].view
@@ -121,6 +180,15 @@ def test_nested_pair_swap_moves_subtree_and_preserves_buffers(app: Application) 
 
 
 def test_click_and_ctrl_wheel_target_correct_document(app: Application,tmp_path: Path) -> None:
+	"""Verify click and ctrl wheel target correct document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from types import SimpleNamespace
 	from tyx.ui.editor.scrolling import route_wheel
 	app.deiconify();set_document(app,'First');a=app.active_tab
@@ -134,6 +202,15 @@ def test_click_and_ctrl_wheel_target_correct_document(app: Application,tmp_path:
 
 
 def test_save_all_preserves_visible_views_and_positions(app: Application,tmp_path: Path) -> None:
+	"""Verify save all preserves visible views and positions.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	a=tmp_path/'a.typ';a.write_text('One\n'*100);app.open_path(a);app.deiconify()
 	app.workspace.split('horizontal');app.update();second=app.active_view
 	second.editor.mark_set('insert','40.1');second.editor.yview('40.0');app.update()
@@ -149,6 +226,13 @@ def test_save_all_preserves_visible_views_and_positions(app: Application,tmp_pat
 
 
 def test_switching_views_breaks_shared_typing_undo_group(app: Application) -> None:
+	"""Verify switching views breaks shared typing undo group.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'Start')
 	first=app.active_view;app.workspace.split('horizontal');second=app.active_view
 	second.editor.insert('end-1c',' second')
@@ -159,6 +243,17 @@ def test_switching_views_breaks_shared_typing_undo_group(app: Application) -> No
 
 @pytest.mark.parametrize('orient,nested',[('horizontal','horizontal'),('vertical','vertical'),('horizontal','vertical'),('vertical','horizontal')])
 def test_splitting_keeps_existing_sash_sizes(app: Application,orient: str,nested: str) -> None:
+	"""Verify splitting keeps existing sash sizes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	orient : str
+		Test case orient supplied to this regression check.
+	nested : str
+		Test case nested supplied to this regression check.
+	"""
 	app.deiconify();app.geometry('1200x900');app.update()
 	workspace=app.workspace;workspace.split(orient);app.update();root=workspace.tree
 	size=root.paned.winfo_width() if orient=='horizontal' else root.paned.winfo_height()
@@ -176,6 +271,13 @@ def test_splitting_keeps_existing_sash_sizes(app: Application,orient: str,nested
 
 
 def test_quick_repeated_splits_keep_sizes_pending_geometry(app: Application) -> None:
+	"""Verify quick repeated splits keep sizes pending geometry.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.geometry('1200x900');app.update()
 	workspace=app.workspace;workspace.split('horizontal');app.update();root=workspace.tree
 	root.paned.sashpos(0,round(root.paned.winfo_width()*.04));app.update()
@@ -190,6 +292,13 @@ def test_quick_repeated_splits_keep_sizes_pending_geometry(app: Application) -> 
 
 
 def test_splits_restore_when_hidden_workspace_becomes_visible(app: Application) -> None:
+	"""Verify splits restore when hidden workspace becomes visible.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	workspace=app.workspace
 	workspace.split('horizontal');workspace.split('vertical')
 	app.deiconify();app.geometry('1200x900');app.update()
@@ -200,6 +309,15 @@ def test_splits_restore_when_hidden_workspace_becomes_visible(app: Application) 
 
 
 def test_only_active_toolbar_uses_light_document_color_across_themes(app: Application,tmp_path: Path) -> None:
+	"""Verify only active toolbar uses light document color across themes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tyx.settings.color_sequence import color_variants
 	app.deiconify();first=app.active_view
 	app.workspace.split('horizontal');app.update()

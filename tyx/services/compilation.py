@@ -106,6 +106,29 @@ def preview_fonts() -> typst.Fonts:
 
 def _compile(source: str, directory: str | Path, *, output_format: Literal['pdf', 'png'],
 	ppi: float = 144.0, strict_root: bool = False, root_directory: str | Path | None = None) -> tuple[bytes, ...]:
+	"""Compile Typst source with the selected paths and output settings.
+
+	Parameters
+	----------
+	source : str
+		Source text or source resource consumed by the operation.
+	directory : str | Path
+		Directory used to resolve or store the operation files.
+	output_format : Literal['pdf', 'png']
+		Output format used by this operation.
+	ppi : float, optional
+		Ppi used by this operation.
+	strict_root : bool, optional
+		Whether to enable strict root for this operation.
+	root_directory : str | Path | None, optional
+		Root directory used by this operation.
+
+	Returns
+	-------
+	tuple[bytes, ...]
+		Collected values in the order and structure defined by this
+		operation.
+	"""
 	import typst
 	directory = Path(directory).resolve()
 	if root_directory is not None: root = Path(root_directory).resolve()

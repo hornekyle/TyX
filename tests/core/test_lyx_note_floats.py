@@ -11,18 +11,59 @@ from tests.core.test_lyx_floats import caption
 
 
 def external(name: str) -> str:
+	"""Return the external for the LyX note floats.
+
+	Parameters
+	----------
+	name : str
+		Name of the requested item, field or resource.
+
+	Returns
+	-------
+	str
+		The external for the LyX note floats.
+	"""
 	return inset('External','\ttemplate TikZ\n\tfilename '+name+'.pgf')
 
 
 def floating(body: str, title: str, name: str) -> str:
+	"""Return the floating for the LyX note floats.
+
+	Parameters
+	----------
+	body : str
+		Body content or syntax node being processed.
+	title : str
+		Title shown for the dialog, document or navigation item.
+	name : str
+		Name of the requested item, field or resource.
+
+	Returns
+	-------
+	str
+		The floating for the LyX note floats.
+	"""
 	return inset('Float figure',paragraph('Plain Layout',body+caption(title,name)))
 
 
 def note(body: str) -> str:
+	"""Return the note for the LyX note floats.
+
+	Parameters
+	----------
+	body : str
+		Body content or syntax node being processed.
+
+	Returns
+	-------
+	str
+		The note for the LyX note floats.
+	"""
 	return inset('Note Note','status open\n'+paragraph('Plain Layout',body))
 
 
 def test_four_note_wrappers_preserve_four_outer_and_two_inner_floats() -> None:
+	"""Verify four note wrappers preserve four outer and two inner floats."""
 	first=floating(external('first'),'First caption','fig:first')
 	inner_a=floating(external('inner-a'),'Inner A caption','fig:inner-a')
 	inner_b=floating(external('inner-b'),'Inner B caption','fig:inner-b')
@@ -42,6 +83,13 @@ def test_four_note_wrappers_preserve_four_outer_and_two_inner_floats() -> None:
 
 
 def test_external_tikz_image_records_companion_assumption(tmp_path: Path) -> None:
+	"""Verify external tikz image records companion assumption.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	result=convert(paragraph('Standard',external('plots/eigenModes')))
 	assert '#image("plots/eigenModes.svg")' in result.text
 	assert 'plots/eigenModes.pgf' in result.text
@@ -50,6 +98,7 @@ def test_external_tikz_image_records_companion_assumption(tmp_path: Path) -> Non
 
 
 def test_float_caption_math_and_references_inside_notes_are_live() -> None:
+	"""Verify float caption math and references inside notes are live."""
 	ref=inset('CommandInset ref','LatexCommand formatted\nreference "fig:inner"\ncaps "false"')
 	inner=floating(external('plot'),'Inner','fig:inner')
 	outer=floating(inner,'See '+ref+' '+inset(r'Formula $20\times20$',''),'fig:outer')
@@ -61,6 +110,13 @@ def test_float_caption_math_and_references_inside_notes_are_live() -> None:
 
 
 def test_note_contents_stay_nested_and_do_not_duplicate_floats(tmp_path: Path) -> None:
+	"""Verify note contents stay nested and do not duplicate floats.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	macro=inset('FormulaMacro',r'\newcommand{\hidden}{x}')
 	figure=floating('Figure body','Caption text','fig:body')
 	result=convert(paragraph('Standard',note('private note '+macro+figure))+paragraph('Standard',inset(r'Formula $\hidden$','')))
@@ -73,6 +129,7 @@ def test_note_contents_stay_nested_and_do_not_duplicate_floats(tmp_path: Path) -
 
 
 def test_regular_note_becomes_an_environment_and_external_native_images_convert() -> None:
+	"""Verify regular note becomes an environment."""
 	result=convert(paragraph('Standard',note('Comment text'))+paragraph('Standard',inset('External','template RasterImage\nfilename image.png')))
 	assert '#note()[\nComment text\n]' in result.text
 	assert 'unsupported inset Note' not in result.text
@@ -80,6 +137,7 @@ def test_regular_note_becomes_an_environment_and_external_native_images_convert(
 
 
 def test_native_reference_commands_become_typst_references() -> None:
+	"""Verify native reference commands become Typst references."""
 	for command in ('ref','eqref','formatted'):
 		result=convert(paragraph('Standard',inset('CommandInset ref','LatexCommand '+command+'\nreference "fig:plot"')))
 		assert '@fig:plot' in result.text and 'LaTeX command '+command not in result.text
@@ -90,6 +148,13 @@ def test_native_reference_commands_become_typst_references() -> None:
 
 
 def test_nested_notes_preserve_order_and_scope_math_macros(tmp_path: Path) -> None:
+	"""Verify nested notes preserve order and scope math macros.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	outer=inset('FormulaMacro',r'\newcommand{\value}{x}')
 	inner=inset('FormulaMacro',r'\renewcommand{\value}{y}')
 	formula=inset(r'Formula $\value$','')
@@ -103,6 +168,7 @@ def test_nested_notes_preserve_order_and_scope_math_macros(tmp_path: Path) -> No
 
 
 def test_empty_and_alternate_note_types_use_the_same_environment() -> None:
+	"""Verify empty and alternate note types use the same environment."""
 	for subtype in ('Note','Comment','Greyedout'):
 		result=convert(paragraph('Standard',inset('Note '+subtype,'status collapsed')))
 		assert '#note()[\n\n]' in result.text

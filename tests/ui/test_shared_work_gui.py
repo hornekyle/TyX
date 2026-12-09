@@ -17,6 +17,17 @@ if TYPE_CHECKING:
 
 @pytest.mark.parametrize('kind',['pdf','png','svg'])
 def test_split_viewers_share_decoded_tiles_and_invalidate_reload(app: Application,tmp_path: Path,kind: str) -> None:
+	"""Verify split viewers share decoded tiles and invalidate reload.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	kind : str
+		Category identifying the source construct or requested operation.
+	"""
 	path=tmp_path/('shared.'+kind)
 	if kind=='pdf':make_pdf(path,1)
 	elif kind=='png':make_image(path,(320,240))
@@ -42,6 +53,15 @@ def test_split_viewers_share_decoded_tiles_and_invalidate_reload(app: Applicatio
 
 
 def test_markdown_split_reuses_thumbnail_and_index(app: Application,tmp_path: Path) -> None:
+	"""Verify markdown split reuses thumbnail and index.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	make_image(tmp_path/'picture.png',(320,240))
 	path=tmp_path/'shared.md';path.write_text('Text **bold**\n\n![Picture](picture.png)\n')
 	app.deiconify();app.open_path(path);first=app.editor
@@ -53,6 +73,13 @@ def test_markdown_split_reuses_thumbnail_and_index(app: Application,tmp_path: Pa
 
 
 def test_equations_and_block_previews_share_images_and_fragment_indexes(app: Application) -> None:
+	"""Verify equations and block previews share images and fragment indexes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'A $x$\n#figure(caption:[*Caption*])[#rect(width:20pt,height:10pt)]')
 	first=app.editor
 	wait_for(app,lambda:all(binding.populated for session in app.render_sessions() for binding in session.preview_bindings))
@@ -67,10 +94,24 @@ def test_equations_and_block_previews_share_images_and_fragment_indexes(app: App
 
 
 def test_shared_images_bounds_owner_cleanup_and_generation(app: Application) -> None:
+	"""Verify shared images bounds owner cleanup and generation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	class Owner:pass
 	owner=Owner();cache=SharedImages(app);cache.MAX_IMAGES=2;cache.MAX_BYTES=32
 	calls=[]
 	def load() -> Image.Image:
+		"""Load the shared work GUI.
+
+		Returns
+		-------
+		Image.Image
+			Fixture or simulated result consumed by the test.
+		"""
 		calls.append(True);return Image.new('RGBA',(2,2),'red')
 	first=cache.image(owner,0,load)
 	assert cache.image(owner,0,load) is first and len(calls)==1

@@ -27,6 +27,15 @@ class BuildController:
 		Existing shell-command runner.
 	"""
 	def __init__(self, app: Application, runner: BuildRunner) -> None:
+		"""Initialize the build controller.
+
+		Parameters
+		----------
+		app : Application
+			Application or editor controller that owns the operation.
+		runner : BuildRunner
+			Runner used by this operation.
+		"""
 		self.app=app;self.runner=runner;self.native=NativeBuildRunner()
 		self.configuration=tk.StringVar(app,value=app.preferences.active_build_configuration)
 		self.selector: ttk.Combobox | None=None;self.configuration_menu: Menu | None=None
@@ -36,10 +45,24 @@ class BuildController:
 
 	@property
 	def output(self) -> str:
+		"""Return the output for the build controller.
+
+		Returns
+		-------
+		str
+			The output for the build controller.
+		"""
 		return self._output.getvalue()
 
 	@output.setter
 	def output(self, value: str) -> None:
+		"""Set the output on the owning view or controller.
+
+		Parameters
+		----------
+		value : str
+			Value to validate, assign or convert.
+		"""
 		self._output=StringIO();self._output.write(value);self._panel_buffer=None
 
 	@property
@@ -208,12 +231,14 @@ class BuildController:
 		if self.busy:self.app.status.set('Stopping build…')
 
 	def update_build_output(self) -> None:
+		"""Update the build output."""
 		if self._panel_buffer is self._output:
 			self._output.seek(self._panel_offset);self.app.build_panel.append_output(self._output.read())
 		else:self.app.build_panel.set_output(self.output);self._panel_buffer=self._output
 		self._panel_offset=self._output.tell()
 
 	def poll(self) -> None:
+		"""Collect completed build controller work and dispatch pending results."""
 		built=self.runner.poll();chunk=self.runner.drain();native=self.native.poll()
 		if chunk:self._output.write(chunk)
 		if built is not None:

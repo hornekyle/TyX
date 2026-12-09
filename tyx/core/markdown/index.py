@@ -32,6 +32,13 @@ class MarkdownIndex(Index):
 		Unchanged Markdown text with normalized line endings.
 	"""
 	def __init__(self, source: str) -> None:
+		"""Initialize the markdown index.
+
+		Parameters
+		----------
+		source : str
+			Source text or source resource consumed by the operation.
+		"""
 		super().__init__('')
 		self.source=source
 		self.markers: list[Span]=[];self.links: list[Span]=[];self.strikes: list[Span]=[]
@@ -132,6 +139,18 @@ class MarkdownIndex(Index):
 		protected=sorted((span.start,span.end) for span in (*self.raw,*self.comments))
 		starts=[a for a,b in protected]
 		def protected_at(position: int) -> bool:
+			"""Return the protected at for the init.
+
+			Parameters
+			----------
+			position : int
+				Position at which the operation applies.
+
+			Returns
+			-------
+			bool
+				The protected at for the init.
+			"""
 			i=bisect_right(starts,position)-1
 			return i>=0 and position<protected[i][1]
 		self.headings=[span for span in self.headings if not protected_at(span.start)]
@@ -150,17 +169,58 @@ class MarkdownIndex(Index):
 		if start<len(source):self.prose_ranges.append(Span(start,len(source),'prose'))
 
 	def add_heading(self, start: int, end: int, level: int, title: str) -> None:
+		"""Record a Markdown heading and its source range.
+
+		Parameters
+		----------
+		start : int
+			Inclusive start of the affected range.
+		end : int
+			Exclusive end of the affected range.
+		level : int
+			Level used by this operation.
+		title : str
+			Title shown for the dialog, document or navigation item.
+		"""
 		span=Span(start,end,'heading',title);self.headings.append(span)
 		self.targets.append(Target(span,None,title));self.heading_info[start]=(level,title)
 
 	@staticmethod
 	def escaped(source: str, position: int) -> bool:
+		"""Report whether a Markdown character is escaped by a backslash.
+
+		Parameters
+		----------
+		source : str
+			Source text or source resource consumed by the operation.
+		position : int
+			Position at which the operation applies.
+
+		Returns
+		-------
+		bool
+			Whether a Markdown character is escaped by a backslash.
+		"""
 		count=0;position-=1
 		while position>=0 and source[position]=='\\':count+=1;position-=1
 		return count%2==1
 
 	@staticmethod
 	def mask(source: str, intervals: list[tuple[int,int]]) -> str:
+		"""Hide protected Markdown ranges from later inline scanning.
+
+		Parameters
+		----------
+		source : str
+			Source text or source resource consumed by the operation.
+		intervals : list[tuple[int, int]]
+			Half-open source intervals affected by the operation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		chars=list(source)
 		for a,b in intervals:
 			chars[a:b]=['\n' if char=='\n' else ' ' for char in source[a:b]]

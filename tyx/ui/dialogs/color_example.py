@@ -24,6 +24,17 @@ class ColorExample(ttk.Frame):
 		Validated draft colors, independent of the live document palette.
 	"""
 	def __init__(self, master: tk.Misc, app: Application, colors: dict[str,str]) -> None:
+		"""Initialize the color example.
+
+		Parameters
+		----------
+		master : tk.Misc
+			Parent Tk widget in the same Tcl interpreter.
+		app : Application
+			Application or editor controller that owns the operation.
+		colors : dict[str, str]
+			Editor palette mapping display roles to color values.
+		"""
 		super().__init__(master)
 		self.app=app;self.colors=colors;self.timer: str | None=None;self.closing=False
 		self.bind('<Map>',self.shown,add=True)
@@ -92,6 +103,21 @@ class ColorExample(ttk.Frame):
 		self.update_colors(colors)
 
 	def add(self, value: str, foreground: str | None=None, *, background: str | None=None, font: object=None, underline: bool=False) -> None:
+		"""Add the color example.
+
+		Parameters
+		----------
+		value : str
+			Value to validate, assign or convert.
+		foreground : str | None, optional
+			Foreground used by this operation.
+		background : str | None, optional
+			Background used by this operation.
+		font : object, optional
+			Font used to measure or display the text.
+		underline : bool, optional
+			Whether to enable underline for this operation.
+		"""
 		start=self.text.index('end-1c');self.text.insert('end-1c',value)
 		if foreground is None and background is None:return
 		tag='sample_'+str(len(self.tag_roles));self.tag_roles[tag]=(foreground or 'foreground',background or '')
@@ -127,9 +153,17 @@ class ColorExample(ttk.Frame):
 		if visible and self.timer is None:self.timer=self.after(60,self.poll)
 
 	def shown(self, event: tk.Event) -> None:
+		"""Schedule example previews when the color page becomes visible.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if event.widget is self and not self.closing:self.update_colors(self.colors)
 
 	def poll(self) -> None:
+		"""Collect completed color example work and dispatch pending results."""
 		self.timer=None;pending=False
 		for kind,request in self.requests.items():
 			if self.image_keys.get(kind)==request.key:continue
@@ -145,15 +179,32 @@ class ColorExample(ttk.Frame):
 		if pending:self.timer=self.after(60,self.poll)
 
 	def resize(self, event: tk.Event | None=None) -> None:
+		"""Resize the color example.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.closing or not self.equation_frames:return
 		box=self.equation_frames['display'];label=self.equation_labels['display']
 		width=max(40,self.text.winfo_width()-20);height=max(1,label.winfo_reqheight())+2
 		if int(box.cget('width'))!=width or int(box.cget('height'))!=height:box.configure(width=width,height=height)
 
 	def scrolled(self, first: str, last: str) -> None:
+		"""Update the example gutter and visible preview state after scrolling.
+
+		Parameters
+		----------
+		first : str
+			First value or interval in the operation.
+		last : str
+			Last value or interval in the operation.
+		"""
 		self.scroll.set(first,last);self.draw_gutter()
 
 	def draw_gutter(self) -> None:
+		"""Draw the gutter."""
 		if self.closing:return
 		self.gutter.delete('all')
 		if not hasattr(self,'colors'):return
@@ -162,6 +213,7 @@ class ColorExample(ttk.Frame):
 			if box is not None:self.gutter.create_text(25,box[1],text=str(line),anchor='ne',fill=self.colors['gutter_foreground'],font=self.app.active_tab.fonts['small'])
 
 	def destroy(self) -> None:
+		"""Destroy the color example and release its resources."""
 		self.closing=True
 		self.text.configure(yscrollcommand='')
 		if self.timer is not None:self.after_cancel(self.timer);self.timer=None

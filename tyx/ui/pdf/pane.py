@@ -22,6 +22,17 @@ class PdfPane(ttk.Frame):
 	LOADING_MESSAGE = 'Loading PDF…'
 
 	def __init__(self, parent: tk.Misc, view: CanvasView, service: PdfService) -> None:
+		"""Initialize the PDF pane.
+
+		Parameters
+		----------
+		parent : tk.Misc
+			Parent widget or controller that owns the created resource.
+		view : CanvasView
+			View displaying the document or resource.
+		service : PdfService
+			Service used by this operation.
+		"""
 		super().__init__(parent);self.view=view;self.service=service;self.closed=False
 		self.continuous=tk.BooleanVar(self,value=True);self.multiple=tk.BooleanVar(self,value=False)
 		self.zoom_mode=tk.StringVar(self,value='Fit page');self.percent=100.0
@@ -83,6 +94,18 @@ class PdfPane(ttk.Frame):
 		return None
 
 	def follow_link(self, event: tk.Event) -> str | None:
+		"""Follow the link.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str | None
+			Result of the operation, or None when no value is available.
+		"""
 		link=self.link_at(event.x,event.y)
 		if link is None:return None
 		self.view.root_application.workspace.focus(self.view)
@@ -90,10 +113,24 @@ class PdfPane(ttk.Frame):
 		return 'break'
 
 	def hover_link(self, event: tk.Event) -> None:
+		"""Update pointer feedback for a link under the mouse.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		cursor='hand2' if self.link_at(event.x,event.y) is not None else ''
 		if self.canvas.cget('cursor')!=cursor:self.canvas.configure(cursor=cursor)
 
 	def create_controls(self, toolbar: ttk.Frame) -> None:
+		"""Create the controls.
+
+		Parameters
+		----------
+		toolbar : ttk.Frame
+			Toolbar used by this operation.
+		"""
 		tools=self.controls=ttk.Frame(toolbar);tools.pack(side='left',fill='x',expand=True)
 		for title,action,direction in (('Previous row','back',-1),('Next row','forward',1)):
 			button=IconButton(tools,text='',padding=1,icon_action=action,command=lambda d=direction:self.turn(d));button.pack(side='left');Tooltip(button,title)
@@ -108,6 +145,20 @@ class PdfPane(ttk.Frame):
 		self.zoom_entry.pack(side='left',padx=6);self.zoom_entry.bind('<<ComboboxSelected>>',self.zoom_changed);self.zoom_entry.bind('<Return>',self.zoom_changed)
 
 	def zoom_changed(self, event: tk.Event | None=None, *, defer: bool=False) -> str:
+		"""Handle changes to the zoom.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		defer : bool, optional
+			Whether to enable defer for this operation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		value=self.zoom_mode.get().strip()
 		if value not in ('Fit page','Fit width','Fit height'):
 			try:
@@ -122,14 +173,31 @@ class PdfPane(ttk.Frame):
 		self.control_error='';self.schedule_layout();return 'break'
 
 	def set_zoom(self, percent: float, *, defer: bool=False) -> None:
+		"""Set the zoom.
+
+		Parameters
+		----------
+		percent : float
+			Percent used by this operation.
+		defer : bool, optional
+			Whether to enable defer for this operation.
+		"""
 		self.zoom_mode.set(f'{normalize_zoom(percent,minimum=10,maximum=1600)}%');self.zoom_changed(defer=defer)
 
 	def schedule_layout(self, event: tk.Event | None=None) -> None:
+		"""Schedule the layout.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.closed:return
 		if self.layout_timer is not None:self.after_cancel(self.layout_timer)
 		self.layout_timer=self.after(70,self.relayout)
 
 	def relayout(self) -> None:
+		"""Recompute page positions after viewport or zoom changes."""
 		if self.layout_timer is not None:self.after_cancel(self.layout_timer)
 		self.layout_timer=None
 		info=self.service.info
@@ -155,11 +223,32 @@ class PdfPane(ttk.Frame):
 		if self.service.info is not None:self.count.configure(text=f'/ {len(self.service.info.sizes)}')
 
 	def go_entry(self) -> str:
+		"""Return the go entry for the PDF pane.
+
+		Returns
+		-------
+		str
+			The go entry for the PDF pane.
+		"""
 		try:self.go(int(self.page.get())-1)
 		except ValueError:self.page.set(str(self.current+1))
 		return 'break'
 
 	def go(self, page: int, position: tuple[float,float] | None=None) -> str:
+		"""Return the go for the PDF pane.
+
+		Parameters
+		----------
+		page : int
+			Page number or page object to display or inspect.
+		position : tuple[float, float] | None, optional
+			Position at which the operation applies.
+
+		Returns
+		-------
+		str
+			The go for the PDF pane.
+		"""
 		if self.layout.pages:
 			self.current=max(0,min(page,len(self.layout.pages)-1))
 			# Explicit navigation starts at the top of the selected row.
@@ -177,6 +266,18 @@ class PdfPane(ttk.Frame):
 		return 'break'
 
 	def turn(self, direction: int) -> str:
+		"""Return the turn for the PDF pane.
+
+		Parameters
+		----------
+		direction : int
+			Direction of traversal, movement or replay.
+
+		Returns
+		-------
+		str
+			The turn for the PDF pane.
+		"""
 		if self.layout.pages:
 			row=self.layout.pages[self.current].row
 			target=max(0,min(row+direction,len(self.layout.rows)-1))
@@ -184,12 +285,45 @@ class PdfPane(ttk.Frame):
 		return 'break'
 
 	def scroll(self, *args: str) -> str:
+		"""Scroll the PDF pane.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		self.canvas.yview(*args);self.schedule_paint();return 'break'
 
 	def scroll_x(self, *args: str) -> None:
+		"""Scroll the x.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		"""
 		self.canvas.xview(*args);self.schedule_paint()
 
 	def wheel(self, event: tk.Event, direction: int | None=None) -> str:
+		"""Return the wheel for the PDF pane.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		direction : int | None, optional
+			Direction of traversal, movement or replay.
+
+		Returns
+		-------
+		str
+			The wheel for the PDF pane.
+		"""
 		steps=-direction if direction is not None else event.delta/(4 if self.tk.call('tk','windowingsystem')=='aqua' else 120)
 		if not steps:return 'break'
 		if event.state & 4:
@@ -215,6 +349,7 @@ class PdfPane(ttk.Frame):
 		return 'break'
 
 	def finish_zoom(self) -> None:
+		"""Finish the zoom."""
 		if self.zoom_timer is not None:self.after_cancel(self.zoom_timer)
 		self.zoom_timer=None
 		if self.closed:return
@@ -222,9 +357,11 @@ class PdfPane(ttk.Frame):
 		if self.canvas.winfo_ismapped():self.paint()
 
 	def schedule_paint(self) -> None:
+		"""Schedule the paint."""
 		if self.paint_timer is None and not self.closed:self.paint_timer=self.after_idle(self.paint)
 
 	def paint(self) -> None:
+		"""Paint the PDF pane."""
 		if self.paint_timer is not None:self.after_cancel(self.paint_timer)
 		self.paint_timer=None
 		if self.closed or not self.layout.pages:return
@@ -261,9 +398,17 @@ class PdfPane(ttk.Frame):
 		self.paint_state=self.tile_state()
 
 	def tile_state(self) -> object:
+		"""Return the tile state for the PDF pane.
+
+		Returns
+		-------
+		object
+			The tile state for the PDF pane.
+		"""
 		return tuple((key,key in self.service.cache,key in self.service.failed) for key in self.visible_tiles)
 
 	def poll(self) -> None:
+		"""Collect completed PDF pane work and dispatch pending results."""
 		self.timer=None
 		if self.closed:return
 		self.service.poll()
@@ -283,6 +428,7 @@ class PdfPane(ttk.Frame):
 		self.timer=self.after(70,self.poll)
 
 	def destroy(self) -> None:
+		"""Destroy the PDF pane and release its resources."""
 		self.closed=True
 		for timer in (self.timer,self.layout_timer,self.paint_timer,self.zoom_timer):
 			if timer is not None:self.after_cancel(timer)

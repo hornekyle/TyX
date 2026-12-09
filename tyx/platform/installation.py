@@ -127,6 +127,18 @@ def resolve_python(value: str='') -> Path:
 
 
 def check_python(python: Path) -> PythonReport:
+	"""Check the python.
+
+	Parameters
+	----------
+	python : Path
+		Selected Python interpreter executable.
+
+	Returns
+	-------
+	PythonReport
+		Value produced by the requested operation.
+	"""
 	from tyx.platform.dependencies import scan_python
 	return scan_python(python,windows=sys.platform=='win32')
 
@@ -151,6 +163,20 @@ def desktop_argument(value: str) -> str:
 
 
 def desktop_entry(paths: InstallPaths,python: pathlib.Path) -> bytes:
+	"""Return the desktop entry for the installation.
+
+	Parameters
+	----------
+	paths : InstallPaths
+		Resolved file locations used by the operation.
+	python : pathlib.Path
+		Selected Python interpreter executable.
+
+	Returns
+	-------
+	bytes
+		The desktop entry for the installation.
+	"""
 	program=[python]
 	# Some launchers validate the unexpanded first token, so literal %% in an
 	# executable path is rejected even though it is valid in argument paths.
@@ -208,6 +234,13 @@ def archive_bytes(source: str | Path | None=None) -> bytes:
 
 
 def icon_bytes() -> bytes:
+	"""Return the icon bytes for the installation.
+
+	Returns
+	-------
+	bytes
+		The icon bytes for the installation.
+	"""
 	from PIL import Image
 	with Image.open(BytesIO(files('tyx').joinpath('assets/tyx-128.png').read_bytes())) as image:
 		buffer=BytesIO();image.convert('RGBA').resize((128,128),Image.Resampling.LANCZOS).save(buffer,format='PNG')

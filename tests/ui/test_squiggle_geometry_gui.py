@@ -12,6 +12,13 @@ from tests.ui.test_gui import app, set_document, wait_for, pytestmark
 
 
 def assert_aligned(editor: WritingText) -> None:
+	"""Return the assert aligned for the squiggle geometry GUI.
+
+	Parameters
+	----------
+	editor : WritingText
+		Text editor that owns the source-to-display projection.
+	"""
 	overlay = editor.spelling
 	assert overlay.drawings
 	for (identity, row), canvas in overlay.drawings.items():
@@ -35,6 +42,17 @@ def assert_aligned(editor: WritingText) -> None:
 
 @pytest.mark.parametrize('zoom', [30,100,200,400])
 def test_squiggles_align_with_text_and_headings_at_each_zoom(app: Application, monkeypatch: pytest.MonkeyPatch, zoom: Any) -> None:
+	"""Verify squiggles align with text and headings at each zoom.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	zoom : object
+		Display magnification as a percentage of the base size.
+	"""
 	app.deiconify(); app.spell_language='en_US'
 	monkeypatch.setattr(app.spell_service,'check',lambda language,words,cancel=None:{word:[] for word in words})
 	app.editor.configure(padx=19,pady=13,borderwidth=3,highlightthickness=2)
@@ -46,6 +64,15 @@ def test_squiggles_align_with_text_and_headings_at_each_zoom(app: Application, m
 
 
 def test_nested_fields_and_scrolling_keep_squiggles_aligned(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify nested fields and scrolling keep squiggles aligned.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify(); app.spell_language='en_US'
 	monkeypatch.setattr(app.spell_service,'check',lambda language,words,cancel=None:{word:[] for word in words})
 	set_document(app,'#figure(caption: [mispellled])[\n'+('mispellled body\n'*45)+']')
@@ -61,6 +88,15 @@ def test_nested_fields_and_scrolling_keep_squiggles_aligned(app: Application, mo
 
 
 def test_existing_squiggles_follow_zoom_changes(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify existing squiggles follow zoom changes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify(); app.spell_language='en_US'
 	monkeypatch.setattr(app.spell_service,'check',lambda language,words,cancel=None:{word:[] for word in words})
 	set_document(app,'mispellled\n= misspelld\n')

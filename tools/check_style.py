@@ -11,6 +11,28 @@ from numpydoc.docscrape import NumpyDocString
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def has_yield(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+	"""Identify yields in this function while excluding nested definitions.
+
+	Parameters
+	----------
+	node : ast.FunctionDef or ast.AsyncFunctionDef
+		Function whose own body is checked for yield expressions.
+
+	Returns
+	-------
+	bool
+		Whether this function directly yields values.
+	"""
+	pending=list(node.body)
+	while pending:
+		current=pending.pop()
+		if isinstance(current,(ast.Yield,ast.YieldFrom)):return True
+		if isinstance(current,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef,ast.Lambda)):continue
+		pending.extend(ast.iter_child_nodes(current))
+	return False
+
+
 def check_file(path: Path) -> list[str]:
 	"""Check one source file while protecting multiline string data.
 
@@ -26,8 +48,8 @@ def check_file(path: Path) -> list[str]:
 
 	Notes
 	-----
-	Undocumented objects are outside this migration's scope. Existing
-	docstrings must have a short summary and complete parameter sections.
+	Every named function must have a brief NumPy-style docstring.
+	Parameters and nonempty return contracts must match the signature.
 	"""
 	source = path.read_text(encoding='utf-8')
 	tree = ast.parse(source, filename=str(path))
@@ -45,10 +67,12 @@ def check_file(path: Path) -> list[str]:
 			continue
 		doc = ast.get_docstring(node)
 		if not doc:
+			if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):
+				issues.append(f'{path}:{node.lineno}: missing function docstring')
 			continue
 		parsed = NumpyDocString(doc)
 		location = f'{path}:{getattr(node, "lineno", 1)}'
-		if len(parsed['Summary']) != 1 or len(parsed['Summary'][0]) > 75:
+		if len(parsed['Summary']) != 1 or len(parsed['Summary'][0]) > 75 or not parsed['Summary'][0].endswith('.'):
 			issues.append(f'{location}: use a one-line summary of at most 75 characters')
 		for section in ('Parameters', 'Returns', 'Yields'):
 			for item in parsed[section]:
@@ -63,6 +87,10 @@ def check_file(path: Path) -> list[str]:
 				expected.append('**' + args.kwarg.arg)
 			if [item.name for item in parsed['Parameters']] != expected:
 				issues.append(f'{location}: Parameters do not match the function signature')
+			section='Yields' if has_yield(node) else 'Returns'
+			annotation=ast.unparse(node.returns) if node.returns is not None else 'None'
+			if (section=='Yields' or annotation not in ('None','NoneType')) and not parsed[section]:
+				issues.append(f'{location}: missing NumPy {section} section')
 	return issues
 
 

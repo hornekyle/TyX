@@ -20,6 +20,13 @@ from tyx.core.search import find_matches, replacement_edits
 class FindPanel(DockPanel):
 	shortcut_context = "find"
 	def __init__(self,host: tyx.ui.panels.docking.DockHost) -> None:
+		"""Initialize the find panel.
+
+		Parameters
+		----------
+		host : tyx.ui.panels.docking.DockHost
+			Host used by this operation.
+		"""
 		super().__init__(host,'find_replace','Find and replace')
 		self.app = host.app
 		self.floating_geometry = '850x420'
@@ -74,6 +81,13 @@ class FindPanel(DockPanel):
 		self.bind('<Escape>',lambda e:self.hide())
 
 	def layout_controls(self,event: tk.Event | None=None) -> None:
+		"""Layout the controls.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		width=max(120,self.content.winfo_width()-6)
 		signature=(width,tuple(widget.winfo_reqwidth() for widgets in self.flow_widgets for widget in widgets))
 		if signature==self.flow_signature:return
@@ -99,10 +113,18 @@ class FindPanel(DockPanel):
 		self.status_label.configure(wraplength=width)
 
 	def focus_find(self) -> str:
+		"""Focus the find.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		self.find_entry.focus_set()
 		return 'break'
 
 	def open(self) -> None:
+		"""Open the find panel."""
 		self.target=self.app.active_view
 		self.selection_target=self.app.active_session()
 		self.selection_scope=self.selection_target.editor.selection()
@@ -111,20 +133,48 @@ class FindPanel(DockPanel):
 		self.find_entry.focus_set();self.find_entry.selection_range(0,'end')
 
 	def hide(self) -> str:
+		"""Hide the find panel.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		self.dock('hidden')
 		self.app.editor.focus_set()
 		return 'break'
 
 	def options(self) -> tuple[str, bool, bool, bool, bool, bool]:
+		"""Return the options for the find panel.
+
+		Returns
+		-------
+		tuple[str, bool, bool, bool, bool, bool]
+			The options for the find panel.
+		"""
 		return (self.query.get(),self.case.get(),self.words.get(),self.regex.get(),self.find_escapes.get(),self.selected_only.get())
 
 	def valid_target(self) -> tyx.ui.workspace.view.DocumentTab | None:
+		"""Return the valid target for the find panel.
+
+		Returns
+		-------
+		tyx.ui.workspace.view.DocumentTab | None
+			The valid target for the find panel.
+		"""
 		if self.target is None or not any(self.target is session for session in self.app.sessions()):
 			self.target=self.app.active_view
 			self.selection_scope=None
 		return self.target
 
 	def find_all(self) -> str:
+		"""Find the all.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		self.target=self.selection_target if self.selected_only.get() else self.app.active_view
 		target=self.valid_target()
 		if not target.finish_draft():return 'break'
@@ -142,6 +192,13 @@ class FindPanel(DockPanel):
 		if self.insert_timer is not None:self.after_cancel(self.insert_timer);self.insert_timer=None
 		self.tree.delete(*self.tree.get_children())
 		def insert(start: int=0) -> None:
+			"""Insert the find all.
+
+			Parameters
+			----------
+			start : int, optional
+				Inclusive start of the affected range.
+			"""
 			self.insert_timer=None
 			if generation!=self.generation or not self.winfo_exists():return
 			for i in range(start,min(start+200,len(self.matches))):
@@ -152,33 +209,84 @@ class FindPanel(DockPanel):
 		return 'break'
 
 	def update_message(self) -> None:
+		"""Update the message."""
 		self.message.set(f'{len(self.matches)} matches; {sum(item.checked for item in self.matches)} checked for Replace all.')
 
 	def click(self,event: tk.Event) -> str | None:
+		"""Return the click for the find panel.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str | None
+			The click for the find panel.
+		"""
 		row=self.tree.identify_row(event.y)
 		if row and self.tree.identify_column(event.x)=='#0':
 			self.tree.selection_set(row);self.toggle_selected();return 'break'
 		return None
 
 	def toggle_selected(self,event: tk.Event | None=None) -> str:
+		"""Toggle the selected.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		for row in self.tree.selection():
 			item=self.matches[int(row)];item.checked=not item.checked
 			self.tree.item(row,image=self.icons[item.checked])
 		self.update_message();return 'break'
 
 	def check_all(self,value: bool) -> None:
+		"""Check the all.
+
+		Parameters
+		----------
+		value : bool
+			Value to validate, assign or convert.
+		"""
 		for i,item in enumerate(self.matches):
 			item.checked=value
 			if self.tree.exists(str(i)):self.tree.item(str(i),image=self.icons[value])
 		self.update_message()
 
 	def fresh(self) -> bool:
+		"""Return the fresh for the find panel.
+
+		Returns
+		-------
+		bool
+			The fresh for the find panel.
+		"""
 		if self.valid_target().document is not self.result_document or self.target.document.text!=self.snapshot or self.options()!=self.signature:
 			self.message.set('Search text, options, or source changed. Use Find all again before replacing.')
 			return False
 		return True
 
 	def go(self,event: tk.Event | None=None) -> str:
+		"""Return the go for the find panel.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			The go for the find panel.
+		"""
 		if not self.fresh():return 'break'
 		if not self.app.references_available():
 			self.message.set('Wait for the editor to finish loading before navigating.');return 'break'
@@ -189,19 +297,35 @@ class FindPanel(DockPanel):
 		return 'break'
 
 	def step(self,direction: int) -> None:
+		"""Step the find panel.
+
+		Parameters
+		----------
+		direction : int
+			Direction of traversal, movement or replay.
+		"""
 		if not self.matches or not self.fresh():return
 		rows=self.tree.selection();index=(int(rows[0])+direction)%len(self.matches) if rows else (0 if direction>0 else len(self.matches)-1)
 		if self.tree.exists(str(index)):
 			self.tree.selection_set(str(index));self.tree.see(str(index));self.go()
 
 	def replace_one(self) -> None:
+		"""Replace the one."""
 		rows=self.tree.selection()
 		if rows:self.replace_indices({int(rows[0])})
 
 	def replace_all(self) -> None:
+		"""Replace the all."""
 		self.replace_indices({i for i,item in enumerate(self.matches) if item.checked})
 
 	def replace_indices(self,indices: set[int]) -> None:
+		"""Replace the indices.
+
+		Parameters
+		----------
+		indices : set[int]
+			Indices used by this operation.
+		"""
 		if not self.fresh():return
 		if self.target.draft is not None or self.target.other_view_draft() is not None:
 			if not self.target.finish_draft() or not self.fresh():return
@@ -221,6 +345,7 @@ class FindPanel(DockPanel):
 		except ValueError as error:self.message.set(str(error))
 
 	def destroy(self) -> None:
+		"""Destroy the find panel and release its resources."""
 		self.generation+=1
 		if self.insert_timer is not None:self.after_cancel(self.insert_timer);self.insert_timer=None
 		super().destroy()

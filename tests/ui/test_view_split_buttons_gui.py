@@ -16,6 +16,13 @@ from tyx.ui.workspace.layout import Split
 
 
 def test_split_buttons_work_on_single_pane_and_keep_controls_small(app: Application) -> None:
+	"""Verify split buttons work on single pane and keep controls small.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'First')
 	first=app.active_view;app.update()
 	assert not first.split_horizontal_control.instate(['disabled'])
@@ -31,6 +38,15 @@ def test_split_buttons_work_on_single_pane_and_keep_controls_small(app: Applicat
 
 
 def test_split_button_targets_inactive_pane_and_supports_nested_splits(app: Application,tmp_path: Path) -> None:
+	"""Verify split button targets inactive pane and supports nested splits.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	app.deiconify();set_document(app,'First');first=app.active_view;owner=app.active_tab
 	app.workspace.split('horizontal')
 	path=tmp_path/'second.typ';path.write_text('Second');second_owner=app.open_path(path);app.update()

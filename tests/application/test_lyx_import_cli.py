@@ -14,6 +14,13 @@ from tyx.services.lyx import import_lyx_file
 
 
 def test_cli_writes_the_same_conversion_as_gui_import(tmp_path: Path) -> None:
+	"""Verify CLI writes the same conversion as GUI import.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	source=tmp_path/'input file.lyx';output=tmp_path/'output file.typ'
 	data=native(paragraph('Standard',inset('Flex Wrapper',paragraph('Plain Layout','Code '+raw(r'\pyv{weight}')))))
 	source.write_bytes(data);before=source.stat().st_mtime_ns
@@ -26,6 +33,13 @@ def test_cli_writes_the_same_conversion_as_gui_import(tmp_path: Path) -> None:
 
 
 def test_cli_import_runs_without_tk_typst_or_renderer_imports(tmp_path: Path) -> None:
+	"""Verify CLI import runs without Tk Typst or renderer imports.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	source=tmp_path/'input.lyx';output=tmp_path/'output.typ';source.write_bytes(native(paragraph('Standard',inset(r'Formula $\alpha$',''))))
 	code='''import sys
 from tyx.application.cli import main
@@ -39,6 +53,13 @@ assert not any(name=='tkinter' or name=='typst' or name.startswith(('tkinter.','
 
 
 def test_cli_gzip_input_and_existing_output_replacement(tmp_path: Path) -> None:
+	"""Verify CLI gzip input and existing output replacement.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	source=tmp_path/'compressed.lyx';output=tmp_path/'output.typ'
 	source.write_bytes(gzip.compress(native(paragraph('Standard','Converted text'))))
 	output.write_text('Old output')
@@ -49,6 +70,15 @@ def test_cli_gzip_input_and_existing_output_replacement(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize('alias',['same','symlink','hardlink'])
 def test_cli_refuses_output_aliases_of_the_original(tmp_path: Path, alias: str) -> None:
+	"""Verify CLI refuses output aliases of the original.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	alias : str
+		Test case alias supplied to this regression check.
+	"""
 	source=tmp_path/'input.lyx';source.write_bytes(native(paragraph('Standard','Original')));original=source.read_bytes()
 	output=source if alias=='same' else tmp_path/'alias.typ'
 	if alias=='symlink':output.symlink_to(source)
@@ -59,6 +89,13 @@ def test_cli_refuses_output_aliases_of_the_original(tmp_path: Path, alias: str) 
 
 
 def test_failed_import_preserves_existing_output_and_reports_errors(tmp_path: Path) -> None:
+	"""Verify failed import preserves existing output and reports errors.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	source=tmp_path/'input.lyx';output=tmp_path/'output.typ'
 	source.write_bytes(b'not LyX');output.write_text('Keep existing output')
 	for path in (source,tmp_path/'absent.lyx'):
@@ -72,6 +109,13 @@ def test_failed_import_preserves_existing_output_and_reports_errors(tmp_path: Pa
 
 
 def test_conversion_warnings_are_reported_without_failing_import(tmp_path: Path) -> None:
+	"""Verify conversion warnings are reported without failing import.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	source=tmp_path/'input.lyx';output=tmp_path/'output.typ'
 	source.write_bytes(native(paragraph('Standard',inset(r'Formula $\unsupportedcommand$',''))))
 	result=invoke('--import',str(source),'--output',str(output))
@@ -89,4 +133,11 @@ def test_conversion_warnings_are_reported_without_failing_import(tmp_path: Path)
 	['--import','input.lyx','--output','output.typ','--render-threads','4'],
 ])
 def test_cli_rejects_incomplete_or_conflicting_import_options(arguments: list[str]) -> None:
+	"""Verify CLI rejects incomplete or conflicting import options.
+
+	Parameters
+	----------
+	arguments : list[str]
+		Arguments supplied to the command or component.
+	"""
 	assert invoke(*arguments).returncode==2

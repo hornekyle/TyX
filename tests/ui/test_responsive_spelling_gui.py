@@ -15,6 +15,15 @@ from tests.ui.test_gui import app, set_document, wait_for, pytestmark
 
 
 def pump(app: Application, seconds: Any) -> None:
+	"""Return the pump for the responsive spelling GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	seconds : object
+		Test case seconds supplied to this regression check.
+	"""
 	end = time.monotonic()+seconds
 	while time.monotonic() < end:
 		app.update()
@@ -22,12 +31,33 @@ def pump(app: Application, seconds: Any) -> None:
 
 
 def test_typing_restarts_timer_and_stale_results_are_discarded(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify typing restarts timer and stale results are discarded.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify()
 	app.spell_language = 'en_US'
 	overlay = app.editor.spelling
 	monkeypatch.setattr(overlay, 'DELAY_MS', 150)
 	requests = []
 	def request(*args: Any) -> Any:
+		"""Request the responsive spelling GUI.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		future = Future()
 		future.set_running_or_notify_cancel()
 		requests.append((args, future))
@@ -51,11 +81,38 @@ def test_typing_restarts_timer_and_stale_results_are_discarded(app: Application,
 
 
 def test_squiggles_survive_typing_expose_and_rechecking(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify squiggles survive typing expose and rechecking.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify()
 	app.spell_language = 'en_US'
 	overlay = app.editor.spelling
 	requests = []
 	def request(language: str, source: str, prose_ranges: Any, *args: Any) -> Any:
+		"""Request the responsive spelling GUI.
+
+		Parameters
+		----------
+		language : str
+			Language or dictionary identifier for the requested operation.
+		source : str
+			Source text or source resource consumed by the operation.
+		prose_ranges : object
+			Test case prose ranges supplied to this regression check.
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		requests.append(source)
 		future = Future()
 		start = source.index('mispellled')
@@ -83,10 +140,31 @@ def test_squiggles_survive_typing_expose_and_rechecking(app: Application, monkey
 
 
 def test_only_the_changed_word_loses_its_underline(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify only the changed word loses its underline.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify()
 	app.spell_language = 'en_US'
 	overlay = app.editor.spelling
 	def request(*args: Any) -> Any:
+		"""Request the responsive spelling GUI.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		future = Future()
 		future.set_result([(0, 10, 'mispellled', []), (11, 21, 'mispellled', [])])
 		return future
@@ -101,6 +179,15 @@ def test_only_the_changed_word_loses_its_underline(app: Application, monkeypatch
 
 
 def test_word_extraction_runs_in_worker(app: Application, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify word extraction runs in worker.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.services import spelling
 	if 'en_US' not in app.spell_service.languages:
 		import pytest
@@ -108,6 +195,18 @@ def test_word_extraction_runs_in_worker(app: Application, monkeypatch: pytest.Mo
 	threads = []
 	original = spelling.prose_words
 	def extract(*args: Any) -> Iterator[Any]:
+		"""Return the extract for the responsive spelling GUI.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+
+		Yields
+		------
+		object
+			The extract for the responsive spelling GUI.
+		"""
 		threads.append(threading.get_ident())
 		yield from original(*args)
 	monkeypatch.setattr(spelling, 'prose_words', extract)

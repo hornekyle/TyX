@@ -98,6 +98,17 @@ class WritingText(tk.Text):
 	"""
 
 	def __init__(self, master: tk.Misc, app: tyx.ui.components.fragments.FragmentSession|tyx.ui.components.folded.ReadOnlyPreview|tyx.ui.workspace.view.DocumentTab, **kwargs: Any) -> None:
+		"""Initialize the writing text.
+
+		Parameters
+		----------
+		master : tk.Misc
+			Parent Tk widget in the same Tcl interpreter.
+		app : tyx.ui.components.fragments.FragmentSession | tyx.ui.components.folded.ReadOnlyPreview | tyx.ui.workspace.view.DocumentTab
+			Application or editor controller that owns the operation.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+		"""
 		kwargs.setdefault("padx", 8)
 		kwargs.setdefault("pady", 5)
 		kwargs.setdefault("wrap", "word")
@@ -158,6 +169,13 @@ class WritingText(tk.Text):
 
 	@property
 	def projection_ready(self) -> bool:
+		"""Return the projection ready for the writing text.
+
+		Returns
+		-------
+		bool
+			The projection ready for the writing text.
+		"""
 		return self._projection_ready and self._document is self.app.document and self._source == self.app.document.text
 
 	def set_selection_anchor(self, index: str="insert") -> None:
@@ -176,6 +194,18 @@ class WritingText(tk.Text):
 		self.raw("mark", "set", anchor, index)
 
 	def delete_key(self, direction: int) -> str:
+		"""Delete the key.
+
+		Parameters
+		----------
+		direction : int
+			Direction of traversal, movement or replay.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		selection = self.selection()
 		if selection:
 			self.delete("sel.first", "sel.last")
@@ -187,6 +217,22 @@ class WritingText(tk.Text):
 		return "break"
 
 	def move_key(self, direction: int, select: bool=False, word: bool=False) -> str:
+		"""Move the key.
+
+		Parameters
+		----------
+		direction : int
+			Direction of traversal, movement or replay.
+		select : bool, optional
+			Whether to enable select for this operation.
+		word : bool, optional
+			Word to inspect, check or add to the dictionary.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		self.app.document_break_group()
 		selection = self.selection()
 		cursor = self.source_offset("insert")
@@ -209,28 +255,91 @@ class WritingText(tk.Text):
 
 	def _native_call(self, *args: object) -> object:
 		# Tcl's widget-command callback is a foreign, dynamically typed protocol.
+		"""Return the native call for the writing text.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+
+		Returns
+		-------
+		object
+			The native call for the writing text.
+		"""
 		return cast(object, self.tk.call(self._raw, *args))
 
 	def raw(self, *args: object) -> str:
+		"""Return the raw for the writing text.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+
+		Returns
+		-------
+		str
+			The raw for the writing text.
+		"""
 		return str(self._native_call(*args))
 
 	def raw_indices(self, *args: object) -> tuple[str, ...]:
+		"""Return the raw indices for the writing text.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+
+		Returns
+		-------
+		tuple[str, ...]
+			The raw indices for the writing text.
+		"""
 		return tuple(str(value) for value in self.tk.splitlist(self._native_call(*args)))
 
 	def raw_line(self, index: str) -> tuple[int, int, int, int, int] | None:
+		"""Return the raw line for the writing text.
+
+		Parameters
+		----------
+		index : str
+			Index identifying the requested item or source position.
+
+		Returns
+		-------
+		tuple[int, int, int, int, int] | None
+			The raw line for the writing text.
+		"""
 		values = self.tk.splitlist(self._native_call('dlineinfo', index))
 		if not values: return None
 		x, y, width, height, baseline = map(int, values)
 		return x, y, width, height, baseline
 
 	def component_views(self) -> tuple[ComponentView, ...]:
+		"""Return the component views for the writing text.
+
+		Returns
+		-------
+		tuple[ComponentView, ...]
+			The component views for the writing text.
+		"""
 		return tuple(self._views.values())
 
 	def preview_sources(self) -> Iterator[tyx.ui.editor.editing.ComponentController]:
+		"""Preview the sources.
+
+		Yields
+		------
+		tyx.ui.editor.editing.ComponentController
+			Successive values produced by this traversal or managed operation.
+		"""
 		for view in self._views.values():
 			yield from getattr(view.widget, 'preview_sessions', ())
 
 	def destroy(self) -> None:
+		"""Destroy the writing text and release its resources."""
 		if self._destroying: return
 		self._destroying = True
 		if hasattr(self,'editor_menu'):self.editor_menu.close()
@@ -249,6 +358,7 @@ class WritingText(tk.Text):
 		super().destroy()
 
 	def _refresh_segment_lookup(self) -> None:
+		"""Refresh the segment lookup."""
 		self._segment_starts = [segment.start for segment in self.segments]
 		self._segment_positions = [tuple(map(int, str(segment.first).split('.'))) for segment in self.segments]
 		source = self.app.document.text
@@ -262,6 +372,18 @@ class WritingText(tk.Text):
 		self._segment_source_rows = [bisect_right(self._source_line_starts,segment.start)-1 for segment in self.segments]
 
 	def source_offset(self, index: _tkinter.Tcl_Obj|str) -> int:
+		"""Return the source offset for the writing text.
+
+		Parameters
+		----------
+		index : _tkinter.Tcl_Obj | str
+			Index identifying the requested item or source position.
+
+		Returns
+		-------
+		int
+			The source offset for the writing text.
+		"""
 		position = str(self.raw('index', index))
 		key = tuple(map(int, position.split('.')))
 		row = bisect_right(getattr(self, '_segment_positions', ()), key)-1
@@ -274,6 +396,18 @@ class WritingText(tk.Text):
 		return min(segment.end, segment.start+len(self.raw('get', segment.first, position))+len(images)//3)
 
 	def widget_index(self, offset: int) -> str:
+		"""Return the widget index for the writing text.
+
+		Parameters
+		----------
+		offset : int
+			Python character offset in the source text.
+
+		Returns
+		-------
+		str
+			The widget index for the writing text.
+		"""
 		row = bisect_right(getattr(self, '_segment_starts', ()), offset)-1
 		if row >= 0:
 			segment = self.segments[row]
@@ -289,6 +423,13 @@ class WritingText(tk.Text):
 		return str(self.raw('index', 'end-1c'))
 
 	def selection(self) -> tuple[int, int] | None:
+		"""Return the selection for the writing text.
+
+		Returns
+		-------
+		tuple[int, int] | None
+			The selection for the writing text.
+		"""
 		ranges = self.raw_indices("tag", "ranges", "sel")
 		if ranges:
 			return self.source_offset(ranges[0]), self.source_offset(ranges[1])
@@ -307,6 +448,20 @@ class WritingText(tk.Text):
 		return index,(line[0], line[1]) if line else None
 
 	def _proxy(self, command: str, *args: str) -> object:
+		"""Dispatch a Tk text operation through the source projection.
+
+		Parameters
+		----------
+		command : str
+			Command name, callback or source command to process.
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+
+		Returns
+		-------
+		object
+			Value produced by the requested operation.
+		"""
 		if self._destroying: return ""
 		get_args=args[1:] if args and args[0] in ('-displaychars','--') else args
 		if command=='get' and self._list_spacing and 1<=len(get_args)<=2 and not get_args[0].startswith('-'):
@@ -422,6 +577,20 @@ class WritingText(tk.Text):
 		self.raw('delete', first, last)
 		self.raw('insert', first, value)
 		def widget_position(index: str, keep: bool=False) -> str:
+			"""Return the widget position for the project prose.
+
+			Parameters
+			----------
+			index : str
+				Index identifying the requested item or source position.
+			keep : bool, optional
+				Whether to enable keep for this operation.
+
+			Returns
+			-------
+			str
+				The widget position for the project prose.
+			"""
 			row, col = map(int, str(index).split('.'))
 			if keep or (row,col)<(end_line,end_column):return index
 			return f'{new_line}.{new_column+col-end_column}' if row==end_line else f'{row+line_delta}.{col}'
@@ -664,6 +833,18 @@ class WritingText(tk.Text):
 		return separator,int(target-position),indent+interval if item.term else target
 
 	def _token_offsets(self, tokens: list[str | tuple[str, int]]) -> list[int]:
+		"""Return the token offsets for the writing text.
+
+		Parameters
+		----------
+		tokens : list[str | tuple[str, int]]
+			Ordered lexical tokens to inspect or translate.
+
+		Returns
+		-------
+		list[int]
+			The token offsets for the writing text.
+		"""
 		offsets = [0]
 		for token in tokens:
 			width = 1 if isinstance(token, tuple) or self._wide_unicode else (2 if ord(token) > 0xffff else 1)
@@ -671,6 +852,17 @@ class WritingText(tk.Text):
 		return offsets
 
 	def _insert_tokens(self, first: _tkinter.Tcl_Obj|str, tokens: list[str | tuple[str, int]], views: dict[int, ComponentView]) -> None:
+		"""Insert the tokens.
+
+		Parameters
+		----------
+		first : _tkinter.Tcl_Obj | str
+			First value or interval in the operation.
+		tokens : list[str | tuple[str, int]]
+			Ordered lexical tokens to inspect or translate.
+		views : dict[int, ComponentView]
+			Views used by this operation.
+		"""
 		self.raw("mark", "set", "writer_patch", first)
 		self.raw("mark", "gravity", "writer_patch", "right")
 		buffer = []
@@ -688,6 +880,15 @@ class WritingText(tk.Text):
 		self.raw("mark", "unset", "writer_patch")
 
 	def _map_segments(self, tokens: list[str | tuple[str, int]], views: dict[int, ComponentView]) -> None:
+		"""Map the segments.
+
+		Parameters
+		----------
+		tokens : list[str | tuple[str, int]]
+			Ordered lexical tokens to inspect or translate.
+		views : dict[int, ComponentView]
+			Views used by this operation.
+		"""
 		self.segments.clear()
 		offsets = self._token_offsets(tokens)
 		start = source = previous_offset = 0
@@ -706,10 +907,34 @@ class WritingText(tk.Text):
 		self._refresh_segment_lookup()
 
 	def select_all(self, event: tk.Event | None=None) -> str:
+		"""Select the all.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		self.tag_add("sel", "1.0", "end-1c")
 		return "break"
 
 	def copy(self, event: tk.Event | None=None) -> str:
+		"""Copy the writing text.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		selection = self.selection()
 		if selection:
 			self.clipboard_clear()
@@ -717,6 +942,18 @@ class WritingText(tk.Text):
 		return "break"
 
 	def cut(self, event: tk.Event | None=None) -> str:
+		"""Return the cut for the writing text.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			The cut for the writing text.
+		"""
 		selection = self.selection()
 		self.copy()
 		if selection and self.app.draft is None and self.app.other_view_draft() is None:
@@ -725,6 +962,18 @@ class WritingText(tk.Text):
 		return "break"
 
 	def paste(self, event: tk.Event | None=None) -> str:
+		"""Paste the writing text.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		if self.app.draft is not None or self.app.other_view_draft() is not None:
 			return "break"
 		try:
@@ -738,6 +987,18 @@ class WritingText(tk.Text):
 		return "break"
 
 	def edit_at_cursor(self, event: tk.Event | None=None) -> str:
+		"""Edit the at cursor.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		cursor = self.source_offset("insert")
 		if self.app.source_mode.get():
 			self.app.source_mode.set(False)

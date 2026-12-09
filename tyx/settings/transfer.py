@@ -18,6 +18,20 @@ MAX_FILE_BYTES=4*1024*1024
 
 
 def read_payload(path: Path, kind: str) -> dict[str,object]:
+	"""Read a bounded, versioned JSON settings exchange payload.
+
+	Parameters
+	----------
+	path : Path
+		Filesystem path of the file or directory being processed.
+	kind : str
+		Category identifying the source construct or requested operation.
+
+	Returns
+	-------
+	dict[str, object]
+		Setting values decoded from the checked exchange-file wrapper.
+	"""
 	with path.open('rb') as stream:raw=stream.read(MAX_FILE_BYTES+1)
 	if len(raw)>MAX_FILE_BYTES:raise ValueError('Settings file exceeds 4 MiB.')
 	data=json.loads(raw.decode('utf-8-sig'))
@@ -28,15 +42,46 @@ def read_payload(path: Path, kind: str) -> dict[str,object]:
 
 
 def write_payload(path: Path, payload: dict[str,object]) -> None:
+	"""Atomically write a bounded JSON settings exchange payload.
+
+	Parameters
+	----------
+	path : Path
+		Destination path for the generated or saved file.
+	payload : dict[str, object]
+		Data to write, transmit or process.
+	"""
 	if len(json.dumps(payload,indent=2).encode('utf-8'))+1>MAX_FILE_BYTES:raise ValueError('Settings export exceeds 4 MiB.')
 	SettingsStore(path).write(payload)
 
 
 def export_colors(path: Path, colors: dict[str,str]) -> None:
+	"""Export a validated editor palette as a portable color-scheme file.
+
+	Parameters
+	----------
+	path : Path
+		Destination path for the generated or saved file.
+	colors : dict[str, str]
+		Editor palette mapping display roles to color values.
+	"""
 	write_payload(path,{'format':'TyX editor colors','version':1,'values':validate_colors(colors)})
 
 
 def import_colors(path: Path) -> dict[str,str]:
+	"""Read and validate colors from a portable palette file.
+
+	Parameters
+	----------
+	path : Path
+		Filesystem path of the file or directory being processed.
+
+	Returns
+	-------
+	dict[str, str]
+		Complete validated palette, with omitted roles filled from
+		defaults.
+	"""
 	values=read_payload(path,'TyX editor colors');colors={}
 	for key,value in values.items():
 		if not isinstance(value,str):raise ValueError('Color values must be text.')
@@ -45,10 +90,31 @@ def import_colors(path: Path) -> dict[str,str]:
 
 
 def category_names() -> tuple[str,...]:
+	"""Return configuration category names in their display order.
+
+	Returns
+	-------
+	tuple[str, ...]
+		Category names in the order used by the configuration dialogs.
+	"""
 	return tuple(item.category for item in configuration_files(Path('preferences.json')))
 
 
 def selected_categories(categories: Iterable[str] | None, available: Iterable[str]) -> tuple[str,...]:
+	"""Validate a nonempty selection of available settings categories.
+
+	Parameters
+	----------
+	categories : Iterable[str] | None
+		Categories selected for export, import or display.
+	available : Iterable[str]
+		Available used by this operation.
+
+	Returns
+	-------
+	tuple[str, ...]
+		Selected category names in their original available-category order.
+	"""
 	available=tuple(available);selected=set(available if categories is None else categories)
 	if not selected:raise ValueError('Select at least one settings category.')
 	if selected-set(available):raise ValueError('Unknown or unavailable settings category.')
@@ -56,6 +122,17 @@ def selected_categories(categories: Iterable[str] | None, available: Iterable[st
 
 
 def export_settings(path: Path, snapshot: SettingsSnapshot, categories: Iterable[str] | None=None) -> None:
+	"""Write selected settings categories into an atomic ZIP backup.
+
+	Parameters
+	----------
+	path : Path
+		Destination path for the generated or saved file.
+	snapshot : SettingsSnapshot
+		Captured immutable state to read, compare or restore.
+	categories : Iterable[str] | None, optional
+		Categories selected for export, import or display.
+	"""
 	selected=selected_categories(categories,category_names())
 	values=validate_update(snapshot,{})
 	payloads={item.path.name:(json.dumps({key:values[key] for key in item.keys if key in values},indent=2)+'\n').encode('utf-8')
@@ -71,6 +148,18 @@ def export_settings(path: Path, snapshot: SettingsSnapshot, categories: Iterable
 
 
 def read_settings_archive(path: Path) -> dict[str,dict[str,object]]:
+	"""Read recognized configuration JSON members from a bounded ZIP.
+
+	Parameters
+	----------
+	path : Path
+		Filesystem path of the file or directory being processed.
+
+	Returns
+	-------
+	dict[str, dict[str, object]]
+		Recognized category names mapped to their decoded setting values.
+	"""
 	known={item.path.name:item.category for item in configuration_files(Path('preferences.json'))};result={}
 	try:
 		with zipfile.ZipFile(path) as archive:
@@ -94,10 +183,42 @@ def read_settings_archive(path: Path) -> dict[str,dict[str,object]]:
 
 
 def import_settings(path: Path, current: SettingsSnapshot, categories: Iterable[str] | None=None) -> SettingsSnapshot:
+	"""Load selected ZIP categories into a settings snapshot.
+
+	Parameters
+	----------
+	path : Path
+		Filesystem path of the file or directory being processed.
+	current : SettingsSnapshot
+		Current used by this operation.
+	categories : Iterable[str] | None, optional
+		Categories selected for export, import or display.
+
+	Returns
+	-------
+	SettingsSnapshot
+		Complete typed settings snapshot containing the resulting values.
+	"""
 	return import_categories(read_settings_archive(path),current,categories)
 
 
 def import_categories(payloads: Mapping[str,dict[str,object]], current: SettingsSnapshot, categories: Iterable[str] | None=None) -> SettingsSnapshot:
+	"""Merge validated selected categories without changing saved settings.
+
+	Parameters
+	----------
+	payloads : Mapping[str, dict[str, object]]
+		Payloads used by this operation.
+	current : SettingsSnapshot
+		Current used by this operation.
+	categories : Iterable[str] | None, optional
+		Categories selected for export, import or display.
+
+	Returns
+	-------
+	SettingsSnapshot
+		Complete typed settings snapshot containing the resulting values.
+	"""
 	selected=selected_categories(categories,payloads)
 	baseline=current.to_flat();values: dict[str,object]={}
 	for item in configuration_files(Path('preferences.json')):

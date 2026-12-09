@@ -7,6 +7,18 @@ from tyx.ui.editor.text import WritingText
 from tyx.ui.editor.colors import color_equation_box
 
 def editor_content_width(editor: WritingText) -> int:
+	"""Return the editor content width for the layout.
+
+	Parameters
+	----------
+	editor : WritingText
+		Text editor that owns the source-to-display projection.
+
+	Returns
+	-------
+	int
+		The editor content width for the layout.
+	"""
 	width = editor.winfo_width()
 	if width <= 1:
 		width = editor.winfo_reqwidth()
@@ -89,6 +101,13 @@ def track_component_position(widget: tk.Widget, callback: Callable[..., None]) -
 	"""
 	last_x=None
 	def configured(event: tk.Event) -> None:
+		"""Update the track component position after its widget geometry changes.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		nonlocal last_x
 		if event.x!=last_x:
 			last_x=event.x
@@ -138,18 +157,33 @@ def fit_display_equation(editor: WritingText, frame: tk.Frame | ttk.Frame, label
 	pending: str | None=None
 	frame.pack_propagate(False)
 	def fit() -> None:
+		"""Fit the fit display equation."""
 		nonlocal pending
 		pending=None
 		if not frame.winfo_exists():return
 		width=component_line_width(editor,frame);height=max(1,label.winfo_reqheight())+2
 		if frame.winfo_width()!=width or frame.winfo_height()!=height:frame.configure(width=width,height=height)
 	def schedule(event: tk.Event | None=None) -> None:
+		"""Schedule deferred fit display equation work without duplicating its timer.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		nonlocal pending
 		if pending is None:pending=frame.after_idle(fit)
 	binding=editor.bind('<Configure>',schedule,add=True)
 	label.bind('<<EquationPreviewChanged>>',schedule,add=True)
 	track_component_position(frame,schedule)
 	def destroy(event: tk.Event) -> None:
+		"""Destroy the fit display equation and release its resources.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		nonlocal pending
 		if event.widget is not frame:return
 		if pending is not None:frame.after_cancel(pending);pending=None

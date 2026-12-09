@@ -39,11 +39,34 @@ def native_drop(widget: tk.Misc, paths: list[Path], x: int, y: int) -> str:
 
 
 def row_position(panel: Any, row: str) -> tuple[int,int]:
+	"""Return the row position for the file drop GUI.
+
+	Parameters
+	----------
+	panel : object
+		Dockable panel to update or inspect.
+	row : str
+		Row index or item identifier used by the layout.
+
+	Returns
+	-------
+	tuple[int, int]
+		The row position for the file drop GUI.
+	"""
 	panel.tree.see(row);panel.update();x,y,width,height=panel.tree.bbox(row)
 	return panel.tree.winfo_rootx()+x+40,panel.tree.winfo_rooty()+y+height//2
 
 
 def test_native_drops_open_multiple_files_in_the_pointed_pane(app: Application,tmp_path: Path) -> None:
+	"""Verify native drops open multiple files in the pointed pane.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	app.deiconify();app.update();assert app.file_drops.available,app.file_drops.error
 	assert app.tk.call('package','present','tkdnd')
 	for sequence in ('<<DropEnter>>','<<DropPosition>>'):
@@ -63,6 +86,15 @@ def test_native_drops_open_multiple_files_in_the_pointed_pane(app: Application,t
 
 
 def test_archive_drop_uses_pointed_folder_and_preserves_disk_until_save(app: Application,tmp_path: Path) -> None:
+	"""Verify archive drop uses pointed folder and preserves disk until save.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'sample.typz';make_archive(path);before=path.read_bytes();app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive
 	panel=app.dock_host.panels['archive'];panel.select_member(project,'chapters/main.typ')
@@ -84,6 +116,17 @@ def test_archive_drop_uses_pointed_folder_and_preserves_disk_until_save(app: App
 
 
 def test_archive_drop_collision_is_atomic_and_does_not_open_tabs(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify archive drop collision is atomic and does not open tabs.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=tmp_path/'sample.typz';make_archive(path);app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive
 	panel=app.dock_host.panels['archive'];original=(project.root/'shared.typ').read_bytes()
@@ -97,6 +140,15 @@ def test_archive_drop_collision_is_atomic_and_does_not_open_tabs(app: Applicatio
 
 
 def test_invalid_drop_and_closed_destination_are_rejected(app: Application,tmp_path: Path) -> None:
+	"""Verify invalid drop and closed destination are rejected.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	app.deiconify();app.update();drops=app.file_drops
 	event=SimpleNamespace(data=str(tmp_path),x_root=0,y_root=0)
 	assert drops.open_drop(event)=='refuse_drop' and not drops.pending
@@ -111,6 +163,15 @@ def test_invalid_drop_and_closed_destination_are_rejected(app: Application,tmp_p
 
 
 def test_archive_icons_identify_folders_and_file_types_and_are_reused(app: Application,tmp_path: Path) -> None:
+	"""Verify archive icons identify folders and file types and are reused.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'sample.typz';make_archive(path);app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive
 	panel=app.dock_host.panels['archive'];root=str(project.root)
@@ -121,9 +182,26 @@ def test_archive_icons_identify_folders_and_file_types_and_are_reused(app: Appli
 
 
 def test_native_extension_failure_preserves_normal_editing_and_cleanup(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify native extension failure preserves normal editing and cleanup.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tkinterdnd2 import TkinterDnD
 	from tyx.ui.controllers.file_drop import FileDropController
-	def unavailable(root: Any) -> None:raise RuntimeError('Native extension unavailable')
+	def unavailable(root: Any) -> None:
+		"""Return the unavailable for the file drop GUI.
+
+		Parameters
+		----------
+		root : object
+			Root directory or owning application for this operation.
+		"""
+		raise RuntimeError('Native extension unavailable')
 	monkeypatch.setattr(TkinterDnD,'require',unavailable)
 	drops=FileDropController(app)
 	assert not drops.available and 'Native extension unavailable' in drops.error

@@ -19,6 +19,20 @@ from tyx.services.rendering import Result
 
 
 def command(app: Application, source: str) -> Any:
+	"""Return the command for the command preview GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	source : str
+		Source text or source resource consumed by the operation.
+
+	Returns
+	-------
+	object
+		The command for the command preview GUI.
+	"""
 	app.set_inline_commands(['note'])
 	set_document(app, source)
 	block = app.editor.command_widgets[0]
@@ -27,6 +41,13 @@ def command(app: Application, source: str) -> Any:
 
 
 def test_body_png_preserves_arguments_label_and_click_editor(app: Application) -> None:
+	"""Verify body PNG preserves arguments label and click editor.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	source = '#note(title: "Title", fill: blue)[#table(columns:2,[A],[B])] <note-one>'
 	block = command(app, source)
@@ -51,6 +72,15 @@ def test_body_png_preserves_arguments_label_and_click_editor(app: Application) -
 
 
 def test_command_imports_and_assets_use_document_folder_inside_preview_root(app: Application,tmp_path: Path) -> None:
+	"""Verify command imports and assets use document folder inside preview root.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from PIL import Image
 	project=tmp_path/'Project';notes=project/'Notes';assets=project/'Assets'
 	notes.mkdir(parents=True);assets.mkdir()
@@ -71,6 +101,15 @@ def test_command_imports_and_assets_use_document_folder_inside_preview_root(app:
 
 
 def test_command_image_survives_prose_edits_and_import_changes_refresh_it(app: Application,tmp_path: Path) -> None:
+	"""Verify command image survives prose edits and import changes refresh it.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	for name,size in (('one',10),('two',25)):
 		(tmp_path/f'{name}.typ').write_text(f'#let shape = rect(width:20pt,height:{size}pt)')
 	app.preferences.preview_root=str(tmp_path)
@@ -91,6 +130,13 @@ def test_command_image_survives_prose_edits_and_import_changes_refresh_it(app: A
 
 
 def test_command_failure_keeps_recursive_source_and_gray_error(app: Application) -> None:
+	"""Verify command failure keeps recursive source and gray error.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	block=command(app,'#note[Text $x$ #missing_body()]')
 	preview=block.lower
 	assert preview.failed and not preview.has_image
@@ -105,6 +151,15 @@ def test_command_failure_keeps_recursive_source_and_gray_error(app: Application)
 
 
 def test_command_preview_tracks_native_zoom_palette_and_root_and_recovers(app: Application,tmp_path: Path) -> None:
+	"""Verify command preview tracks native zoom palette and root and recovers.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	block=command(app,'#note[Body]')
 	key=block.preview_binding.key
 	app.set_zoom(150)
@@ -125,6 +180,15 @@ def test_command_preview_tracks_native_zoom_palette_and_root_and_recovers(app: A
 
 
 def test_visible_command_resizes_when_delayed_image_arrives(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify visible command resizes when delayed image arrives.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	monkeypatch.setattr(app.renderer,'request',lambda requests:None)
 	app.deiconify();app.set_inline_commands(['note'])
 	set_document(app,'#note(title:"Test")[Body]\nAfter')

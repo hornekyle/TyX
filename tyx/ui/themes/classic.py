@@ -240,12 +240,50 @@ def register_classic_theme(style: ttk.Style, palette: ClassicPalette) -> str:
 	register_beos_theme(style);root=style.master;images={}
 	settings={name:renamed(recipe,palette.name) for name,recipe in root.beos_theme_recipe.items() if 'element create' not in recipe}
 	def element(name: str, base: Image.Image, states: tuple[tuple[str,Image.Image],...]=(), border: int | tuple[int,...]=3, sticky: str='nsew') -> None:
+		"""Define a themed ttk element and its associated image resources.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+		base : Image.Image
+			Base used by this operation.
+		states : tuple[tuple[str, Image.Image], ...], optional
+			States used by this operation.
+		border : int | tuple[int, ...], optional
+			Border used by this operation.
+		sticky : str, optional
+			Sticky used by this operation.
+		"""
 		def photo(key: str, art: Image.Image) -> ImageTk.PhotoImage:
+			"""Return the photo for the element.
+
+			Parameters
+			----------
+			key : str
+				Key identifying the requested item or cached result.
+			art : Image.Image
+				Art used by this operation.
+
+			Returns
+			-------
+			ImageTk.PhotoImage
+				The photo for the element.
+			"""
 			images[key]=ImageTk.PhotoImage(art,master=root);return images[key]
 		spec=['image',photo(name,base)]
 		for number,(state,art) in enumerate(states):spec.append((*state.split(),photo(name+str(number),art)))
 		spec.append(dict(border=border,sticky=sticky));settings[palette.name+'.'+name]={'element create':tuple(spec)}
 	def buttons(name: str, size: tuple[int,int]=(25,25)) -> None:
+		"""Define themed ttk button elements and their image resources.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+		size : tuple[int, int], optional
+			Requested size of the value or rendered resource.
+		"""
 		element(name,button(palette,size),tuple((state,button(palette,size,state)) for state in ('disabled','pressed','active','focus')))
 	buttons('button');buttons('combo.button',(17,17))
 	element('combo.downarrow',arrow(palette,'down',face=False),(('disabled',arrow(palette,'down',state='disabled',face=False)),),border=0,sticky='')

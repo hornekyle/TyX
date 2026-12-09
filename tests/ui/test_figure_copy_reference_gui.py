@@ -11,6 +11,13 @@ from tests.ui.test_editor_menu_gui import popup,labels
 
 
 def test_folded_figure_copy_reference_and_unlabeled_figure(app: Application) -> None:
+	"""Verify folded figure copy reference and unlabeled figure.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source='#figure(caption:[Caption])[Body] <fig-one>\nAfter'
 	set_document(app,source)
 	block=app.editor.figure_widgets[0]
@@ -26,6 +33,13 @@ def test_folded_figure_copy_reference_and_unlabeled_figure(app: Application) -> 
 
 
 def test_figure_indicator_context_menu_routes_to_reference_copy(app: Application) -> None:
+	"""Verify figure indicator context menu routes to reference copy.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'#figure(caption:[])[Body] <plot>')
 	app.deiconify();app.update()
 	block=app.editor.figure_widgets[0]

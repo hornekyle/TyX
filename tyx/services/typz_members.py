@@ -48,6 +48,13 @@ class ArchiveChanges:
 		Owning extracted archive.
 	"""
 	def __init__(self, project: ArchiveProject) -> None:
+		"""Initialize the archive changes.
+
+		Parameters
+		----------
+		project : ArchiveProject
+			Project used by this operation.
+		"""
 		self.project=project
 
 	def items(self) -> list[zipfile.ZipInfo]:

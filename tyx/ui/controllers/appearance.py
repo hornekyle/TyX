@@ -41,21 +41,44 @@ class AppearanceController:
 	"""Apply preferences and document visual settings to the workspace."""
 
 	def __init__(self, app: Application) -> None:
+		"""Initialize the appearance controller.
+
+		Parameters
+		----------
+		app : Application
+			Application or editor controller that owns the operation.
+		"""
 		self.app = app
 		self.timer: str | None = None
 		self.wheel_remainder = 0.0
 
 	def close(self) -> None:
+		"""Close the appearance controller and release its resources."""
 		if self.timer is not None: self.app.after_cancel(self.timer)
 		self.timer = None
 
 	def detect_themes(self) -> list[str]:
+		"""Detect the themes.
+
+		Returns
+		-------
+		list[str]
+			Collected values in the order and structure defined by this
+			operation.
+		"""
 		themes=set(self.app.style.theme_names())
 		for package in self.app.tk.call('package','names'):
 			if str(package).startswith('ttk::theme::'):themes.add(str(package).removeprefix('ttk::theme::'))
 		return sorted(themes)
 
 	def prepare_theme(self, name: str) -> None:
+		"""Prepare the theme.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+		"""
 		if name in self.app.style.theme_names():return
 		previous=self.app.style.theme_use()
 		try:
@@ -66,6 +89,13 @@ class AppearanceController:
 			if self.app.style.theme_use()!=previous:self.app.style.theme_use(previous)
 
 	def toggle_toolbar(self, persist: bool=True) -> None:
+		"""Toggle the toolbar.
+
+		Parameters
+		----------
+		persist : bool, optional
+			Whether to save the changed values in user preferences.
+		"""
 		visible=self.app.toolbar_visible.get()
 		self.app.toolbar_dock.set_visible('main',visible)
 		if persist:
@@ -73,6 +103,13 @@ class AppearanceController:
 			except OSError as error:self.app.status.set(f'Toolbar visibility changed for this session; could not save preferences: {error}')
 
 	def configure_toolbar(self, persist: bool=True) -> None:
+		"""Configure the toolbar.
+
+		Parameters
+		----------
+		persist : bool, optional
+			Whether to save the changed values in user preferences.
+		"""
 		mode = self.app.toolbar_display.get()
 		self.app.style_toolbar_buttons(self.app.toolbar_buttons)
 		for session in self.app.all_sessions():
@@ -84,19 +121,41 @@ class AppearanceController:
 				self.app.status.set(f"Toolbar appearance changed for this session; could not save preferences: {error}")
 
 	def style_toolbar_buttons(self, buttons: dict[str, ttk.Button | ttk.Checkbutton]) -> None:
+		"""Style the toolbar buttons.
+
+		Parameters
+		----------
+		buttons : dict[str, ttk.Button | ttk.Checkbutton]
+			Buttons used by this operation.
+		"""
 		mode = self.app.toolbar_display.get()
 		for label, button in buttons.items():
 			button.configure(text="" if mode == "icons" else label, image="" if mode == "text" else self.app.toolbar_icons[label], compound="left", width=0)
 
 	def choose_editor_background(self) -> None:
+		"""Choose the editor background."""
 		_, color = colorchooser.askcolor(color=self.app.editor_background, title="Editor background", parent=self.app)
 		if color:
 			self.app.configure_editor_background(color)
 
 	def configure_inline_commands(self) -> tyx.ui.dialogs.preferences.PreferencesDialog:
+		"""Configure the inline commands.
+
+		Returns
+		-------
+		tyx.ui.dialogs.preferences.PreferencesDialog
+			Value produced by the requested operation.
+		"""
 		return self.app.show_preferences('Inline commands')
 
 	def set_inline_commands(self, names: list[str]) -> None:
+		"""Set the inline commands.
+
+		Parameters
+		----------
+		names : list[str]
+			Names used by this operation.
+		"""
 		from tyx.core.commands import normalize_commands
 		commands = normalize_commands(names)
 		if commands == self.app.inline_commands:
@@ -113,6 +172,13 @@ class AppearanceController:
 	def apply_editor_indentation(self) -> None:
 		"""Refresh tab stops and wrapping without changing source or open drafts."""
 		def visit(widget: tk.Canvas|tyx.ui.menus.Menu) -> None:
+			"""Visit the apply editor indentation.
+
+			Parameters
+			----------
+			widget : tk.Canvas | tyx.ui.menus.Menu
+				Widget to configure, inspect or associate with the operation.
+			"""
 			if isinstance(widget,tk.Text):
 				apply_tabs(widget)
 				if isinstance(widget,WritingText): widget.decorate_lists()
@@ -154,6 +220,13 @@ class AppearanceController:
 		if hasattr(session,'schedule'): session.schedule()
 
 	def apply_editor_colors(self, colors: dict[str, str]) -> None:
+		"""Apply the editor colors.
+
+		Parameters
+		----------
+		colors : dict[str, str]
+			Editor palette mapping display roles to color values.
+		"""
 		from tyx.ui.editor.colors import validate_colors, recolor_widget, configure_editor_styles
 		before = self.app.editor_colors
 		self.app.editor_colors = validate_colors(colors)
@@ -166,6 +239,13 @@ class AppearanceController:
 			self.app.refresh_equation_previews()
 
 	def configure_editor_background(self, color: str) -> None:
+		"""Configure the editor background.
+
+		Parameters
+		----------
+		color : str
+			Color assigned to the requested display role.
+		"""
 		if not Preferences.valid_background(color):
 			raise ValueError("Editor background must be a six-digit hexadecimal color.")
 		self.app.apply_editor_colors({**self.app.editor_colors, 'background': color.lower()})
@@ -175,6 +255,13 @@ class AppearanceController:
 			self.app.status.set(f"Editor background changed for this session; could not save preferences: {error}")
 
 	def queue_zoom(self,value: float | str) -> None:
+		"""Queue the zoom.
+
+		Parameters
+		----------
+		value : float | str
+			Value to validate, assign or convert.
+		"""
 		zoom = normalize_zoom(value)
 		self.app.zoom_value.set(zoom)
 		self.app.zoom_text.set(f'{zoom}%')
@@ -182,6 +269,13 @@ class AppearanceController:
 		self.timer = self.app.after(25,lambda: self.app.set_zoom(zoom))
 
 	def set_zoom(self,value: int) -> None:
+		"""Set the zoom.
+
+		Parameters
+		----------
+		value : int
+			Value to validate, assign or convert.
+		"""
 		if self.timer is not None: self.app.after_cancel(self.timer); self.timer = None
 		if self.app.active_view.set_view_zoom(value):return
 		tab = self.app.active_tab
@@ -210,9 +304,30 @@ class AppearanceController:
 
 	def poll_zoom_images(self,tab: DocumentTab) -> None:
 		# Every request includes the zoom factor; Typst renders at its target PPI.
+		"""Poll the zoom images.
+
+		Parameters
+		----------
+		tab : DocumentTab
+			Document tab affected by the operation.
+		"""
 		self.app.queue_rendering()
 
 	def adjust_zoom_from_wheel(self,event: types.SimpleNamespace,forced_units: int | None=None) -> str:
+		"""Return the adjust zoom from wheel for the appearance controller.
+
+		Parameters
+		----------
+		event : types.SimpleNamespace
+			Event that triggered this handler; omitted for a direct call.
+		forced_units : int | None, optional
+			Forced units used by this operation.
+
+		Returns
+		-------
+		str
+			The adjust zoom from wheel for the appearance controller.
+		"""
 		if forced_units is not None: steps = -forced_units/3
 		else:
 			delta = float(getattr(event,'delta',0))
@@ -225,10 +340,18 @@ class AppearanceController:
 		return 'break'
 
 	def toggle_spelling(self, from_toolbar: bool=False) -> None:
+		"""Toggle the spelling.
+
+		Parameters
+		----------
+		from_toolbar : bool, optional
+			Whether to enable from toolbar for this operation.
+		"""
 		if not from_toolbar: self.app.spell_enabled.set(not self.app.spell_enabled.get())
 		self.app.preferences.update(spelling=replace(self.app.preferences.snapshot().spelling, spell_enabled=self.app.spell_enabled.get()))
 		self.app.refresh_spelling()
 
 	def refresh_spelling(self) -> None:
+		"""Refresh the spelling."""
 		for session in self.app.render_sessions():
 			if hasattr(session.editor, 'spelling'): session.editor.spelling.schedule(force=True)

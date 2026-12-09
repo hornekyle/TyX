@@ -8,6 +8,18 @@ from tyx.settings.tabs import DEFAULT_TAB_WIDTH
 
 
 def migrate_settings(values: dict[str, object]) -> dict[str, object]:
+	"""Upgrade legacy preferences while preserving explicit user choices.
+
+	Parameters
+	----------
+	values : dict[str, object]
+		Values supplied for validation, lookup or assignment.
+
+	Returns
+	-------
+	dict[str, object]
+		Mapping containing the requested or normalized values.
+	"""
 	data = values.copy()
 	if 'tab_width' in data and data.get('tab_width_unit') != 'em':
 		width = data['tab_width']

@@ -12,10 +12,33 @@ pytestmark=pytest.mark.skipif(not os.environ.get('DISPLAY'),reason='No Tk displa
 
 
 def focus(app: Application, editor: tk.Text) -> None:
+	"""Focus the editing features GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	editor : tk.Text
+		Text editor that owns the source-to-display projection.
+	"""
 	app.deiconify();app.update();editor.focus_force();app.update()
 
 
 def tab_point(app: Application, position: int) -> tuple[int,int]:
+	"""Return the tab point for the editing features GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	position : int
+		Position at which the operation applies.
+
+	Returns
+	-------
+	tuple[int, int]
+		The tab point for the editing features GUI.
+	"""
 	app.update_idletasks();points=[]
 	for x in range(app.notebook.winfo_width()):
 		try:
@@ -26,6 +49,15 @@ def tab_point(app: Application, position: int) -> tuple[int,int]:
 
 
 def test_dragging_tabs_updates_model_and_keeps_document_state(app: Application, tmp_path: Path) -> None:
+	"""Verify dragging tabs updates model and keeps document state.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	first=app.active_tab;set_document(app,'Original');app.editor.insert('end-1c',' draft')
 	app.new();second=app.active_tab;app.new();third=app.active_tab
 	for number,tab in enumerate(app.tabs):tab.document.path=tmp_path/f'file-{number}.typ'
@@ -44,6 +76,13 @@ def test_dragging_tabs_updates_model_and_keeps_document_state(app: Application, 
 
 
 def test_small_tab_motion_does_not_reorder_and_close_area_is_not_dragged(app: Application) -> None:
+	"""Verify small tab motion does not reorder and close area is not dragged.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.new();app.deiconify();app.update();original=app.tabs[:]
 	x,y=tab_point(app,0)
 	app.notebook.event_generate('<ButtonPress-1>',x=x,y=y)
@@ -57,12 +96,37 @@ def test_small_tab_motion_does_not_reorder_and_close_area_is_not_dragged(app: Ap
 
 
 def _tab_at(app: Application, x: int, y: int) -> int:
+	"""Return the tab at for the editing features GUI.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	x : int
+		Horizontal position in the coordinate system of the operation.
+	y : int
+		Vertical position in the coordinate system of the operation.
+
+	Returns
+	-------
+	int
+		The tab at for the editing features GUI.
+	"""
 	try:return app.notebook.index(f'@{x},{y}')
 	except tk.TclError:return -1
 
 
 @pytest.mark.parametrize('source_mode',[False,True])
 def test_control_arrows_move_and_select_words_in_document(app: Application, source_mode: bool) -> None:
+	"""Verify control arrows move and select words in document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	source_mode : bool
+		Whether to enable source mode for this operation.
+	"""
 	set_document(app,'alpha.beta_gamma + δέλτα')
 	if source_mode:app.source_mode.set(True);app.toggle_source()
 	editor=app.editor;focus(app,editor);editor.mark_set('insert','1.0')
@@ -77,6 +141,13 @@ def test_control_arrows_move_and_select_words_in_document(app: Application, sour
 
 
 def test_control_arrows_in_equation_drafts(app: Application) -> None:
+	"""Verify control arrows in equation drafts.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	code,_=completion_draft(app,'$alpha.beta$');focus(app,code);code.mark_set('insert','1.1')
 	code.event_generate('<Control-Right>');app.update()
 	assert code.index('insert')=='1.7'
@@ -86,6 +157,13 @@ def test_control_arrows_in_equation_drafts(app: Application) -> None:
 
 
 def test_word_movement_treats_folded_components_atomically(app: Application) -> None:
+	"""Verify word movement treats folded components atomically.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'before $alpha + beta$ after');editor=app.editor;focus(app,editor)
 	editor.mark_set('insert',editor.widget_index(7));editor.event_generate('<Control-Right>');app.update()
 	assert editor.source_offset('insert')==len('before $alpha + beta$')
@@ -95,6 +173,15 @@ def test_word_movement_treats_folded_components_atomically(app: Application) -> 
 
 @pytest.mark.parametrize('source_mode',[False,True])
 def test_latex_completion_in_main_editor_is_one_undo_step(app: Application, source_mode: bool) -> None:
+	"""Verify latex completion in main editor is one undo step.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	source_mode : bool
+		Whether to enable source mode for this operation.
+	"""
 	set_document(app,'Text '+r'\alpha')
 	if source_mode:app.source_mode.set(True);app.toggle_source()
 	editor=app.editor;focus(app,editor);editor.mark_set('insert','end-1c')
@@ -105,6 +192,13 @@ def test_latex_completion_in_main_editor_is_one_undo_step(app: Application, sour
 
 
 def test_latex_completion_in_nested_caption_and_body(app: Application) -> None:
+	"""Verify latex completion in nested caption and body.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'#figure(caption:[Caption \\alpha])[Body \\beta] <fig>')
 	app.open_component(app.document.index.figures[0].span);app.update()
 	for session,expected in ((app.draft.caption,'Caption α'),(app.draft.body,'Body β')):
@@ -116,6 +210,13 @@ def test_latex_completion_in_nested_caption_and_body(app: Application) -> None:
 
 
 def test_label_completion_keeps_priority_with_both_completers_installed(app: Application) -> None:
+	"""Verify label completion keeps priority with both completers installed.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'= Heading <alpha>\nSee @alp');editor=app.editor;focus(app,editor)
 	editor.mark_set('insert','end-1c');app.shortcuts.install(editor)
 	editor.label_completion.update();assert editor.label_completion.popup is not None
@@ -124,6 +225,13 @@ def test_label_completion_keeps_priority_with_both_completers_installed(app: App
 
 
 def test_latex_completion_opens_while_typing_in_document(app: Application) -> None:
+	"""Verify latex completion opens while typing in document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tests.ui.test_gui import type_completion
 	set_document(app,'Text ');editor=app.editor;focus(app,editor);editor.mark_set('insert','end-1c')
 	type_completion(app,editor,r'\alpha')
@@ -133,6 +241,13 @@ def test_latex_completion_opens_while_typing_in_document(app: Application) -> No
 
 
 def test_completion_and_word_movement_in_argument_fields(app: Application) -> None:
+	"""Verify completion and word movement in argument fields.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'#figure(caption:[Caption], supplement:[Text])[Body] <fig>')
 	app.open_component(app.document.index.figures[0].span);app.update()
 	editor=app.draft.arguments_text;focus(app,editor)
@@ -147,6 +262,13 @@ def test_completion_and_word_movement_in_argument_fields(app: Application) -> No
 
 
 def test_dragging_a_tab_preserves_split_views_and_staged_draft(app: Application) -> None:
+	"""Verify dragging a tab preserves split views and staged draft.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'#figure(caption:[Caption])[Body] <f>')
 	first=app.active_tab
 	app.workspace.split('horizontal');views=first.views[:]

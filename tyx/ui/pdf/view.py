@@ -32,12 +32,31 @@ class PdfView(CanvasView):
 		return self.pdf_pane
 
 	def populate_outline(self, panel: NavigationPanel) -> bool:
+		"""Populate the outline.
+
+		Parameters
+		----------
+		panel : NavigationPanel
+			Dockable panel to update or inspect.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		service=self.pdf_pane.service;info=service.info
 		self.pdf_pane.outline_state=(service.version,service.error)
 		panel.populate_bookmarks(self.document.path,info.bookmarks if info else (),self.navigate_bookmark,loading=info is None and not service.error,error=service.error if info is None else '')
 		return True
 
 	def navigate_bookmark(self, bookmark: PdfBookmark) -> None:
+		"""Navigate the bookmark.
+
+		Parameters
+		----------
+		bookmark : PdfBookmark
+			Bookmark used by this operation.
+		"""
 		if bookmark.page is None:
 			self.root_application.status.set('This bookmark does not point to a page in this PDF.');return
 		self.pdf_pane.go(bookmark.page,bookmark.position)

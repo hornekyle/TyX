@@ -40,6 +40,13 @@ class Request:
 
 	@cached_property
 	def key(self) -> str:
+		"""Return the cache key for this complete rendering request.
+
+		Returns
+		-------
+		str
+			The cache key for this complete rendering request.
+		"""
 		return hashlib.sha256(repr(self).encode()).hexdigest()
 
 
@@ -51,6 +58,7 @@ class Result:
 
 	def __post_init__(self) -> None:
 		# Diagnostics can quote enormous source strings; cached errors need a bound.
+		"""Record decoded image dimensions when a render result is constructed."""
 		if len(self.error)>8192:self.error = self.error[:8192]+'\n… (preview error truncated)'
 
 
@@ -162,6 +170,13 @@ class Renderer:
 	MAX_CACHE_BYTES = 64 * 1024 * 1024
 
 	def __init__(self, workers: int=DEFAULT_RENDER_THREADS) -> None:
+		"""Initialize the renderer.
+
+		Parameters
+		----------
+		workers : int, optional
+			Workers used by this operation.
+		"""
 		self.workers = validate_render_threads(workers)
 		self._restart_pending = False
 		self.pool: ProcessPoolExecutor | None = None
@@ -206,6 +221,13 @@ class Renderer:
 		self._restart_pending = False
 
 	def remember(self, result: Result) -> None:
+		"""Retain a rendering result in the bounded shared preview cache.
+
+		Parameters
+		----------
+		result : Result
+			Completed result to inspect, retain or display.
+		"""
 		previous = self.cache.pop(result.key, None)
 		if previous is not None: self.cache_bytes -= len(previous.png or b'')
 		self.cache[result.key] = result

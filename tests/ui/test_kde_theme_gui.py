@@ -12,6 +12,17 @@ from tyx.ui.themes.kde import PLASMA, DEFAULTS
 
 
 def test_live_plasma_colors_persist_and_preserve_document(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify live plasma colors persist and preserve document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	config=tmp_path/'kde';config.mkdir();file=config/'kdeglobals'
 	monkeypatch.setenv('XDG_CONFIG_HOME',str(config))
 	file.write_text('[Colors:Window]\nBackgroundNormal=30,31,32\nForegroundNormal=235,236,237\n[Colors:View]\nBackgroundNormal=20,21,22\n')
@@ -33,6 +44,17 @@ def test_live_plasma_colors_persist_and_preserve_document(app: Application,tmp_p
 
 
 def test_plasma_backgrounds_persist_through_widget_states_and_font_updates(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify plasma backgrounds persist through widget states and font updates.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tkinter import ttk
 	config=tmp_path/'colors';config.mkdir();path=config/'kdeglobals'
 	monkeypatch.setenv('XDG_CONFIG_HOME',str(config))
@@ -55,6 +77,17 @@ def test_plasma_backgrounds_persist_through_widget_states_and_font_updates(app: 
 
 
 def test_preferences_tabs_fit_large_desktop_font_and_resize_live(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify preferences tabs fit large desktop font and resize live.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tkinter import font
 	app.deiconify()
 	config=tmp_path/'fonts';config.mkdir();path=config/'kdeglobals'
@@ -64,6 +97,7 @@ def test_preferences_tabs_fit_large_desktop_font_and_resize_live(app: Applicatio
 	wait_for(app,lambda:app.kde_theme.ui_font.cget('size')==18)
 	dialog=app.show_preferences('Appearance');app.update()
 	def assert_captions_fit() -> None:
+		"""Return the assert captions fit for the kde theme GUI."""
 		notebook=dialog.notebook
 		face=font.Font(root=app,font=app.style.lookup('TNotebook.Tab','font'))
 		for i,tab in enumerate(notebook.tabs()):
@@ -100,6 +134,15 @@ def test_preferences_tabs_fit_large_desktop_font_and_resize_live(app: Applicatio
 
 
 def test_plasma_palette_and_editor_background_survive_restart(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify plasma palette and editor background survive restart.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui.app import Application
 	from tyx.settings.preferences import Preferences
 	config=tmp_path/'desktop';config.mkdir();settings=tmp_path/'app'

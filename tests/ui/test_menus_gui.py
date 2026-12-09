@@ -14,10 +14,28 @@ from tyx.ui.menus import Menu, appearance
 
 
 def key(controller: Any,name: str,char: str='') -> None:
+	"""Return the key for the menus GUI.
+
+	Parameters
+	----------
+	controller : object
+		Test case controller supplied to this regression check.
+	name : str
+		Name of the requested item, field or resource.
+	char : str, optional
+		Source character to classify or translate.
+	"""
 	controller.key(SimpleNamespace(keysym=name,char=char))
 
 
 def test_switching_bar_reuses_mapped_surface_and_hover_retains_canvas(app: Application) -> None:
+	"""Verify switching bar reuses mapped surface and hover retains canvas.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update();bar=app.menu_widget
 	bar.open(0);app.update();controller=bar.controller;surface=controller.windows[0]
 	mapped=[];unmapped=[]
@@ -39,6 +57,13 @@ def test_switching_bar_reuses_mapped_surface_and_hover_retains_canvas(app: Appli
 
 
 def test_navigation_submenus_checks_radio_and_keepopen(app: Application) -> None:
+	"""Verify navigation submenus checks radio and keepopen.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update();calls=[];check=tk.BooleanVar(app,False);radio=tk.StringVar(app,'a')
 	menu=Menu(app);child=Menu(menu)
 	menu.add_command(label='Unavailable',state='disabled');menu.add_separator()
@@ -57,6 +82,13 @@ def test_navigation_submenus_checks_radio_and_keepopen(app: Application) -> None
 
 
 def test_theme_and_actual_named_font_changes_remeasure_once(app: Application) -> None:
+	"""Verify theme and actual named font changes remeasure once.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update();menu=Menu(app)
 	menu.add_command(label='A long menu label',description='A description and accelerator',accelerator='Ctrl+Shift+M')
 	menu.tk_popup(150,120);app.update();surface=menu.surface
@@ -75,6 +107,13 @@ def test_theme_and_actual_named_font_changes_remeasure_once(app: Application) ->
 
 
 def test_tall_menu_keyboard_scrolls_and_batch_edits_paint_once(app: Application) -> None:
+	"""Verify tall menu keyboard scrolls and batch edits paint once.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update();menu=Menu(app)
 	with menu.batch_update():
 		for i in range(120):menu.add_command(label=f'Item {i:03d}')
@@ -92,6 +131,13 @@ def test_tall_menu_keyboard_scrolls_and_batch_edits_paint_once(app: Application)
 
 
 def test_modal_grab_and_focus_restored_before_callback(app: Application) -> None:
+	"""Verify modal grab and focus restored before callback.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();dialog=tk.Toplevel(app);field=ttk.Entry(dialog);field.pack();dialog.update();dialog.grab_set();field.focus_force();app.update()
 	seen=[];menu=Menu(dialog)
 	menu.add_command(label='Apply',command=lambda:seen.append((app.grab_current(),app.focus_get())))
@@ -101,6 +147,13 @@ def test_modal_grab_and_focus_restored_before_callback(app: Application) -> None
 
 
 def test_dynamic_menu_and_destroy_cancel_pending_work(app: Application) -> None:
+	"""Verify dynamic menu and destroy cancel pending work.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update();menu=Menu(app)
 	menu.postcommand=lambda:menu.add_command(label='Generated')
 	menu.tk_popup(90,90);app.update();assert menu.winfo_ismapped()
@@ -109,6 +162,13 @@ def test_dynamic_menu_and_destroy_cancel_pending_work(app: Application) -> None:
 
 
 def test_deleting_visible_items_preserves_valid_selection_and_cleans_traces(app: Application) -> None:
+	"""Verify deleting visible items preserves valid selection and cleans traces.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update();menu=Menu(app);value=tk.BooleanVar(app,False)
 	menu.add_checkbutton(label='First',variable=value);menu.add_command(label='Second')
 	menu.tk_popup(100,100);app.update();key(menu.controller,'End')
@@ -118,6 +178,13 @@ def test_deleting_visible_items_preserves_valid_selection_and_cleans_traces(app:
 
 
 def test_alt_mnemonic_switches_open_bar_and_f10_closes(app: Application) -> None:
+	"""Verify alt mnemonic switches open bar and f10 closes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update();bar=app.menu_widget;bar.open(0)
 	bar.controller.key(SimpleNamespace(keysym='e',char='e',state=8))
 	assert bar.active==1 and bar.controller.windows[0].menu is bar.items[1]['menu']

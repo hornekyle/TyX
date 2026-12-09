@@ -61,10 +61,29 @@ class SettingsSnapshot:
 	spelling: SpellingSettings
 
 	def to_flat(self) -> dict[str, object]:
+		"""Flatten typed settings groups into their storage key-value mapping.
+
+		Returns
+		-------
+		dict[str, object]
+			Storage keys mapped to values from all typed settings groups.
+		"""
 		return {key: value for group in asdict(self).values() for key, value in group.items()}
 
 	@classmethod
 	def from_flat(cls, values: Mapping[str, object]) -> SettingsSnapshot:
+		"""Construct typed settings groups from a complete flat mapping.
+
+		Parameters
+		----------
+		values : Mapping[str, object]
+			Values supplied for validation, lookup or assignment.
+
+		Returns
+		-------
+		SettingsSnapshot
+			Complete typed settings snapshot containing the resulting values.
+		"""
 		return cls(
 			appearance=AppearanceSettings(
 				toolbar_display=cast(str, values['toolbar_display']),

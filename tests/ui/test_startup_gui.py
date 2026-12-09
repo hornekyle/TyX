@@ -16,9 +16,35 @@ from tyx.ui.editor.fonts import available_families, resolve_family
 
 
 def test_initial_blank_editor_projects_once_and_can_type(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify initial blank editor projects once and can type.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	monkeypatch.setenv('TYX_CONFIG_DIR',str(tmp_path/'config'))
 	calls=[];project=WritingText.project
-	def record(widget: tk.Widget,*args: Any,**kwargs: Any) -> Any:calls.append(widget);return project(widget,*args,**kwargs)
+	def record(widget: tk.Widget,*args: Any,**kwargs: Any) -> Any:
+		"""Record the startup GUI.
+
+		Parameters
+		----------
+		widget : tk.Widget
+			Widget to configure, inspect or associate with the operation.
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
+		calls.append(widget);return project(widget,*args,**kwargs)
 	monkeypatch.setattr(WritingText,'project',record)
 	root=Application()
 	try:
@@ -30,9 +56,31 @@ def test_initial_blank_editor_projects_once_and_can_type(tmp_path: Path,monkeypa
 
 
 def test_font_family_discovery_reuses_one_interpreter_cache(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify font family discovery reuses one interpreter cache.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tkinter import font
 	calls=[];families=font.families
-	def enumerate_fonts(root: tk.Misc) -> Any:calls.append(threading.get_ident());return families(root)
+	def enumerate_fonts(root: tk.Misc) -> Any:
+		"""Return the enumerate fonts for the startup GUI.
+
+		Parameters
+		----------
+		root : tk.Misc
+			Root directory or owning application for this operation.
+
+		Returns
+		-------
+		object
+			The enumerate fonts for the startup GUI.
+		"""
+		calls.append(threading.get_ident());return families(root)
 	monkeypatch.setattr(font,'families',enumerate_fonts)
 	available_families(app,refresh=True)
 	for _ in range(4):
@@ -42,6 +90,15 @@ def test_font_family_discovery_reuses_one_interpreter_cache(app: Application,mon
 
 
 def test_failed_command_line_open_leaves_a_ready_blank_editor(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify failed command line open leaves a ready blank editor.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui import app as module
 	monkeypatch.setenv('TYX_CONFIG_DIR',str(tmp_path/'config'))
 	errors=[];monkeypatch.setattr(module.messagebox,'showerror',lambda *args,**kw:errors.append(args))

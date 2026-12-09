@@ -13,6 +13,18 @@ from tkinter import font
 
 
 def tab_width(widget: tkinter.Text) -> float:
+	"""Return the tab width for the tabulation.
+
+	Parameters
+	----------
+	widget : tkinter.Text
+		Widget to configure, inspect or associate with the operation.
+
+	Returns
+	-------
+	float
+		The tab width for the tabulation.
+	"""
 	return getattr(getattr(widget._root(),'preferences',None),'tab_width',DEFAULT_TAB_WIDTH)
 
 
@@ -42,11 +54,32 @@ def tab_metrics(widget: tk.Widget, display_font: tkfont.Font | str | None=None) 
 
 
 def tab_options(widget: tkinter.Text, display_font: str | font.Font | None=None) -> dict[str, str | tuple[int, str]]:
+	"""Return the tab options for the tabulation.
+
+	Parameters
+	----------
+	widget : tkinter.Text
+		Widget to configure, inspect or associate with the operation.
+	display_font : str | font.Font | None, optional
+		Display font used by this operation.
+
+	Returns
+	-------
+	dict[str, str | tuple[int, str]]
+		The tab options for the tabulation.
+	"""
 	pixels, _ = tab_metrics(widget,display_font)
 	return dict(tabs=(pixels,'left'),tabstyle='wordprocessor')
 
 
 def apply_tabs(widget: tkinter.Text) -> None:
+	"""Apply the tabs.
+
+	Parameters
+	----------
+	widget : tkinter.Text
+		Widget to configure, inspect or associate with the operation.
+	"""
 	widget.configure(**tab_options(widget))
 	for tag in widget.tag_names():
 		value=widget.tag_cget(tag,'font')

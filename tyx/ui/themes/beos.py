@@ -27,6 +27,22 @@ DISABLED = '#858585'
 
 
 def _gradient(size: tuple[int, int], top: str, bottom: str) -> Image.Image:
+	"""Return the gradient for the beos.
+
+	Parameters
+	----------
+	size : tuple[int, int]
+		Requested size of the value or rendered resource.
+	top : str
+		Upper boundary of the affected display region.
+	bottom : str
+		Lower boundary of the affected display region.
+
+	Returns
+	-------
+	Image.Image
+		The gradient for the beos.
+	"""
 	image = Image.new('RGBA',size)
 	draw = ImageDraw.Draw(image)
 	a,b = tuple(bytes.fromhex(top.lstrip('#'))),tuple(bytes.fromhex(bottom.lstrip('#')))
@@ -38,6 +54,26 @@ def _gradient(size: tuple[int, int], top: str, bottom: str) -> Image.Image:
 
 
 def _bevel(size: tuple[int, int]=(25,25), *, pressed: bool=False, focus: bool=False, disabled: bool=False, gold: bool=False) -> Image.Image:
+	"""Return the bevel for the beos.
+
+	Parameters
+	----------
+	size : tuple[int, int], optional
+		Requested size of the value or rendered resource.
+	pressed : bool, optional
+		Whether to enable pressed for this operation.
+	focus : bool, optional
+		Whether to enable focus for this operation.
+	disabled : bool, optional
+		Whether to enable disabled for this operation.
+	gold : bool, optional
+		Whether to enable gold for this operation.
+
+	Returns
+	-------
+	Image.Image
+		The bevel for the beos.
+	"""
 	if gold:
 		top,bottom = '#ffe986','#edb900'
 	elif disabled:
@@ -63,6 +99,20 @@ def _bevel(size: tuple[int, int]=(25,25), *, pressed: bool=False, focus: bool=Fa
 
 
 def _field(*, focus: bool=False, disabled: bool=False) -> Image.Image:
+	"""Return the field for the beos.
+
+	Parameters
+	----------
+	focus : bool, optional
+		Whether to enable focus for this operation.
+	disabled : bool, optional
+		Whether to enable disabled for this operation.
+
+	Returns
+	-------
+	Image.Image
+		The field for the beos.
+	"""
 	image = Image.new('RGBA',(15,15),'#e4e4e4' if disabled else '#ffffff')
 	draw = ImageDraw.Draw(image)
 	draw.rectangle((0,0,14,14),outline=BLUE if focus else '#8d8d8d')
@@ -72,6 +122,26 @@ def _field(*, focus: bool=False, disabled: bool=False) -> Image.Image:
 
 
 def _indicator(*, radio: bool=False, selected: bool=False, focus: bool=False, disabled: bool=False, alternate: bool=False) -> Image.Image:
+	"""Return the indicator for the beos.
+
+	Parameters
+	----------
+	radio : bool, optional
+		Whether to enable radio for this operation.
+	selected : bool, optional
+		Items or identifiers selected for the operation.
+	focus : bool, optional
+		Whether to enable focus for this operation.
+	disabled : bool, optional
+		Whether to enable disabled for this operation.
+	alternate : bool, optional
+		Whether to enable alternate for this operation.
+
+	Returns
+	-------
+	Image.Image
+		The indicator for the beos.
+	"""
 	image = Image.new('RGBA',(17,17),(0,0,0,0))
 	draw = ImageDraw.Draw(image)
 	shape = draw.ellipse if radio else draw.rectangle
@@ -89,6 +159,24 @@ def _indicator(*, radio: bool=False, selected: bool=False, focus: bool=False, di
 
 
 def _arrow(direction: str, *, pressed: bool=False, disabled: bool=False, size: tuple[int, int]=(17,17)) -> Image.Image:
+	"""Return the arrow for the beos.
+
+	Parameters
+	----------
+	direction : str
+		Direction of traversal, movement or replay.
+	pressed : bool, optional
+		Whether to enable pressed for this operation.
+	disabled : bool, optional
+		Whether to enable disabled for this operation.
+	size : tuple[int, int], optional
+		Requested size of the value or rendered resource.
+
+	Returns
+	-------
+	Image.Image
+		The arrow for the beos.
+	"""
 	image = _bevel(size,pressed=pressed,disabled=disabled)
 	image.alpha_composite(_arrow_glyph(direction,disabled=disabled,size=size))
 	return image
@@ -122,6 +210,18 @@ def _arrow_glyph(direction: str, *, disabled: bool=False, size: tuple[int, ...]=
 
 
 def _grip(vertical: bool) -> Image.Image:
+	"""Return the grip for the beos.
+
+	Parameters
+	----------
+	vertical : bool
+		Whether to enable vertical for this operation.
+
+	Returns
+	-------
+	Image.Image
+		The grip for the beos.
+	"""
 	image = Image.new('RGBA',(17,17),(0,0,0,0))
 	draw = ImageDraw.Draw(image)
 	for offset in (-3,0,3):
@@ -135,6 +235,18 @@ def _grip(vertical: bool) -> Image.Image:
 
 
 def _track(vertical: bool) -> Image.Image:
+	"""Return the track for the beos.
+
+	Parameters
+	----------
+	vertical : bool
+		Whether to enable vertical for this operation.
+
+	Returns
+	-------
+	Image.Image
+		The track for the beos.
+	"""
 	width,height = (7,17) if vertical else (17,7)
 	image = Image.new('RGBA',(width,height),'#bfbfbf')
 	draw = ImageDraw.Draw(image)
@@ -163,10 +275,39 @@ def register_beos_theme(style: ttk.Style) -> str:
 	root = style.master
 
 	def photo(name: str,image: Image.Image) -> ImageTk.PhotoImage:
+		"""Return the photo for the register beos theme.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+		image : Image.Image
+			Image data or Tk image resource to display.
+
+		Returns
+		-------
+		ImageTk.PhotoImage
+			The photo for the register beos theme.
+		"""
 		images[name] = ImageTk.PhotoImage(image,master=root)
 		return images[name]
 
 	def element(name: str,base: Image.Image,states: Sequence[tuple[str, Image.Image]]=(),border: int=0,sticky: str='nsew') -> None:
+		"""Define a themed ttk element and its associated image resources.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+		base : Image.Image
+			Base used by this operation.
+		states : Sequence[tuple[str, Image.Image]], optional
+			States used by this operation.
+		border : int, optional
+			Border used by this operation.
+		sticky : str, optional
+			Sticky used by this operation.
+		"""
 		spec = ['image',photo(name,base)]
 		for n,(state,image) in enumerate(states):
 			spec.append((*state.split(),photo(f'{name}.{n}',image)))
@@ -174,6 +315,13 @@ def register_beos_theme(style: ttk.Style) -> str:
 		settings[name] = {'element create':tuple(spec)}
 
 	def button_element(name: str) -> None:
+		"""Define a themed button element and its image resources.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+		"""
 		element(name,_bevel(),[
 			('disabled',_bevel(disabled=True)),('pressed',_bevel(pressed=True)),
 			('focus',_bevel(focus=True)),('active',_bevel(focus=True))],border=3)

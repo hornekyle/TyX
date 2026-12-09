@@ -14,6 +14,13 @@ from tyx.core.statistics import document_statistics
 
 class StatisticsDialog(ModalDialog):
 	def __init__(self, app: tyx.ui.app.Application) -> None:
+		"""Initialize the statistics dialog.
+
+		Parameters
+		----------
+		app : tyx.ui.app.Application
+			Application or editor controller that owns the operation.
+		"""
 		super().__init__(app, 'Document statistics')
 		document = app.document
 		self.counts = document_statistics(document)
@@ -43,4 +50,5 @@ class StatisticsDialog(ModalDialog):
 		self.initial_focus.pack(side='right')
 
 	def accept(self) -> None:
+		"""Confirm the current statistics dialog selection."""
 		self.cancel()

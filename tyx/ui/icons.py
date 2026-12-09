@@ -12,6 +12,18 @@ from PIL import Image, ImageDraw, ImageTk
 
 
 def action_for(text: str) -> str:
+	"""Return the action for for the icons.
+
+	Parameters
+	----------
+	text : str
+		Text to inspect, display or transform.
+
+	Returns
+	-------
+	str
+		The action for for the icons.
+	"""
 	value=text.lower().strip(' .…←→')
 	for words,action in (
 		(('cut',), 'cut'), (('copy',), 'copy'), (('paste',), 'paste'),
@@ -30,10 +42,31 @@ def action_for(text: str) -> str:
 
 
 def button_image(master: ttk.Frame|tyx.ui.app.Application, action: str) -> ImageTk.PhotoImage:
+	"""Return the button image for the icons.
+
+	Parameters
+	----------
+	master : ttk.Frame | tyx.ui.app.Application
+		Parent Tk widget in the same Tcl interpreter.
+	action : str
+		Action identifier or callback to dispatch.
+
+	Returns
+	-------
+	ImageTk.PhotoImage
+		The button image for the icons.
+	"""
 	root=master._root()
 	if not hasattr(root,'dialog_button_images'):
 		root.dialog_button_images={}
 		def clear(event: tk.Event) -> None:
+			"""Clear the button image.
+
+			Parameters
+			----------
+			event : tk.Event
+				Event that triggered this handler; omitted for a direct call.
+			"""
 			if event.widget is root:root.dialog_button_images.clear()
 		root.bind('<Destroy>',clear,add=True)
 	if action in root.dialog_button_images:return root.dialog_button_images[action]
@@ -104,6 +137,15 @@ class IconButton(ttk.Button):
 		widget.
 	"""
 	def __init__(self,master: tk.Misc | None=None,**options: Any) -> None:
+		"""Initialize the icon button.
+
+		Parameters
+		----------
+		master : tk.Misc | None, optional
+			Parent Tk widget in the same Tcl interpreter.
+		**options : dict, optional
+			Additional keyword options supplied to the underlying operation.
+		"""
 		action=options.pop('icon_action',None) or action_for(options.get('text',''))
 		self.button_photo = options.get('image')
 		if not options.get('image'):
@@ -114,5 +156,6 @@ class IconButton(ttk.Button):
 		super().__init__(master,**options)
 
 	def destroy(self) -> None:
+		"""Destroy the icon button and release its resources."""
 		self.button_photo=None
 		super().destroy()

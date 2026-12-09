@@ -119,6 +119,13 @@ class ArchiveProject:
 	MAX_MEMBERS=20000
 
 	def __init__(self, path: Path) -> None:
+		"""Initialize the archive project.
+
+		Parameters
+		----------
+		path : Path
+			Filesystem path of the file or directory being processed.
+		"""
 		self.path=path.resolve();self.directory=tempfile.TemporaryDirectory(prefix='tyx-project-')
 		self.root=Path(self.directory.name).resolve();self.closed=False;self.dirty=False
 		try:

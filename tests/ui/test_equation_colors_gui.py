@@ -13,6 +13,13 @@ pytestmark=pytest.mark.skipif(not os.environ.get('DISPLAY'),reason='No Tk displa
 
 
 def test_independent_equation_backgrounds_and_borders_apply_live(app: Application) -> None:
+	"""Verify independent equation backgrounds and borders apply live.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'$x$\n$ y $')
 	frames=[view.widget for view in app.editor.component_views()]
 	wait_for(app,lambda:all(frame.preview_binding.populated for frame in frames))
@@ -33,6 +40,13 @@ def test_independent_equation_backgrounds_and_borders_apply_live(app: Applicatio
 
 
 def test_nested_equations_use_their_distinct_palette_roles(app: Application) -> None:
+	"""Verify nested equations use their distinct palette roles.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.apply_editor_colors({**app.editor_colors,'equation_background':'#ddeebb','display_equation_background':'#bbddee','inline_equation_border':'#123456','display_equation_border':'#654321'})
 	app.deiconify();set_document(app,'#figure(caption:[$x$ and $ y $])[Body] <f>')
 	block=next(iter(app.editor.component_views())).widget
@@ -46,6 +60,13 @@ def test_nested_equations_use_their_distinct_palette_roles(app: Application) -> 
 
 
 def test_draft_background_and_border_follow_equation_mode(app: Application) -> None:
+	"""Verify draft background and border follow equation mode.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.apply_editor_colors({**app.editor_colors,'equation_background':'#aabbcc','display_equation_background':'#ccddee','inline_equation_border':'#112233','display_equation_border':'#334455'})
 	app.deiconify();set_document(app,'$ x $');app.open_equation(app.document.index.equations[0]);draft=app.draft
 	wait_for(app,lambda:draft.preview_request is not None)
@@ -58,6 +79,13 @@ def test_draft_background_and_border_follow_equation_mode(app: Application) -> N
 
 
 def test_colors_preferences_expose_all_equation_roles(app: Application) -> None:
+	"""Verify colors preferences expose all equation roles.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=app.show_preferences('Colors')
 	for role in ('equation_background','display_equation_background','inline_equation_border','display_equation_border'):
 		assert role in dialog.color_vars

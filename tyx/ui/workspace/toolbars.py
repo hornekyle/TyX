@@ -15,6 +15,17 @@ if TYPE_CHECKING:
 
 class ToolbarBand(tk.Frame):
 	def __init__(self, host: ToolbarDock, name: str, title: str) -> None:
+		"""Initialize the toolbar band.
+
+		Parameters
+		----------
+		host : ToolbarDock
+			Host used by this operation.
+		name : str
+			Name of the requested item, field or resource.
+		title : str
+			Title shown for the dialog, document or navigation item.
+		"""
 		super().__init__(host.app,borderwidth=0)
 		register_surface(self)
 		self.host=host;self.name=name;self.title=title;self.floating=False;self.visible=True
@@ -38,20 +49,48 @@ class ToolbarBand(tk.Frame):
 		self.bind('<Configure>',self.configured,add=True)
 
 	def popup(self, event: tk.Event) -> None:
+		"""Popup the toolbar band.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		for i in range(2,5):self.menu.entryconfigure(i,state='disabled' if self.host.locked.get() else 'normal')
 		self.menu.tk_popup(event.x_root,event.y_root)
 
 	def press(self, event: tk.Event) -> None:
+		"""Press the toolbar band.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.host.locked.get():return
 		self.origin=(event.x_root,event.y_root);self.dragged=False
 
 	def motion(self, event: tk.Event) -> None:
+		"""Motion the toolbar band.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.origin is None or self.host.locked.get():return
 		if abs(event.x_root-self.origin[0])+abs(event.y_root-self.origin[1])<5:return
 		self.dragged=True
 		self.host.preview(self,event.x_root,event.y_root)
 
 	def release(self, event: tk.Event) -> None:
+		"""Release the toolbar band.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		self.host.hide_preview()
 		if self.origin is not None and self.dragged and not self.host.locked.get():
 			edge,row,order=self.host.target(self,event.x_root,event.y_root)
@@ -59,6 +98,13 @@ class ToolbarBand(tk.Frame):
 		self.origin=None;self.dragged=False
 
 	def configured(self, event: tk.Event) -> None:
+		"""Update the toolbar band after its widget geometry changes.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if event.widget is not self or not self.floating or self.host.closed:return
 		self.host.positions[self.name]['geometry']=str(self.tk.call('wm','geometry',self._w))
 		self.host.queue_save()
@@ -66,6 +112,13 @@ class ToolbarBand(tk.Frame):
 
 class ToolbarDock:
 	def __init__(self, app: Application) -> None:
+		"""Initialize the toolbar dock.
+
+		Parameters
+		----------
+		app : Application
+			Application or editor controller that owns the operation.
+		"""
 		self.app=app;self.closed=False;self.timer=None;self.ghost=None
 		self.positions={name:dict(value) for name,value in app.preferences.toolbar_layout.items()}
 		self.locked=app.toolbar_location_locked
@@ -78,10 +131,12 @@ class ToolbarDock:
 		self.bands['main'].visible=app.toolbar_visible.get()
 
 	def start(self) -> None:
+		"""Start the toolbar dock."""
 		self.edges['bottom'].pack(side='bottom',fill='x',before=self.app.dock_host)
 		self.layout()
 
 	def layout(self) -> None:
+		"""Layout the toolbar dock."""
 		for band in self.bands.values():
 			if band.floating:
 				band.tk.call('wm','forget',band._w);band.floating=False
@@ -112,6 +167,25 @@ class ToolbarDock:
 		self.update_lock()
 
 	def move(self, name: str, edge: str, row: int=0, order: int=0, x: int | None=None, y: int | None=None, force: bool=False) -> None:
+		"""Move the toolbar dock.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+		edge : str
+			Dock edge used for placement.
+		row : int, optional
+			Row index or item identifier used by the layout.
+		order : int, optional
+			Order used by this operation.
+		x : int | None, optional
+			Horizontal position in the coordinate system of the operation.
+		y : int | None, optional
+			Vertical position in the coordinate system of the operation.
+		force : bool, optional
+			Whether to perform the operation despite an existing cached state.
+		"""
 		if self.locked.get() and not force:return
 		if edge not in ('top','bottom','floating') or row not in (0,1):raise ValueError('Invalid toolbar destination.')
 		position=self.positions[name];position.update(edge=edge,row=row,order=order)
@@ -123,10 +197,35 @@ class ToolbarDock:
 		self.layout();self.save()
 
 	def set_visible(self, name: str, visible: bool) -> None:
+		"""Set the visible.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+		visible : bool
+			Whether the associated view or control is visible.
+		"""
 		if self.bands[name].visible!=visible:
 			self.bands[name].visible=visible;self.layout()
 
 	def target(self, band: ToolbarBand, x: int, y: int) -> tuple[str,int,int]:
+		"""Return the target for the toolbar dock.
+
+		Parameters
+		----------
+		band : ToolbarBand
+			Band used by this operation.
+		x : int
+			Horizontal position in the coordinate system of the operation.
+		y : int
+			Vertical position in the coordinate system of the operation.
+
+		Returns
+		-------
+		tuple[str, int, int]
+			The target for the toolbar dock.
+		"""
 		left,top=self.app.winfo_rootx(),self.app.winfo_rooty()
 		width,height=self.app.winfo_width(),self.app.winfo_height()
 		if left<=x<=left+width and top<=y<=top+height:
@@ -142,6 +241,17 @@ class ToolbarDock:
 		return 'floating',0,0
 
 	def preview(self, band: ToolbarBand, x: int, y: int) -> None:
+		"""Preview the toolbar dock.
+
+		Parameters
+		----------
+		band : ToolbarBand
+			Band used by this operation.
+		x : int
+			Horizontal position in the coordinate system of the operation.
+		y : int
+			Vertical position in the coordinate system of the operation.
+		"""
 		if self.ghost is None:
 			self.ghost=tk.Toplevel(self.app);self.ghost.withdraw();self.ghost.overrideredirect(True)
 			self.ghost_label=ttk.Label(self.ghost,padding=6,relief='solid');self.ghost_label.pack()
@@ -150,9 +260,11 @@ class ToolbarDock:
 		self.ghost.geometry(f'+{max(0,x+18)}+{max(0,y+18)}');self.ghost.deiconify();self.ghost.lift()
 
 	def hide_preview(self) -> None:
+		"""Hide the preview."""
 		if self.ghost is not None:self.ghost.withdraw()
 
 	def update_lock(self) -> None:
+		"""Update the lock."""
 		for band in self.bands.values():
 			band.grip.configure(cursor='arrow' if self.locked.get() else 'fleur')
 			band.origin=None
@@ -160,13 +272,16 @@ class ToolbarDock:
 		self.hide_preview()
 
 	def lock_changed(self) -> None:
+		"""Handle changes to the lock."""
 		self.update_lock();self.save()
 
 	def queue_save(self) -> None:
+		"""Queue the save."""
 		if self.timer is not None:self.app.after_cancel(self.timer)
 		self.timer=self.app.after(200,self.save)
 
 	def save(self) -> None:
+		"""Save the toolbar dock."""
 		if self.timer is not None:self.app.after_cancel(self.timer);self.timer=None
 		try:
 			current=self.app.preferences.snapshot().workspace
@@ -175,6 +290,7 @@ class ToolbarDock:
 			if not self.closed:self.app.status.set(f'Could not save toolbar locations: {error}')
 
 	def close(self) -> None:
+		"""Close the toolbar dock and release its resources."""
 		if self.timer is not None:self.save()
 		self.closed=True
 		if self.ghost is not None:self.ghost.destroy();self.ghost=None

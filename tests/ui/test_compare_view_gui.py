@@ -18,6 +18,15 @@ from tyx.services.file_observer import read_snapshot
 
 
 def test_comparison_backgrounds_and_gaps_do_not_change_source(app: Application, tmp_path: Path) -> None:
+	"""Verify comparison backgrounds and gaps do not change source.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	mine = 'same\nlocal\nlast'
 	disk = 'same\nremote\nextra\nlast'
 	path = loaded(app, tmp_path, mine); path.write_text(disk)
@@ -40,6 +49,15 @@ def test_comparison_backgrounds_and_gaps_do_not_change_source(app: Application, 
 
 
 def test_scrolling_tracks_common_center_both_ways_and_scrollbar(app: Application,tmp_path: Path) -> None:
+	"""Verify scrolling tracks common center both ways and scrollbar.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	lines = [f'common {i}\n' for i in range(250)]
 	mine = ''.join(lines)
 	disk = ''.join(lines[:50]) + 'inserted\n'*90 + ''.join(lines[50:])
@@ -60,6 +78,15 @@ def test_scrolling_tracks_common_center_both_ways_and_scrollbar(app: Application
 
 
 def test_refresh_replaces_stale_decorations_and_handles_empty_file(app: Application,tmp_path: Path) -> None:
+	"""Verify refresh replaces stale decorations and handles empty file.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path = loaded(app,tmp_path,'a\nb\n');path.write_text('a\nextra\nb\n')
 	dialog = ExternalReview(app,app.active_tab,read_snapshot(path));dialog.deiconify();app.update()
 	assert dialog.disk.tag_ranges('difference')
@@ -74,6 +101,13 @@ def test_refresh_replaces_stale_decorations_and_handles_empty_file(app: Applicat
 
 
 def test_ctrl_m_inserts_empty_inline_math_and_can_be_remapped(app: Application) -> None:
+	"""Verify ctrl m inserts empty inline math and can be remapped.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'Before after')
 	app.editor.mark_set('insert','1.7');app.editor.focus_force();app.update()
 	app.editor.event_generate('<Control-m>');app.update()

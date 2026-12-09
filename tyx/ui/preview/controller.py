@@ -39,6 +39,15 @@ class PreviewController:
 	"""Own preview scheduling, pinned results and main-thread Tk images."""
 
 	def __init__(self, app: Application, renderer: Renderer) -> None:
+		"""Initialize the preview controller.
+
+		Parameters
+		----------
+		app : Application
+			Application or editor controller that owns the operation.
+		renderer : Renderer
+			Renderer used by this operation.
+		"""
 		self.app = app
 		self.renderer = renderer
 		self.photos: dict[tuple[str, int, bytes], ImageTk.PhotoImage] = {}
@@ -49,17 +58,37 @@ class PreviewController:
 		self.auxiliary_requests: dict[object,tuple[Request,...]]={}
 
 	def intern_request(self, request: Request) -> Request:
+		"""Return the intern request for the preview controller.
+
+		Parameters
+		----------
+		request : Request
+			Request describing the work or resource to process.
+
+		Returns
+		-------
+		Request
+			The intern request for the preview controller.
+		"""
 		return self.request_cache.get(request,lambda:request,cost=2*(len(request.equation)+len(request.context)+len(request.root)+len(request.project_root)+len(request.source_directory)))
 
 	def schedule_rendering(self) -> None:
 		"""Collapse bursts of preview timers/errors into one queue traversal."""
 		if getattr(self.app, '_closing', False) or getattr(self.app, 'render_queue_timer', None) is not None:return
 		def enqueue() -> None:
+			"""Enqueue the schedule rendering."""
 			self.queue_timer = None
 			if not getattr(self.app, '_closing', False):self.app.queue_rendering()
 		self.queue_timer = self.app.after_idle(enqueue)
 
 	def queue_rendering(self, extra: Iterable[Request]=()) -> None:
+		"""Queue the rendering.
+
+		Parameters
+		----------
+		extra : Iterable[Request], optional
+			Extra used by this operation.
+		"""
 		if getattr(self.app, '_closing', False):return
 		if getattr(self.app, 'render_queue_timer', None) is not None:
 			self.app.after_cancel(self.queue_timer);self.queue_timer = None
@@ -91,6 +120,20 @@ class PreviewController:
 		return self.results.get(key) or self.renderer.cache.get(key)
 
 	def photo(self,result: tyx.services.rendering.Result,tab: PreviewView | None=None) -> ImageTk.PhotoImage:
+		"""Return the photo for the preview controller.
+
+		Parameters
+		----------
+		result : tyx.services.rendering.Result
+			Completed result to inspect, retain or display.
+		tab : PreviewView | None, optional
+			Document tab affected by the operation.
+
+		Returns
+		-------
+		ImageTk.PhotoImage
+			The photo for the preview controller.
+		"""
 		tab = tab or self.app.active_view
 		key = result.key,tab.zoom,result.png
 		if key not in self.photos:
@@ -218,6 +261,7 @@ class PreviewController:
 				if result is not None: self.results[key] = result
 
 	def refresh_images(self) -> None:
+		"""Refresh the images."""
 		if self.app.draft is not None:
 			return
 		self.app.begin_reference_loading()
@@ -230,6 +274,13 @@ class PreviewController:
 	def refresh_figure_previews(self) -> None:
 		"""Refresh body previews for both figures and configured commands."""
 		def refresh(session: tyx.ui.components.body_preview.BlockBodyPreview|tyx.ui.components.folded.ReadOnlyPreview|ComponentController) -> None:
+			"""Refresh the refresh figure previews from its current state.
+
+			Parameters
+			----------
+			session : tyx.ui.components.body_preview.BlockBodyPreview | tyx.ui.components.folded.ReadOnlyPreview | ComponentController
+				Shared document or editing session for this operation.
+			"""
 			for view in getattr(session.editor, '_views', {}).values():
 				if view.span.kind in ('figure', 'custom_command') and not view.draft:view.widget.refresh_preview()
 				# Hidden source fallbacks may become visible after an error or toggle.
@@ -250,6 +301,13 @@ class PreviewController:
 		self.app.queue_rendering()
 
 	def poll(self) -> bool:
+		"""Collect completed preview controller work and dispatch pending results.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		sessions = tuple(self.app.render_sessions())
 		self.renderer.poll()
 		self.app.retain_render_results(sessions)
@@ -289,6 +347,7 @@ class PreviewController:
 		return busy or cached_waiting
 
 	def close(self) -> None:
+		"""Close the preview controller and release its resources."""
 		if self.closed: return
 		self.closed = True
 		if self.queue_timer is not None: self.app.after_cancel(self.queue_timer)

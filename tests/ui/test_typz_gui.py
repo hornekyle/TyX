@@ -12,6 +12,15 @@ if TYPE_CHECKING:
 
 
 def test_archive_open_browser_tabs_save_and_reopen(app: Application,tmp_path: Path) -> None:
+	"""Verify archive open browser tabs save and reopen.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'sample.typz';make_archive(path,compressed=True);app.deiconify()
 	app.open_path(path);wait_for(app,lambda:app.active_tab.session.archive is not None)
 	project=app.active_tab.session.archive;main=app.active_tab
@@ -38,6 +47,17 @@ def test_archive_open_browser_tabs_save_and_reopen(app: Application,tmp_path: Pa
 
 
 def test_archive_manifest_plain_tab_and_failed_save_preserve_edits(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify archive manifest plain tab and failed save preserve edits.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=tmp_path/'sample.typz';make_archive(path);original=path.read_bytes();app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive
 	tab=app.files.archives.open_member(project,'typst.toml');app.update()
@@ -51,6 +71,17 @@ def test_archive_manifest_plain_tab_and_failed_save_preserve_edits(app: Applicat
 
 
 def test_archive_conflict_save_as_and_split_lifetime(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify archive conflict save as and split lifetime.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	path=tmp_path/'sample.typz';make_archive(path);app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive
 	app.workspace.split('horizontal');app.update()
@@ -65,6 +96,15 @@ def test_archive_conflict_save_as_and_split_lifetime(app: Application,tmp_path: 
 
 
 def test_archive_pdf_uses_existing_viewer_and_rooted_navigation(app: Application,tmp_path: Path) -> None:
+	"""Verify archive PDF uses existing viewer and rooted navigation.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tests.services.test_pdf import make_pdf
 	pdf=tmp_path/'embedded.pdf';make_pdf(pdf)
 	path=tmp_path/'sample.typz';values=make_archive(path);values['manual.pdf']=pdf.read_bytes();make_archive(path,members=values)
@@ -77,6 +117,15 @@ def test_archive_pdf_uses_existing_viewer_and_rooted_navigation(app: Application
 
 
 def test_archive_close_project_releases_members_after_normal_checks(app: Application,tmp_path: Path) -> None:
+	"""Verify archive close project releases members after normal checks.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'sample.typz';make_archive(path);app.deiconify();app.open_path(path)
 	wait_for(app,lambda:app.active_tab.session.archive is not None);project=app.active_tab.session.archive
 	app.files.archives.open_member(project,'shared.typ')

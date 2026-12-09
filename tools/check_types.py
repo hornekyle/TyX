@@ -11,12 +11,31 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def python_files() -> Iterator[Path]:
+	"""Return the python files for the check types.
+
+	Yields
+	------
+	Path
+		The python files for the check types.
+	"""
 	for path in sorted(ROOT.rglob('*.py')):
 		if not any(part.startswith('.') or part in ('__pycache__', 'build', 'dist', 'venv', 'typings') for part in path.relative_to(ROOT).parts):
 			yield path
 
 
 def signature_errors(path: Path) -> list[str]:
+	"""Return the signature errors for the check types.
+
+	Parameters
+	----------
+	path : Path
+		Filesystem path of the file or directory being processed.
+
+	Returns
+	-------
+	list[str]
+		The signature errors for the check types.
+	"""
 	errors: list[str] = []
 	for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'), filename=str(path))):
 		if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)): continue
@@ -30,6 +49,13 @@ def signature_errors(path: Path) -> list[str]:
 
 
 def main() -> int:
+	"""Run the check types entry point.
+
+	Returns
+	-------
+	int
+		Integer result of the requested calculation or lookup.
+	"""
 	paths = list(python_files())
 	errors = [error for path in paths for error in signature_errors(path)]
 	if errors:

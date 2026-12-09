@@ -110,8 +110,32 @@ def shift_index(index: Index, source: str, start: int, end: int, value: str, *, 
 
 	delta = len(value)-(end-start)
 	def position(offset: int) -> int:
+		"""Return the position for the shift index.
+
+		Parameters
+		----------
+		offset : int
+			Python character offset in the source text.
+
+		Returns
+		-------
+		int
+			The position for the shift index.
+		"""
 		return offset+delta if offset >= end else offset
 	def shift_span(item: Span) -> Span:
+		"""Shift span source positions after an edit.
+
+		Parameters
+		----------
+		item : Span
+			Individual value or widget item being processed.
+
+		Returns
+		-------
+		Span
+			Value produced by the requested operation.
+		"""
 		if item.start<=start and end<=item.end and (item.kind in ('prose','strong','emph') and (item.start<start or prose_start) or item.start<start and end<item.end):
 			return replace(item, end=item.end+delta)
 		if item.start >= end:
@@ -119,23 +143,83 @@ def shift_index(index: Index, source: str, start: int, end: int, value: str, *, 
 		return item
 
 	def shift_optional(item: Span | None) -> Span | None:
+		"""Shift optional source positions after an edit.
+
+		Parameters
+		----------
+		item : Span | None
+			Individual value or widget item being processed.
+
+		Returns
+		-------
+		Span | None
+			Result of the operation, or None when no value is available.
+		"""
 		return shift_span(item) if item is not None else None
 
 	def shift_target(item: Target) -> Target:
+		"""Shift target source positions after an edit.
+
+		Parameters
+		----------
+		item : Target
+			Individual value or widget item being processed.
+
+		Returns
+		-------
+		Target
+			Value produced by the requested operation.
+		"""
 		return replace(item, span=shift_span(item.span), label=shift_optional(item.label))
 
 	def shift_figure(item: Figure) -> Figure:
+		"""Shift figure source positions after an edit.
+
+		Parameters
+		----------
+		item : Figure
+			Individual value or widget item being processed.
+
+		Returns
+		-------
+		Figure
+			Value produced by the requested operation.
+		"""
 		return replace(item, span=shift_span(item.span), caption=shift_span(item.caption),
 			body=shift_span(item.body), label=shift_optional(item.label),
 			arguments=shift_span(item.arguments), caption_argument=shift_span(item.caption_argument),
 			argument_parts=tuple(shift_span(part) for part in item.argument_parts))
 
 	def shift_command(item: CustomCommand) -> CustomCommand:
+		"""Shift command source positions after an edit.
+
+		Parameters
+		----------
+		item : CustomCommand
+			Individual value or widget item being processed.
+
+		Returns
+		-------
+		CustomCommand
+			Value produced by the requested operation.
+		"""
 		return replace(item, span=shift_span(item.span), arguments=shift_span(item.arguments),
 			argument_group=shift_optional(item.argument_group), body=shift_span(item.body),
 			label=shift_optional(item.label))
 
 	def shift_list(item: ListItem) -> ListItem:
+		"""Shift list source positions after an edit.
+
+		Parameters
+		----------
+		item : ListItem
+			Individual value or widget item being processed.
+
+		Returns
+		-------
+		ListItem
+			Value produced by the requested operation.
+		"""
 		line_start=item.line_start if item.line_start<=start else position(item.line_start)
 		line_end=source.find('\n',line_start)
 		return replace(item, marker=shift_span(item.marker), term=shift_optional(item.term),

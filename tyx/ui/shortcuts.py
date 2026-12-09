@@ -22,6 +22,18 @@ from tyx.ui.editor.selection_editing import paste_selection, surround_selection
 
 
 def event_spec(event: tk.Event|types.SimpleNamespace) -> tuple[int, str]:
+	"""Return the event spec for the shortcuts.
+
+	Parameters
+	----------
+	event : tk.Event | types.SimpleNamespace
+		Event that triggered this handler; omitted for a direct call.
+
+	Returns
+	-------
+	tuple[int, str]
+		The event spec for the shortcuts.
+	"""
 	key=event.keysym;mods=event.state & (1|4|8|64)
 	if key=='ISO_Left_Tab':key='Tab';mods|=1
 	if key=='KP_Enter':key='Return'
@@ -30,6 +42,13 @@ def event_spec(event: tk.Event|types.SimpleNamespace) -> tuple[int, str]:
 
 class ShortcutManager:
 	def __init__(self,app: tyx.ui.app.Application) -> None:
+		"""Initialize the shortcut manager.
+
+		Parameters
+		----------
+		app : tyx.ui.app.Application
+			Application or editor controller that owns the operation.
+		"""
 		self.app = app; self.tag = 'TyXShortcuts'+str(id(app)); self.values = app.preferences.shortcuts.copy()
 		self.enter_tag = self.tag+'Enter'
 		for sequence in ('<KeyPress-KP_Enter>','<KeyRelease-KP_Enter>'):app.bind_class(self.enter_tag,sequence,self.keypad_enter)
@@ -37,6 +56,13 @@ class ShortcutManager:
 		app.bind_all('<Map>',lambda event:self.install(event.widget),add=True)
 
 	def install(self,widget: tk.Toplevel|tk.Widget|tyx.ui.app.Application) -> None:
+		"""Install the shortcut manager.
+
+		Parameters
+		----------
+		widget : tk.Toplevel | tk.Widget | tyx.ui.app.Application
+			Widget to configure, inspect or associate with the operation.
+		"""
 		if isinstance(widget,str):
 			# Tcl-created combobox popdowns have no Python Widget wrapper.
 			if self.app.tk.call('winfo','exists',widget):
@@ -74,6 +100,22 @@ class ShortcutManager:
 		return 'break'
 
 	def matching(self,event: tk.Event,context: str,defaults: bool=False) -> str | None:
+		"""Return the matching for the shortcut manager.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		context : str
+			Source declarations or owning context available to the operation.
+		defaults : bool, optional
+			Fallback values used for missing configuration entries.
+
+		Returns
+		-------
+		str | None
+			The matching for the shortcut manager.
+		"""
 		spec=event_spec(event)
 		for action,(_,scope,_) in ACTIONS.items():
 			if scope!=context:continue
@@ -83,6 +125,18 @@ class ShortcutManager:
 		return None
 
 	def contexts(self,widget: tk.Canvas|tk.Text|tkinter.ttk.Entry) -> list[str]:
+		"""Return the contexts for the shortcut manager.
+
+		Parameters
+		----------
+		widget : tk.Canvas | tk.Text | tkinter.ttk.Entry
+			Widget to configure, inspect or associate with the operation.
+
+		Returns
+		-------
+		list[str]
+			The contexts for the shortcut manager.
+		"""
 		window=widget.winfo_toplevel()
 		context=getattr(window,'shortcut_context','global' if window is self.app else 'dialog')
 		if context=='menu':return []
@@ -114,6 +168,18 @@ class ShortcutManager:
 		return contexts
 
 	def keypress(self,event: tk.Event) -> str | None:
+		"""Return the keypress for the shortcut manager.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str | None
+			The keypress for the shortcut manager.
+		"""
 		widget=event.widget
 		for context in self.contexts(widget):
 			action=self.matching(event,context)
@@ -132,6 +198,22 @@ class ShortcutManager:
 		return None
 
 	def execute(self,action: str,widget: tk.Text|tkinter.ttk.Entry,event: tk.Event) -> bool:
+		"""Return the execute for the shortcut manager.
+
+		Parameters
+		----------
+		action : str
+			Action identifier or callback to dispatch.
+		widget : tk.Text | tkinter.ttk.Entry
+			Widget to configure, inspect or associate with the operation.
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		bool
+			The execute for the shortcut manager.
+		"""
 		app=self.app
 		if app.document.read_only and widget.winfo_toplevel() is app and action in ('equation','inline_equation','figure','reference','heading','table','source','find','disk_review'):return True
 		if not app.active_view.typst_commands and widget.winfo_toplevel() is app and action in ('equation','inline_equation','figure','reference','source'):return True
@@ -235,9 +317,29 @@ class ShortcutManager:
 		if action in virtual:widget.event_generate('<<'+virtual[action]+'>>');return True
 		return False
 
-	def configure(self,values: dict[str, str]) -> None:self.values=validate_shortcuts(values)
+	def configure(self,values: dict[str, str]) -> None:
+		"""Configure the shortcut manager.
+
+		Parameters
+		----------
+		values : dict[str, str]
+			Values supplied for validation, lookup or assignment.
+		"""
+		self.values=validate_shortcuts(values)
 
 	def label(self,action: str) -> str:
+		"""Return the label for the shortcut manager.
+
+		Parameters
+		----------
+		action : str
+			Action identifier or callback to dispatch.
+
+		Returns
+		-------
+		str
+			The label for the shortcut manager.
+		"""
 		return self.values.get(action,'').split(';')[0].strip('<>').replace('Control-','Ctrl+').replace('Shift-','Shift+').replace('Alt-','Alt+')
 
 

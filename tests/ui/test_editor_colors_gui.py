@@ -21,8 +21,27 @@ from io import BytesIO
 
 
 def test_reference_tokens_share_the_label_tag_in_main_and_nested_editors(app: Application) -> None:
+	"""Verify reference tokens share the label tag in main and nested editors.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'Label <target> and @target.\n#figure(caption: [Caption @target])[Body @target] <fig>\n')
 	def tokens(editor: WritingText) -> Any:
+		"""Return the tokens for the editor colors GUI.
+
+		Parameters
+		----------
+		editor : WritingText
+			Text editor that owns the source-to-display projection.
+
+		Returns
+		-------
+		object
+			The tokens for the editor colors GUI.
+		"""
 		ranges=editor.tag_ranges('typst_label')
 		return [editor.get(a,b) for a,b in zip(ranges[::2],ranges[1::2])]
 	assert tokens(app.editor)==['<target>','@target']
@@ -34,6 +53,13 @@ def test_reference_tokens_share_the_label_tag_in_main_and_nested_editors(app: Ap
 
 
 def test_colors_apply_to_existing_nested_widgets_and_reload(app: Application) -> None:
+	"""Verify colors apply to existing nested widgets and reload.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.spell_enabled.set(False)
 	set_document(app,'= Heading\n- Item\n#figure(caption: [Caption @fig])[Body @fig] <fig>\n$ x $\n')
 	block=app.editor.figure_widgets[0]
@@ -65,6 +91,13 @@ def test_colors_apply_to_existing_nested_widgets_and_reload(app: Application) ->
 
 
 def test_equation_palette_changes_rendering_and_cache_identity(tmp_path: Path) -> None:
+	"""Verify equation palette changes rendering and cache identity.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	first=Request('$ x $',root=str(tmp_path))
 	request=Request('$ x $',root=str(tmp_path),foreground='#ffffff',background='#112233')
 	assert first.key!=request.key
@@ -75,6 +108,13 @@ def test_equation_palette_changes_rendering_and_cache_identity(tmp_path: Path) -
 
 
 def test_invalid_colors_keep_dialog_open_and_current_colors_unchanged(app: Application) -> None:
+	"""Verify invalid colors keep dialog open and current colors unchanged.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=app.show_preferences('Colors')
 	before=app.editor_colors.copy()
 	dialog.color_vars['commands'].set('bad value')
@@ -85,6 +125,13 @@ def test_invalid_colors_keep_dialog_open_and_current_colors_unchanged(app: Appli
 
 
 def test_restoring_defaults_applies_the_shared_parchment_palette(app: Application) -> None:
+	"""Verify restoring defaults applies the shared parchment palette.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tyx.settings.colors import DEFAULT_COLORS
 	from tyx.settings.color_sequence import PALETTE_VARIANTS
 	dialog=app.show_preferences('Colors')

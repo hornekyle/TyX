@@ -11,6 +11,15 @@ if TYPE_CHECKING:
 
 
 def test_pdf_tab_is_read_only_and_preserves_source_bytes(app: Application,tmp_path: Path) -> None:
+	"""Verify PDF tab is read only and preserves source bytes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'sample.pdf';make_pdf(path);before=path.read_bytes()
 	app.deiconify();tab=app.open_path(path);pane=tab.pdf_pane
 	wait_for(app,lambda:bool(pane.photos))
@@ -28,6 +37,15 @@ def test_pdf_tab_is_read_only_and_preserves_source_bytes(app: Application,tmp_pa
 
 
 def test_pdf_split_modes_zoom_and_automatic_reload(app: Application,tmp_path: Path) -> None:
+	"""Verify PDF split modes zoom and automatic reload.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'sample.pdf';make_pdf(path,8)
 	app.deiconify();tab=app.open_path(path);first=tab.pdf_pane
 	wait_for(app,lambda:bool(first.photos))
@@ -52,6 +70,15 @@ def test_pdf_split_modes_zoom_and_automatic_reload(app: Application,tmp_path: Pa
 
 
 def test_pdf_fit_modes_custom_zoom_and_single_page_scroll_region(app: Application,tmp_path: Path) -> None:
+	"""Verify PDF fit modes custom zoom and single page scroll region.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'fit.pdf';make_pdf(path,4)
 	app.deiconify();tab=app.open_path(path);pane=tab.pdf_pane
 	wait_for(app,lambda:bool(pane.photos))
@@ -71,6 +98,15 @@ def test_pdf_fit_modes_custom_zoom_and_single_page_scroll_region(app: Applicatio
 
 
 def test_pdf_invalid_and_missing_rebuilds_keep_last_valid_view(app: Application,tmp_path: Path) -> None:
+	"""Verify PDF invalid and missing rebuilds keep last valid view.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'rebuild.pdf';make_pdf(path,3)
 	app.deiconify();tab=app.open_path(path);pane=tab.pdf_pane;service=tab.session.pdf
 	wait_for(app,lambda:bool(pane.photos));before=service.version
@@ -87,6 +123,15 @@ def test_pdf_invalid_and_missing_rebuilds_keep_last_valid_view(app: Application,
 
 
 def test_pdf_close_cancels_pending_view_callbacks(app: Application,tmp_path: Path) -> None:
+	"""Verify PDF close cancels pending view callbacks.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'close.pdf';make_pdf(path)
 	app.deiconify();tab=app.open_path(path);pane=tab.pdf_pane
 	wait_for(app,lambda:bool(pane.photos))
@@ -104,6 +149,15 @@ def test_pdf_close_cancels_pending_view_callbacks(app: Application,tmp_path: Pat
 
 
 def test_pdf_can_be_the_initial_startup_document(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify PDF can be the initial startup document.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui.app import Application
 	monkeypatch.setenv('TYX_CONFIG_DIR',str(tmp_path/'config'))
 	path=tmp_path/'startup.pdf';make_pdf(path,2)
@@ -117,6 +171,15 @@ def test_pdf_can_be_the_initial_startup_document(tmp_path: Path,monkeypatch: pyt
 
 
 def test_pdf_controls_share_one_row_and_zoom_is_discrete(app: Application,tmp_path: Path) -> None:
+	"""Verify PDF controls share one row and zoom is discrete.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'controls.pdf';make_pdf(path)
 	app.deiconify();pane=app.open_path(path).pdf_pane
 	wait_for(app,lambda:bool(pane.photos) and not pane.message.winfo_ismapped())
@@ -130,6 +193,17 @@ def test_pdf_controls_share_one_row_and_zoom_is_discrete(app: Application,tmp_pa
 
 
 def test_ctrl_wheel_uses_placeholders_and_only_requests_final_zoom(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify ctrl wheel uses placeholders and only requests final zoom.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from types import SimpleNamespace
 	path=tmp_path/'debounce.pdf';make_pdf(path)
 	app.deiconify();pane=app.open_path(path).pdf_pane
@@ -137,6 +211,15 @@ def test_ctrl_wheel_uses_placeholders_and_only_requests_final_zoom(app: Applicat
 	pane.set_zoom(100);pane.relayout();wait_for(app,lambda:bool(pane.photos))
 	requests=[];request=pane.service.request
 	def record(owner: object, tiles: tuple[tuple[int,float,int,int],...]) -> None:
+		"""Record the PDF GUI.
+
+		Parameters
+		----------
+		owner : object
+			Object whose resource use is registered or being updated.
+		tiles : tuple[tuple[int, float, int, int], ...]
+			Test case tiles supplied to this regression check.
+		"""
 		if owner is pane:requests.append((pane.zooming,tiles))
 		request(owner,tiles)
 	monkeypatch.setattr(pane.service,'request',record)
@@ -162,6 +245,15 @@ def test_ctrl_wheel_uses_placeholders_and_only_requests_final_zoom(app: Applicat
 
 
 def test_pdf_controls_use_shared_split_header_and_scroll_when_narrow(app: Application,tmp_path: Path) -> None:
+	"""Verify PDF controls use shared split header and scroll when narrow.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'header.pdf';make_pdf(path)
 	app.deiconify();tab=app.open_path(path);pane=tab.pdf_pane
 	wait_for(app,lambda:bool(pane.photos))
@@ -188,6 +280,15 @@ def test_pdf_controls_use_shared_split_header_and_scroll_when_narrow(app: Applic
 
 
 def test_pdf_wheel_changes_single_pages_and_rows(app: Application,tmp_path: Path) -> None:
+	"""Verify PDF wheel changes single pages and rows.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from types import SimpleNamespace
 	path=tmp_path/'wheel.pdf';make_pdf(path,8)
 	app.deiconify();pane=app.open_path(path).pdf_pane
@@ -208,6 +309,15 @@ def test_pdf_wheel_changes_single_pages_and_rows(app: Application,tmp_path: Path
 
 
 def test_pdf_bookmarks_populate_outline_and_navigate_active_split(app: Application,tmp_path: Path) -> None:
+	"""Verify PDF bookmarks populate outline and navigate active split.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tests.services.test_pdf import make_bookmarked_pdf
 	path=tmp_path/'bookmarks.pdf';make_bookmarked_pdf(path)
 	app.deiconify();tab=app.open_path(path);first=tab.pdf_pane
@@ -235,6 +345,15 @@ def test_pdf_bookmarks_populate_outline_and_navigate_active_split(app: Applicati
 
 
 def test_pdf_without_bookmarks_has_empty_outline_and_later_loads_bookmarks(app: Application,tmp_path: Path) -> None:
+	"""Verify PDF without bookmarks has empty outline and later loads bookmarks.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tests.services.test_pdf import make_bookmarked_pdf
 	path=tmp_path/'empty.pdf';make_pdf(path)
 	app.deiconify();tab=app.open_path(path);panel=app.dock_host.panels['outline']
@@ -247,6 +366,15 @@ def test_pdf_without_bookmarks_has_empty_outline_and_later_loads_bookmarks(app: 
 
 
 def test_pdf_bookmark_position_is_respected_in_continuous_and_single_page(app: Application,tmp_path: Path) -> None:
+	"""Verify PDF bookmark position is respected in continuous and single page.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tests.services.test_pdf import make_bookmarked_pdf
 	path=tmp_path/'position.pdf';make_bookmarked_pdf(path)
 	app.deiconify();tab=app.open_path(path);pane=tab.pdf_pane
@@ -261,6 +389,17 @@ def test_pdf_bookmark_position_is_respected_in_continuous_and_single_page(app: A
 
 @pytest.mark.parametrize('rotated',[False,True])
 def test_pdf_internal_links_follow_in_active_split_with_external_links_ignored(app: Application,tmp_path: Path,rotated: bool) -> None:
+	"""Verify internal PDF links navigate only the active split.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	rotated : bool
+		Whether to enable rotated for this operation.
+	"""
 	from types import SimpleNamespace
 	from tests.services.test_pdf import make_linked_pdf
 	path=tmp_path/'linked.pdf';make_linked_pdf(path,rotated)

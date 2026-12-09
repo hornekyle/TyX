@@ -19,9 +19,18 @@ from tyx.settings.color_sequence import TAB10, tint
 
 
 def test_merge_parts_reconstruct_versions_and_preserve_automatic_results() -> None:
+	"""Verify merge parts reconstruct versions and preserve automatic results."""
 	rng=random.Random(104)
 	for _ in range(500):
-		def text() -> Any:return ''.join(rng.choice(('a\n','b\n','shared\n','')) for _ in range(rng.randrange(8)))+rng.choice(('','tail'))
+		def text() -> Any:
+			"""Return the text for the merge choices.
+
+			Returns
+			-------
+			object
+				The text for the merge choices.
+			"""
+			return ''.join(rng.choice(('a\n','b\n','shared\n','')) for _ in range(rng.randrange(8)))+rng.choice(('','tail'))
 		base,mine,disk=text(),text(),text();parts=merge_parts(base,mine,disk)
 		assert ''.join(part.base for part in parts)==base
 		assert ''.join(part.editor for part in parts)==mine
@@ -30,6 +39,7 @@ def test_merge_parts_reconstruct_versions_and_preserve_automatic_results() -> No
 
 
 def test_adjacent_changes_are_one_region_and_separate_changes_have_common_source() -> None:
+	"""Verify adjacent changes are one region."""
 	parts=merge_parts('a\nb\n','A\nb\n','a\nB\n')
 	assert len(parts)==1 and parts[0].result=='A\nB\n'
 	parts=merge_parts('a\ncommon\nb\n','A\ncommon\nB\n','x\ncommon\ny\n')
@@ -37,6 +47,13 @@ def test_adjacent_changes_are_one_region_and_separate_changes_have_common_source
 
 
 def test_strengthened_colors_upgrade_old_defaults_once_and_preserve_custom_values(tmp_path: Path) -> None:
+	"""Verify strengthened colors upgrade old defaults once.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'prefs.json'
 	old={'merge_editor_background':tint(TAB10['blue']),'merge_disk_background':tint(TAB10['orange'])}
 	path.write_text(json.dumps({'editor_colors':old}))

@@ -15,6 +15,15 @@ from tests.ui.test_gui import app,set_document,pytestmark
 
 
 def test_toggle_skips_character_diff_parser_and_navigation_rebuild(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify toggle skips character diff parser and navigation rebuild.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui.editor import text as editor
 	from tyx.core import document
 	app.spell_enabled.set(False)
@@ -22,7 +31,17 @@ def test_toggle_skips_character_diff_parser_and_navigation_rebuild(app: Applicat
 	source='= Heading <head>\n'+''.join(f'Repeated prose $ x_{i} + y = z $ after.\n' for i in range(180))+'Unicode λ 🙂 end\n'
 	set_document(app,source)
 	index=app.document.index;revision=app.document.revision
-	def unexpected(*args: Any,**kw: Any) -> None:raise AssertionError('Unnecessary work during a source toggle')
+	def unexpected(*args: Any,**kw: Any) -> None:
+		"""Return the unexpected for the source toggle GUI.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		**kw : dict, optional
+			Additional keyword options supplied to the underlying operation.
+		"""
+		raise AssertionError('Unnecessary work during a source toggle')
 	monkeypatch.setattr(document,'Index',unexpected)
 	monkeypatch.setattr(app,'refresh_index',unexpected)
 	monkeypatch.setattr(editor,'changed_opcodes',unexpected)
@@ -37,12 +56,31 @@ def test_toggle_skips_character_diff_parser_and_navigation_rebuild(app: Applicat
 
 
 def test_toggle_does_not_project_other_split_view(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify toggle does not project other split view.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.spell_enabled.set(False)
 	monkeypatch.setattr(app.renderer,'request',lambda requests:None)
 	set_document(app,'Before $x$ after\n= Heading <head>\nSee @head.')
 	first=app.active_view;widget=first.editor.equation_widgets[0]
 	app.workspace.split('horizontal');second=app.active_view
-	def unexpected(*args: Any,**kw: Any) -> None:raise AssertionError('Sibling view rebuilt')
+	def unexpected(*args: Any,**kw: Any) -> None:
+		"""Return the unexpected for the source toggle GUI.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		**kw : dict, optional
+			Additional keyword options supplied to the underlying operation.
+		"""
+		raise AssertionError('Sibling view rebuilt')
 	monkeypatch.setattr(first.editor,'project',unexpected)
 	for mode in (True,False):
 		second.source_mode.set(mode);second.toggle_source();app.update()
@@ -51,6 +89,13 @@ def test_toggle_does_not_project_other_split_view(app: Application,monkeypatch: 
 
 
 def test_source_edit_undo_and_nested_folded_components_still_work(app: Application) -> None:
+	"""Verify source edit undo and nested folded components still work.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source='Unicode λ 🙂\n#figure(caption:[Caption $x$])[Body $y$] <fig>\nTail'
 	set_document(app,source)
 	app.source_mode.set(True);app.toggle_source()

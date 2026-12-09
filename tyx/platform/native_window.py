@@ -43,6 +43,7 @@ class PropertyReply(c.Structure):
 class Connection:
 	"""Short-lived checked XCB connection, used only on native window events."""
 	def __init__(self) -> None:
+		"""Initialize the connection."""
 		library=ctypes.util.find_library('xcb')
 		if not library:raise OSError('libxcb is unavailable')
 		self.x = c.CDLL(library); self.free = c.CDLL(None).free; self.free.argtypes=[c.c_void_p];self.free.restype=None
@@ -63,9 +64,39 @@ class Connection:
 			if self.conn:x.xcb_disconnect(self.conn)
 			raise OSError('Cannot connect to X11')
 
-	def __enter__(self) -> Connection:return self
-	def __exit__(self,*args: None) -> None:self.x.xcb_disconnect(self.conn)
+	def __enter__(self) -> Connection:
+		"""Return this instance for context-managed resource use.
+
+		Returns
+		-------
+		Connection
+			This instance for context-managed resource use.
+		"""
+		return self
+	def __exit__(self,*args: None) -> None:
+		"""Release resources when leaving the managed context.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		"""
+		self.x.xcb_disconnect(self.conn)
 	def reply(self,name: str,cookie: Cookie) -> int | None:
+		"""Return the reply for the connection.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+		cookie : Cookie
+			Cookie used by this operation.
+
+		Returns
+		-------
+		int | None
+			The reply for the connection.
+		"""
 		error=c.c_void_p();reply=getattr(self.x,name)(self.conn,cookie,c.byref(error))
 		if error:
 			self.free(error)
@@ -73,6 +104,18 @@ class Connection:
 			return None
 		return reply
 	def atom(self,name: str) -> int:
+		"""Return the atom for the connection.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+
+		Returns
+		-------
+		int
+			The atom for the connection.
+		"""
 		if name not in self.atoms:
 			value=name.encode();reply=self.reply('xcb_intern_atom_reply',self.x.xcb_intern_atom(self.conn,False,len(value),value))
 			if not reply:raise OSError('Cannot intern X11 atom')
@@ -80,6 +123,18 @@ class Connection:
 			finally:self.free(reply)
 		return self.atoms[name]
 	def client(self,inner: int) -> tuple[int, int] | None:
+		"""Return the client for the connection.
+
+		Parameters
+		----------
+		inner : int
+			Inner used by this operation.
+
+		Returns
+		-------
+		tuple[int, int] | None
+			The client for the connection.
+		"""
 		reply=self.reply('xcb_query_tree_reply',self.x.xcb_query_tree(self.conn,inner))
 		if not reply:return None
 		try:
@@ -87,6 +142,21 @@ class Connection:
 			return (inner if tree.parent==tree.root else tree.parent),tree.root
 		finally:self.free(reply)
 	def get(self,window: int,name: str) -> tuple[int, int, bytes] | None:
+		"""Get the connection.
+
+		Parameters
+		----------
+		window : int
+			Window used by this operation.
+		name : str
+			Name of the requested item, field or resource.
+
+		Returns
+		-------
+		tuple[int, int, bytes] | None
+			Collected values in the order and structure defined by this
+			operation.
+		"""
 		reply=self.reply('xcb_get_property_reply',self.x.xcb_get_property(self.conn,False,window,self.atom(name),0,0,4096))
 		if not reply:return None
 		try:
@@ -95,6 +165,26 @@ class Connection:
 			return props.type,props.format,c.string_at(self.x.xcb_get_property_value(reply),self.x.xcb_get_property_value_length(reply))
 		finally:self.free(reply)
 	def set(self,window: int,name: str,kind: str,format: int,value: bytes) -> bool:
+		"""Set the connection.
+
+		Parameters
+		----------
+		window : int
+			Window used by this operation.
+		name : str
+			Name of the requested item, field or resource.
+		kind : str
+			Category identifying the source construct or requested operation.
+		format : int
+			Output or input data format identifier.
+		value : bytes
+			Value to validate, assign or convert.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		desired=(self.atom(kind),format,value)
 		if self.get(window,name)==desired:return False
 		buffer=c.create_string_buffer(value)
@@ -103,6 +193,20 @@ class Connection:
 		if error:self.free(error);return False
 		return True
 	def numbers(self,window: int,name: str) -> tuple[int, ...]:
+		"""Return the numbers for the connection.
+
+		Parameters
+		----------
+		window : int
+			Window used by this operation.
+		name : str
+			Name of the requested item, field or resource.
+
+		Returns
+		-------
+		tuple[int, ...]
+			The numbers for the connection.
+		"""
 		value=self.get(window,name)
 		return tuple(v[0] for v in struct.iter_unpack('=I',value[2])) if value and value[1]==32 else ()
 
@@ -116,6 +220,13 @@ class NativeWindow:
 		Application interpreter owning the affected widgets.
 	"""
 	def __init__(self,root: tk.Tk) -> None:
+		"""Initialize the native window.
+
+		Parameters
+		----------
+		root : tk.Tk
+			Root directory or owning application for this operation.
+		"""
 		self.root = root; self.timer = None; self.bindings = []; self.closed = False
 		self.last_repair = None; self.write_count = 0; self.last_snapshot = {}
 		self.enabled = sys.platform=='linux' and root.tk.call('tk','windowingsystem')=='x11'
@@ -128,16 +239,26 @@ class NativeWindow:
 		self.schedule()
 
 	def event(self,event: tkinter.Event) -> None:
+		"""Refresh native window identity after a window-system event.
+
+		Parameters
+		----------
+		event : tkinter.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if event.type.name in ('Map','Configure') and event.widget is not self.root:return
 		self.schedule()
 	def schedule(self) -> None:
+		"""Schedule deferred native window work without duplicating its timer."""
 		if not self.closed and self.timer is None:self.timer=self.root.after(75,self.refresh)
 	def take_focus(self) -> None:
+		"""Take the focus."""
 		if self.closed or getattr(self.root,'_closing',False):return
 		grab=self.root.grab_current();top=grab.winfo_toplevel() if grab is not None else self.root
 		target=top.focus_lastfor() or top
 		if target.winfo_exists():target.focus_set()
 	def refresh(self) -> None:
+		"""Refresh the native window from its current state."""
 		self.timer=None
 		if self.closed or not self.root.winfo_ismapped():return
 		try:
@@ -176,6 +297,7 @@ class NativeWindow:
 		except (OSError,AttributeError,TclError):pass # Identity support remains optional.
 
 	def close(self) -> None:
+		"""Close the native window and release its resources."""
 		if self.closed:return
 		self.closed=True
 		if self.timer is not None:self.root.after_cancel(self.timer);self.timer=None

@@ -288,6 +288,20 @@ def for_loop_end(source: str, start: int) -> int | None:
 	return None
 
 def trivia_end(source: str, start: int) -> int:
+	"""Skip whitespace and comments without consuming meaningful source.
+
+	Parameters
+	----------
+	source : str
+		Source text or source resource consumed by the operation.
+	start : int
+		Inclusive start of the affected range.
+
+	Returns
+	-------
+	int
+		Integer result of the requested calculation or lookup.
+	"""
 	while start < len(source):
 		if source[start].isspace():
 			start += 1

@@ -15,6 +15,13 @@ from tyx.services.rendering import Request, render_equation
 
 
 def test_math_preferences_migrate_persist_and_validate(tmp_path: Path) -> None:
+	"""Verify math preferences migrate persist and validate.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'preferences.json'
 	path.write_text('{"editor_fonts":{"body":{"size":14}}}')
 	prefs=Preferences(path)
@@ -27,6 +34,7 @@ def test_math_preferences_migrate_persist_and_validate(tmp_path: Path) -> None:
 
 
 def test_math_size_and_zoom_render_natively() -> None:
+	"""Verify math size and zoom render natively."""
 	request=Request('$ x^2 + sum_(i=1)^n i $')
 	dimensions=[]
 	for r in (request,replace(request,math_size=22),replace(request,zoom=200)):
@@ -40,6 +48,13 @@ def test_math_size_and_zoom_render_natively() -> None:
 
 
 def test_math_family_is_escaped_and_passed_to_typst(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify math family is escaped and passed to Typst.
+
+	Parameters
+	----------
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.services import rendering as render
 	captured=[]
 	monkeypatch.setattr(render,'compile_pages',lambda source,*a,**kw:captured.append(source) or (b'png',))

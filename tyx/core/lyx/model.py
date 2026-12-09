@@ -172,6 +172,13 @@ class LyXDocument:
 
 	@property
 	def valid(self) -> bool:
+		"""Report whether parsing produced a usable LyX document.
+
+		Returns
+		-------
+		bool
+			Whether parsing produced a usable LyX document.
+		"""
 		return not any(item.severity=='error' for item in self.diagnostics)
 
 	def raw(self, node: Node) -> str:

@@ -22,6 +22,18 @@ GENERIC_FAMILIES = {
 }
 
 def validate_fonts(values: object) -> dict[str, FontSpec]:
+	"""Validate font roles and fill missing attributes from the defaults.
+
+	Parameters
+	----------
+	values : object
+		Values supplied for validation, lookup or assignment.
+
+	Returns
+	-------
+	dict[str, FontSpec]
+		Validated values with supported defaults and normalization applied.
+	"""
 	if not isinstance(values, dict) or set(values)-DEFAULT_FONTS.keys(): raise ValueError('Unknown editor font setting.')
 	result: dict[str, FontSpec] = {}
 	for role, default in DEFAULT_FONTS.items():

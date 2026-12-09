@@ -49,6 +49,18 @@ def command_before_cursor(text: str) -> str | None:
 
 
 def matching_symbols(command: str) -> tuple[tuple[str, str], ...]:
+	"""Return the matching symbols for the completion.
+
+	Parameters
+	----------
+	command : str
+		Command name, callback or source command to process.
+
+	Returns
+	-------
+	tuple[tuple[str, str], ...]
+		The matching symbols for the completion.
+	"""
 	return tuple((name, value) for name, value in symbols().items() if name.startswith(command))
 
 
@@ -62,6 +74,13 @@ class LatexCompletion:
 	"""
 
 	def __init__(self, text: tk.Text) -> None:
+		"""Initialize the latex completion.
+
+		Parameters
+		----------
+		text : tk.Text
+			Text to inspect, display or transform.
+		"""
 		self.text = text
 		self.popup = None
 		self.matches = ()
@@ -77,6 +96,13 @@ class LatexCompletion:
 		text.bind("<Destroy>", self.destroy, add=True)
 
 	def current_command(self) -> str | None:
+		"""Return the current command for the latex completion.
+
+		Returns
+		-------
+		str | None
+			The current command for the latex completion.
+		"""
 		if self.text.tag_ranges("sel"):
 			return None
 		if hasattr(self.text,'source_offset'):
@@ -85,11 +111,30 @@ class LatexCompletion:
 		return command_before_cursor(self.text.get("insert linestart", "insert"))
 
 	def keyrelease(self, event: tk.Event) -> None:
+		"""Update LaTeX completion after an editing key is released.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if event.keysym in ("Up", "Down", "Prior", "Next", "Return", "KP_Enter", "Tab", "Escape", "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R"):
 			return
 		self.update()
 
 	def keypress(self, event: tk.Event) -> str | None:
+		"""Return the keypress for the latex completion.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str | None
+			The keypress for the latex completion.
+		"""
 		if not self.popup:
 			return None
 		manager=self.text._root().shortcuts
@@ -104,13 +149,62 @@ class LatexCompletion:
 			self.tree.selection_set(str(row)); self.tree.see(str(row)); return 'break'
 		if event.state & (4|8) or event.keysym in ('Left','Right','Home','End'): self.hide()
 
-	def candidates(self,command: str) -> tuple[tuple[str, str], ...]:return matching_symbols(command)
-	def headings(self) -> tuple[str, str]:return ('Symbol','LaTeX command')
+	def candidates(self,command: str) -> tuple[tuple[str, str], ...]:
+		"""Return the candidates for the latex completion.
+
+		Parameters
+		----------
+		command : str
+			Command name, callback or source command to process.
+
+		Returns
+		-------
+		tuple[tuple[str, str], ...]
+			The candidates for the latex completion.
+		"""
+		return matching_symbols(command)
+	def headings(self) -> tuple[str, str]:
+		"""Return the headings for the latex completion.
+
+		Returns
+		-------
+		tuple[str, str]
+			The headings for the latex completion.
+		"""
+		return ('Symbol','LaTeX command')
 	def row_values(self,name: str,value: str) -> tuple[str, str]:
+		"""Return the row values for the latex completion.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+		value : str
+			Value to validate, assign or convert.
+
+		Returns
+		-------
+		tuple[str, str]
+			The row values for the latex completion.
+		"""
 		return ('◌'+value if unicodedata.combining(value[0]) else value,name)
-	def replacement(self,value: str) -> str:return value
+	def replacement(self,value: str) -> str:
+		"""Return the replacement for the latex completion.
+
+		Parameters
+		----------
+		value : str
+			Value to validate, assign or convert.
+
+		Returns
+		-------
+		str
+			The replacement for the latex completion.
+		"""
+		return value
 
 	def update(self) -> None:
+		"""Update the latex completion."""
 		command = self.current_command()
 		matches = self.candidates(command) if command else ()
 		box = self.text.bbox("insert")
@@ -159,6 +253,18 @@ class LatexCompletion:
 		if self.popup.state()=="withdrawn":self.popup.deiconify();self.popup.lift()
 
 	def click(self, event: tk.Event) -> str:
+		"""Return the click for the latex completion.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str
+			The click for the latex completion.
+		"""
 		row = self.tree.identify_row(event.y)
 		if row:
 			self.tree.selection_set(row)
@@ -166,6 +272,7 @@ class LatexCompletion:
 		return "break"
 
 	def accept(self) -> None:
+		"""Confirm the current latex completion selection."""
 		if self.current_command() != self.command or not self.tree.selection():
 			self.hide()
 			return
@@ -184,6 +291,7 @@ class LatexCompletion:
 		self.text.focus_set()
 
 	def hide(self) -> None:
+		"""Hide the latex completion."""
 		if self.popup:
 			self.popup.destroy()
 		self.popup = None
@@ -192,6 +300,13 @@ class LatexCompletion:
 		self.command = None
 
 	def destroy(self, event: tk.Event) -> None:
+		"""Destroy the latex completion and release its resources.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if event.widget == self.text:
 			self.hide()
 			self.text.unbind_class(self.tag, "<KeyPress>")
@@ -211,10 +326,28 @@ class LabelCompletion(LatexCompletion):
 		``False``.
 	"""
 	def __init__(self,text: tk.Text,session: ComponentController,*,code: bool=False) -> None:
+		"""Initialize the label completion.
+
+		Parameters
+		----------
+		text : tk.Text
+			Text to inspect, display or transform.
+		session : ComponentController
+			Shared document or editing session for this operation.
+		code : bool, optional
+			Source code to inspect, translate or render.
+		"""
 		self.session = session; self.code_mode = code; self.descriptions = {}
 		super().__init__(text)
 
 	def current_command(self) -> str | None:
+		"""Return the current command for the label completion.
+
+		Returns
+		-------
+		str | None
+			The current command for the label completion.
+		"""
 		if self.text.tag_ranges('sel') or self.text.cget('state')=='disabled':return None
 		line=self.text.get('insert linestart','insert')
 		match=re.search(r'(@[\w.:-]*|<[^<>\s]*)$',line)
@@ -240,6 +373,18 @@ class LabelCompletion(LatexCompletion):
 		return command if any(span.start==start and span.kind=='label_reference' for span in index.references) else None
 
 	def candidates(self,command: str) -> tuple[tuple[str, str], ...]:
+		"""Return the candidates for the label completion.
+
+		Parameters
+		----------
+		command : str
+			Command name, callback or source command to process.
+
+		Returns
+		-------
+		tuple[tuple[str, str], ...]
+			The candidates for the label completion.
+		"""
 		from tyx.core.lexing import REF
 		root=self.session.root_application;documents=[self.session.document]
 		tab=getattr(self.session,'document_tab',None)
@@ -259,14 +404,50 @@ class LabelCompletion(LatexCompletion):
 				self.descriptions[name]=(f'{target.kind}: {target.description[:100]} — {file}' if target else file)
 		return tuple((name,name) for name in sorted(names,key=lambda value:(value.casefold(),value)))[:250]
 
-	def headings(self) -> tuple[str, str]:return ('Label','Element / file')
-	def row_values(self,name: str,value: str) -> tuple[str, str]:return name,self.descriptions.get(name,'')
+	def headings(self) -> tuple[str, str]:
+		"""Return the headings for the label completion.
+
+		Returns
+		-------
+		tuple[str, str]
+			The headings for the label completion.
+		"""
+		return ('Label','Element / file')
+	def row_values(self,name: str,value: str) -> tuple[str, str]:
+		"""Return the row values for the label completion.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+		value : str
+			Value to validate, assign or convert.
+
+		Returns
+		-------
+		tuple[str, str]
+			The row values for the label completion.
+		"""
+		return name,self.descriptions.get(name,'')
 	def replacement(self,value: str) -> str:
+		"""Return the replacement for the label completion.
+
+		Parameters
+		----------
+		value : str
+			Value to validate, assign or convert.
+
+		Returns
+		-------
+		str
+			The replacement for the label completion.
+		"""
 		if self.command[0]=='@':return '@'+value
 		return '<'+value+('' if self.text.get('insert','insert+1c')=='>' else '>')
 
 	def accept(self) -> None:
 		# WritingText has model-level undo, separate from Tk's raw Text undo.
+		"""Confirm the current label completion selection."""
 		if hasattr(self.text,'source_offset'):self.session.document_break_group()
 		super().accept()
 		if hasattr(self.text,'source_offset'):self.session.document_break_group()

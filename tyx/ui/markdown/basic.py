@@ -38,6 +38,18 @@ class HelpSection:
 
 
 def sections(markdown: str) -> Iterator[HelpSection]:
+	"""Return the sections for the basic.
+
+	Parameters
+	----------
+	markdown : str
+		Markdown used by this operation.
+
+	Yields
+	------
+	HelpSection
+		The sections for the basic.
+	"""
 	fenced = False
 	seen = {}
 	for line in markdown.splitlines():
@@ -54,6 +66,15 @@ def sections(markdown: str) -> Iterator[HelpSection]:
 
 class MarkdownRenderer:
 	def __init__(self, text: tk.Text, follow: Callable[[str],None] | None=None) -> None:
+		"""Initialize the markdown renderer.
+
+		Parameters
+		----------
+		text : tk.Text
+			Text to inspect, display or transform.
+		follow : Callable[[str], None] | None, optional
+			Follow used by this operation.
+		"""
 		self.text=text
 		self.follow=follow or (lambda target: None)
 		self.links={}
@@ -69,6 +90,15 @@ class MarkdownRenderer:
 		apply_tabs(self.text)
 
 	def inline(self, line: str, tags: tuple[str, ...]=()) -> None:
+		"""Insert inline Markdown with its emphasis and link formatting.
+
+		Parameters
+		----------
+		line : str
+			Source line or line number being processed.
+		tags : tuple[str, ...], optional
+			Tags used by this operation.
+		"""
 		for piece in INLINE.split(line):
 			if piece.startswith('`') and piece.endswith('`'):
 				self.text.insert('end', piece[1:-1], (*tags, 'code'))
@@ -86,6 +116,13 @@ class MarkdownRenderer:
 				self.text.insert('end', piece, tags)
 
 	def render(self, markdown: str) -> None:
+		"""Render the markdown renderer.
+
+		Parameters
+		----------
+		markdown : str
+			Markdown used by this operation.
+		"""
 		self.text.configure(state='normal')
 		self.text.delete('1.0', 'end')
 		for tag in self.links:

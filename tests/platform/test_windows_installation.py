@@ -21,6 +21,20 @@ from tests.platform.test_installation import spy_archive
 
 
 def environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+	"""Prepare isolated paths and interpreter settings for the test.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+
+	Returns
+	-------
+	object
+		Fixture or simulated result consumed by the test.
+	"""
 	local = tmp_path / 'Local Δ user'
 	programs = tmp_path / "Roaming user's Start menu" / 'Programs'
 	monkeypatch.setattr(win, 'user_folder', lambda csidl, fallback: {0x1c: local, 0x02: programs}[csidl])
@@ -34,6 +48,15 @@ def environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def test_paths_and_current_python_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify paths and current python fallback.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	paths, python = environment(tmp_path, monkeypatch)
 	assert inst.install_paths() == paths
 	assert paths.archive == tmp_path / 'Local Δ user' / 'TyX' / 'tyx.pyz'
@@ -44,6 +67,15 @@ def test_paths_and_current_python_fallback(tmp_path: Path, monkeypatch: pytest.M
 
 
 def test_console_and_gui_interpreters_keep_the_same_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify console and GUI interpreters keep the same environment.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	_, python = environment(tmp_path, monkeypatch)
 	assert win.gui_python(python) == python.with_name('pythonw.exe')
 	assert win.console_python(python.with_name('pythonw.exe')) == python
@@ -55,9 +87,32 @@ def test_console_and_gui_interpreters_keep_the_same_environment(tmp_path: Path, 
 
 
 def test_pythonw_dependency_check_uses_console_sibling_before_writing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify pythonw dependency check uses console sibling before writing.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	paths, python = environment(tmp_path, monkeypatch)
 	calls = []
 	def run(command: str, **options: Any) -> Any:
+		"""Simulate a subprocess result for the enclosing test.
+
+		Parameters
+		----------
+		command : str
+			Command name, callback or source command to process.
+		**options : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		calls.append((command, options))
 		return SimpleNamespace(returncode=0, stdout='{"version":[3,14],"missing":[]}', stderr='')
 	monkeypatch.setattr(inst.subprocess, 'run', run)
@@ -68,16 +123,40 @@ def test_pythonw_dependency_check_uses_console_sibling_before_writing(tmp_path: 
 
 
 def test_ico_includes_small_and_large_windows_sizes() -> None:
+	"""Verify ICO includes small and large windows sizes."""
 	with Image.open(BytesIO(win.icon_bytes())) as icon:
 		assert icon.format == 'ICO'
 		assert {(16,16), (32,32), (48,48), (256,256)} <= icon.ico.sizes()
 
 
 def test_shortcut_script_quotes_paths_and_uses_windowed_interpreter(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify shortcut script quotes paths and uses windowed interpreter.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	paths, python = environment(tmp_path, monkeypatch)
 	monkeypatch.setattr(win.shutil, 'which', lambda name: 'powershell.exe')
 	calls = []
 	def run(command: str, **options: Any) -> Any:
+		"""Simulate a subprocess result for the enclosing test.
+
+		Parameters
+		----------
+		command : str
+			Command name, callback or source command to process.
+		**options : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		assert command[1:5] == ['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand']
 		script = base64.b64decode(command[-1]).decode('utf-16-le')
 		calls.append(script)
@@ -98,6 +177,15 @@ def test_shortcut_script_quotes_paths_and_uses_windowed_interpreter(tmp_path: Pa
 
 
 def test_registration_never_takes_over_defaults_and_quotes_launch_arguments(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify registration never takes over defaults and quotes launch arguments.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	paths, python = environment(tmp_path, monkeypatch)
 	entries = win.registry_entries(paths, python)
 	commands = [value for path, name, value in entries if path.endswith(r'\shell\open\command')]
@@ -113,13 +201,64 @@ def test_registration_never_takes_over_defaults_and_quotes_launch_arguments(tmp_
 
 
 def test_registration_only_writes_hkcu_and_notifies_shell(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify registration only writes hkcu and notifies shell.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	paths, python = environment(tmp_path, monkeypatch)
 	writes = []
 	class Key:
-		def __init__(self, path: str | Path) -> None:self.path = path
-		def __enter__(self) -> Any:return self
-		def __exit__(self, *args: Any) -> None:pass
+		def __init__(self, path: str | Path) -> None:
+			"""Initialize the key.
+
+			Parameters
+			----------
+			path : str | Path
+				Filesystem path of the file or directory being processed.
+			"""
+			self.path = path
+		def __enter__(self) -> Any:
+			"""Return this instance for context-managed resource use.
+
+			Returns
+			-------
+			object
+				This instance for context-managed resource use.
+			"""
+			return self
+		def __exit__(self, *args: Any) -> None:
+			"""Release resources when leaving the managed context.
+
+			Parameters
+			----------
+			*args : tuple, optional
+				Additional positional values supplied by the caller.
+			"""
+			pass
 	def create(hive: Any, path: str | Path, reserved: Any, access: Any) -> Any:
+		"""Create the test double requested by the enclosing test.
+
+		Parameters
+		----------
+		hive : object
+			Windows registry hive containing the application registration.
+		path : str | Path
+			Destination path for the generated or saved file.
+		reserved : object
+			Reserved argument required by the underlying native API.
+		access : object
+			Access rights requested for the native resource.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		assert hive == 'USER' and access == 2
 		return Key(path)
 	fake = SimpleNamespace(HKEY_CURRENT_USER='USER', KEY_SET_VALUE=2, REG_NONE=0, REG_SZ=1,
@@ -131,6 +270,15 @@ def test_registration_only_writes_hkcu_and_notifies_shell(tmp_path: Path, monkey
 
 
 def test_install_copies_same_archive_and_skips_linux_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify install copies same archive and skips linux tools.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	paths, python = environment(tmp_path, monkeypatch)
 	source = spy_archive(tmp_path)
 	checked = [];registered = [];notified = []
@@ -156,10 +304,29 @@ def test_install_copies_same_archive_and_skips_linux_tools(tmp_path: Path, monke
 
 @pytest.mark.parametrize('failure', ['dependencies', 'shortcut'])
 def test_preflight_failure_leaves_existing_installation_untouched(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: Any) -> None:
+	"""Verify preflight failure leaves existing installation untouched.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	failure : object
+		Test case failure supplied to this regression check.
+	"""
 	paths, python = environment(tmp_path, monkeypatch)
 	paths.archive.parent.mkdir(parents=True);paths.archive.write_bytes(b'previous version')
 	monkeypatch.setattr(inst, 'resolve_python', lambda value: python)
-	def fail(*args: Any) -> None:raise OSError('fixture failure')
+	def fail(*args: Any) -> None:
+		"""Raise the failure required by this regression case.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		"""
+		raise OSError('fixture failure')
 	monkeypatch.setattr(inst, 'check_python', fail if failure == 'dependencies' else lambda *a: None)
 	monkeypatch.setattr(win, 'shortcut_bytes', fail)
 	with pytest.raises(OSError, match='fixture failure'):
@@ -169,6 +336,15 @@ def test_preflight_failure_leaves_existing_installation_untouched(tmp_path: Path
 
 
 def test_registry_failure_reports_usable_installed_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify registry failure reports usable installed files.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	paths, python = environment(tmp_path, monkeypatch)
 	monkeypatch.setattr(inst, 'resolve_python', lambda value: python)
 	monkeypatch.setattr(inst, 'check_python', lambda value: None)
@@ -183,9 +359,34 @@ def test_registry_failure_reports_usable_installed_files(tmp_path: Path, monkeyp
 
 @pytest.mark.parametrize('timeout', [False, True])
 def test_shortcut_errors_are_readable_and_do_not_publish(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, timeout: float) -> None:
+	"""Verify shortcut errors are readable and do not publish.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	timeout : float
+		Maximum wait duration for the operation.
+	"""
 	paths, python = environment(tmp_path, monkeypatch)
 	monkeypatch.setattr(win.shutil, 'which', lambda name: 'powershell.exe')
 	def run(command: str, **kwargs: Any) -> Any:
+		"""Simulate a subprocess result for the enclosing test.
+
+		Parameters
+		----------
+		command : str
+			Command name, callback or source command to process.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		if timeout:raise subprocess.TimeoutExpired(command, 30)
 		return SimpleNamespace(returncode=1, stdout='', stderr='blocked by policy')
 	monkeypatch.setattr(win.subprocess, 'run', run)
@@ -195,9 +396,27 @@ def test_shortcut_errors_are_readable_and_do_not_publish(tmp_path: Path, monkeyp
 
 
 def test_published_shortcut_is_verified_before_install_reports_success(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify published shortcut is verified before install reports success.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	paths,python=environment(tmp_path,monkeypatch);source=spy_archive(tmp_path);events=[]
 	monkeypatch.setattr(win,'shortcut_bytes',lambda *args:b'link')
 	def verify(published: inst.InstallPaths,interpreter: Path) -> None:
+		"""Return the verify for the windows installation.
+
+		Parameters
+		----------
+		published : inst.InstallPaths
+			Test case published supplied to this regression check.
+		interpreter : Path
+			Selected Python interpreter executable.
+		"""
 		assert published.desktop.read_bytes()==b'link' and published.archive.read_bytes()==source.read_bytes()
 		assert interpreter==python;events.append('verify')
 	monkeypatch.setattr(win,'verify_shortcut',verify)
@@ -206,16 +425,47 @@ def test_published_shortcut_is_verified_before_install_reports_success(tmp_path:
 	monkeypatch.setattr(win,'notify_shell',lambda:events.append('shell'))
 	win.install(paths,python,source)
 	assert events==['verify',('shortcut',paths.desktop,{'created':True}),'registry','shell']
-	def fail(*args: Any) -> None:raise OSError('Installed shortcut cannot be verified')
+	def fail(*args: Any) -> None:
+		"""Raise the failure required by this regression case.
+
+		Parameters
+		----------
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+		"""
+		raise OSError('Installed shortcut cannot be verified')
 	monkeypatch.setattr(win,'verify_shortcut',fail);events.clear()
 	with pytest.raises(OSError,match='cannot be verified'):win.install(paths,python,source)
 	assert not events
 
 
 def test_final_shortcut_validation_uses_destination_and_reports_failure(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify final shortcut validation uses destination and reports failure.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	paths,python=environment(tmp_path,monkeypatch);paths.desktop.parent.mkdir(parents=True);paths.desktop.write_bytes(b'link');scripts=[]
 	monkeypatch.setattr(win.shutil,'which',lambda name:'powershell.exe')
 	def run(command: list[str],**kwargs: Any) -> Any:
+		"""Simulate a subprocess result for the enclosing test.
+
+		Parameters
+		----------
+		command : list[str]
+			Command name, callback or source command to process.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		scripts.append(base64.b64decode(command[-1]).decode('utf-16-le'))
 		return SimpleNamespace(returncode=1,stderr='Shortcut application identity is missing',stdout='')
 	monkeypatch.setattr(win.subprocess,'run',run)
@@ -229,10 +479,32 @@ def test_final_shortcut_validation_uses_destination_and_reports_failure(tmp_path
 
 
 def test_start_menu_notification_includes_link_and_programs_folder(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify start menu notification includes link and programs folder.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	import ctypes
 	calls=[]
 	class Function:
 		def __call__(self,event: int,flags: int,item: Any,other: Any) -> None:
+			"""Provide the controlled call behavior required by this test.
+
+			Parameters
+			----------
+			event : int
+				Event that triggered this handler; omitted for a direct call.
+			flags : int
+				Flags controlling the underlying API or pattern matching.
+			item : object
+				Individual value or widget item being processed.
+			other : object
+				Test case other supplied to this regression check.
+			"""
 			calls.append((event,flags,ctypes.wstring_at(item),other))
 	monkeypatch.setattr(ctypes,'WinDLL',lambda *args,**kwargs:SimpleNamespace(SHChangeNotify=Function()),raising=False)
 	path=tmp_path/'Programs/TyX.lnk';win.notify_shortcut(path)
@@ -245,6 +517,13 @@ def test_start_menu_notification_includes_link_and_programs_folder(tmp_path: Pat
 
 @pytest.mark.skipif(sys.platform!='win32',reason='Requires native Windows Shell and PowerShell')
 def test_native_shortcut_identity_and_target_roundtrip(tmp_path: Path) -> None:
+	"""Verify native shortcut identity and target roundtrip.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	paths=inst.InstallPaths(tmp_path/'TyX/tyx.pyz',tmp_path/'Programs/TyX.lnk',tmp_path/'TyX/tyx.ico',None,'win32')
 	paths.archive.parent.mkdir();paths.archive.write_bytes(b'test archive')
 	paths.icon.write_bytes(win.icon_bytes());paths.desktop.parent.mkdir()
@@ -253,15 +532,48 @@ def test_native_shortcut_identity_and_target_roundtrip(tmp_path: Path) -> None:
 
 
 def test_process_identity_matches_shortcut_and_failure_is_detected(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify process identity matches shortcut and failure is detected.
+
+	Parameters
+	----------
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	import ctypes
 	from tyx.platform.application_identity import set_windows_app_id
 	calls=[]
 	class Function:
-		def __call__(self,identity: str) -> int:calls.append(identity);return 0
+		def __call__(self,identity: str) -> int:
+			"""Provide the controlled call behavior required by this test.
+
+			Parameters
+			----------
+			identity : str
+				Test case identity supplied to this regression check.
+
+			Returns
+			-------
+			int
+				Fixture or simulated result consumed by the test.
+			"""
+			calls.append(identity);return 0
 	function=Function()
 	monkeypatch.setattr(ctypes,'WinDLL',lambda *args,**kwargs:SimpleNamespace(SetCurrentProcessExplicitAppUserModelID=function),raising=False)
 	set_windows_app_id();assert calls==[win.APP_ID]
 	class Failure:
-		def __call__(self,identity: str) -> int:return -1
+		def __call__(self,identity: str) -> int:
+			"""Provide the controlled call behavior required by this test.
+
+			Parameters
+			----------
+			identity : str
+				Test case identity supplied to this regression check.
+
+			Returns
+			-------
+			int
+				Fixture or simulated result consumed by the test.
+			"""
+			return -1
 	monkeypatch.setattr(ctypes,'WinDLL',lambda *args,**kwargs:SimpleNamespace(SetCurrentProcessExplicitAppUserModelID=Failure()))
 	with pytest.raises(OSError,match='identity failed'):set_windows_app_id()

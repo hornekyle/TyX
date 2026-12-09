@@ -16,10 +16,36 @@ from tyx.settings.color_sequence import TAB10, tint
 
 
 def palette(widget: tk.Widget) -> dict[str, str]:
+	"""Return the palette for the colors.
+
+	Parameters
+	----------
+	widget : tk.Widget
+		Widget to configure, inspect or associate with the operation.
+
+	Returns
+	-------
+	dict[str, str]
+		The palette for the colors.
+	"""
 	return getattr(widget._root(), 'editor_colors', DEFAULT_COLORS)
 
 
 def text_options(widget: tk.Widget, folded: bool=False) -> dict[str, str]:
+	"""Return the text options for the colors.
+
+	Parameters
+	----------
+	widget : tk.Widget
+		Widget to configure, inspect or associate with the operation.
+	folded : bool, optional
+		Whether to enable folded for this operation.
+
+	Returns
+	-------
+	dict[str, str]
+		The text options for the colors.
+	"""
 	colors = palette(widget)
 	return dict(background=colors['folded_background' if folded else 'background'],
 		foreground=colors['folded_foreground' if folded else 'foreground'],
@@ -104,6 +130,13 @@ def configure_editor_styles(widget: tk.Widget) -> None:
 		if style.lookup(name,'background')!=colors[role]:style.configure(name,background=colors[role])
 
 def recolor_widget(widget: tk.Canvas|tyx.ui.menus.Menu) -> None:
+	"""Apply registered palette roles to a widget and its relevant children.
+
+	Parameters
+	----------
+	widget : tk.Canvas | tyx.ui.menus.Menu
+		Widget to configure, inspect or associate with the operation.
+	"""
 	colors = palette(widget)
 	if isinstance(widget, tk.Text):
 		if getattr(widget,'theme_surface',None)!='field':widget.configure(**text_options(widget, getattr(widget, 'folded_colors', False)))

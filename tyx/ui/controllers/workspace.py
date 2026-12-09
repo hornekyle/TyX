@@ -33,6 +33,13 @@ class WorkspaceController:
 	"""Coordinate open documents and their independently editable views."""
 
 	def __init__(self, app: Application) -> None:
+		"""Initialize the workspace controller.
+
+		Parameters
+		----------
+		app : Application
+			Application or editor controller that owns the operation.
+		"""
 		from tyx.application.workspace import DocumentWorkspace
 		self.app = app
 		self.model = DocumentWorkspace[DocumentTab]()
@@ -42,6 +49,17 @@ class WorkspaceController:
 		self.dragging_tab=False
 
 	def document_changed(self,tab: DocumentTab,cursor: int=0,*,preserve_cursor_positions: bool=False) -> None:
+		"""Handle changes to the document.
+
+		Parameters
+		----------
+		tab : DocumentTab
+			Document tab affected by the operation.
+		cursor : int, optional
+			Parser position or token cursor used to read source.
+		preserve_cursor_positions : bool, optional
+			Whether to enable preserve cursor positions for this operation.
+		"""
 		owner=tab.owner_doc;document=owner.document;document.inline_commands=self.app.inline_commands
 		fast=True
 		for view in list(owner.views):
@@ -63,6 +81,7 @@ class WorkspaceController:
 		"""Coalesce declaration edits before refreshing dependent preview contexts."""
 		if self.code_preview_timer is not None:self.app.after_cancel(self.code_preview_timer)
 		def refresh_code_previews() -> None:
+			"""Refresh the code previews."""
 			self.code_preview_timer=None
 			if getattr(self.app,'_closing',False):return
 			self.app.refresh_equation_previews()
@@ -109,6 +128,7 @@ class WorkspaceController:
 		return ('* ' if tab.document.dirty or tab.session.archive is not None and tab.session.archive.dirty else '')+tab.session.display_name+(' [disk]' if tab.external_change is not None else '')+'  ×'
 
 	def update_tab_titles(self) -> None:
+		"""Update the tab titles."""
 		self.app.update_tab_bar()
 		for tab in self.app.tabs:
 			name = tab.session.display_name
@@ -123,6 +143,13 @@ class WorkspaceController:
 			self.app.title(label); self.app._window_title = label
 
 	def active_session(self) -> tyx.ui.components.fragments.FragmentSession|DocumentTab:
+		"""Return the active session for the workspace controller.
+
+		Returns
+		-------
+		tyx.ui.components.fragments.FragmentSession | DocumentTab
+			The active session for the workspace controller.
+		"""
 		widget = self.app.command_focus()
 		last = self.app.last_session if any(self.app.last_session is item for item in self.app.sessions()) else self.app.active_view
 		while widget is not None:
@@ -135,6 +162,17 @@ class WorkspaceController:
 		return last
 
 	def activate_tab(self,tab: DocumentTab,view: DocumentTab | None=None,*,refresh_navigation: bool=True) -> None:
+		"""Activate the tab.
+
+		Parameters
+		----------
+		tab : DocumentTab
+			Document tab affected by the operation.
+		view : DocumentTab | None, optional
+			View displaying the document or resource.
+		refresh_navigation : bool, optional
+			Whether to enable refresh navigation for this operation.
+		"""
 		tab=tab.owner_doc
 		view=view or self.app.workspace.show_document(tab)
 		leaf=next((leaf for leaf in self.app.workspace.leaves() if leaf.view is view),None)
@@ -173,6 +211,13 @@ class WorkspaceController:
 
 
 	def select_tab(self,event: tk.Event | None=None) -> None:
+		"""Select the tab.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		selected = self.app.notebook.select()
 		if selected==str(self.app.active_tab.frame):return
 		for tab in self.app.tabs:
@@ -181,6 +226,18 @@ class WorkspaceController:
 				break
 
 	def click_tab_close(self,event: tk.Event) -> str | None:
+		"""Return the click tab close for the workspace controller.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str | None
+			The click tab close for the workspace controller.
+		"""
 		try:
 			index = self.app.notebook.index(f'@{event.x},{event.y}')
 			# The trailing × has its own hit area, independent of tab-title width.
@@ -196,6 +253,18 @@ class WorkspaceController:
 		return None
 
 	def tab_press(self, event: tk.Event) -> str | None:
+		"""Return the tab press for the workspace controller.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str | None
+			The tab press for the workspace controller.
+		"""
 		self.tab_release()
 		if self.click_tab_close(event)=='break':return 'break'
 		try:position=self.app.notebook.index(f'@{event.x},{event.y}')
@@ -204,6 +273,18 @@ class WorkspaceController:
 		return None
 
 	def tab_motion(self, event: tk.Event) -> str | None:
+		"""Return the tab motion for the workspace controller.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+
+		Returns
+		-------
+		str | None
+			The tab motion for the workspace controller.
+		"""
 		tab=self.drag_tab
 		if tab is None or tab not in self.app.tabs:return None
 		if not self.dragging_tab and abs(event.x-self.drag_origin[0])+abs(event.y-self.drag_origin[1])<5:return None
@@ -216,14 +297,35 @@ class WorkspaceController:
 		return 'break'
 
 	def tab_release(self, event: tk.Event | None=None) -> None:
+		"""Finish a tab drag and retain the resulting document order.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		self.drag_tab=None;self.dragging_tab=False
 
 	def middle_close_tab(self,event: tk.Event) -> None:
+		"""Close the tab under a middle-button click.
+
+		Parameters
+		----------
+		event : tk.Event
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		try: index = self.app.notebook.index(f'@{event.x},{event.y}')
 		except tk.TclError: return
 		self.app.activate_tab(self.app.tabs[index]); self.app.close_tab()
 
 	def new(self) -> str:
+		"""Create the workspace controller.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		tab = DocumentTab(self.app)
 		self.model.add(tab.session); tab.attach(self.app.notebook,project=False)
 		self.app.activate_tab(tab,refresh_navigation=False); self.app.document_changed(tab)
@@ -231,6 +333,13 @@ class WorkspaceController:
 		return 'break'
 
 	def close_tab(self) -> str:
+		"""Close the tab.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		if not self.app.confirm_discard():return 'break'
 		return self.discard_tab(self.app.active_tab)
 

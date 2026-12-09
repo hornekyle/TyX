@@ -12,6 +12,15 @@ from tyx.ui.dialogs.readability import ReadingLevelDialog
 
 
 def test_menu_scores_formulas_and_document_state(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify menu scores formulas and document state.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	set_document(app,'The cat sat on the mat. The dog ran home.')
 	document=app.document;before=document.text;dirty=document.dirty
 	dialog=ReadingLevelDialog(app)
@@ -30,6 +39,13 @@ def test_menu_scores_formulas_and_document_state(app: Application,monkeypatch: p
 
 
 def test_empty_document_and_active_tab_scope(app: Application) -> None:
+	"""Verify empty document and active tab scope.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'// Code only\n$ x $\n#let x = 1')
 	dialog=ReadingLevelDialog(app)
 	assert all(dialog.tree.item(key,'values')[0]=='N/A' for key in dialog.tree.get_children())
@@ -41,6 +57,13 @@ def test_empty_document_and_active_tab_scope(app: Application) -> None:
 
 
 def test_pending_component_edit_is_explained(app: Application) -> None:
+	"""Verify pending component edit is explained.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'#figure(caption:[Caption])[Body words.]')
 	app.open_component(app.document.index.figures[0].span)
 	draft=app.draft

@@ -11,6 +11,15 @@ if TYPE_CHECKING:
 
 
 def test_open_does_not_load_theme_packages_or_restyle_app(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify open does not load theme packages or restyle app.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify();app.update();before=app.style.theme_use();layout=[]
 	package='ttk::theme::PreferenceTest'
 	app.tk.call('package','ifneeded',package,'1.0','ttk::style theme create PreferenceTest; ttk::style theme use PreferenceTest; package provide '+package+' 1.0')
@@ -30,10 +39,28 @@ def test_open_does_not_load_theme_packages_or_restyle_app(app: Application,monke
 
 
 def test_font_probes_wait_for_fonts_page_and_preview_initializes_once(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify font probes wait for fonts page and preview initializes once.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify();app.update();probes=[];updates=[]
 	monkeypatch.setattr('tyx.ui.dialogs.preferences.monospaced',lambda root,family:probes.append(family) or True)
 	original=ColorExample.update_colors
 	def update(example: ColorExample, colors: dict[str,str]) -> None:
+		"""Update the preferences open GUI.
+
+		Parameters
+		----------
+		example : ColorExample
+			Test case example supplied to this regression check.
+		colors : dict[str, str]
+			Editor palette mapping display roles to color values.
+		"""
 		updates.append(True);original(example,colors)
 	monkeypatch.setattr(ColorExample,'update_colors',update)
 	dialog=PreferencesDialog(app);app.update()
@@ -47,6 +74,13 @@ def test_font_probes_wait_for_fonts_page_and_preview_initializes_once(app: Appli
 
 
 def test_description_spans_both_archive_control_columns(app: Application) -> None:
+	"""Verify description spans both archive control columns.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.show_panel('archive');app.update()
 	panel=app.dock_host.panels['archive']
 	assert panel.message.master is panel.member_tools
@@ -55,6 +89,13 @@ def test_description_spans_both_archive_control_columns(app: Application) -> Non
 
 
 def test_failed_theme_loader_leaves_current_theme_and_settings_intact(app: Application) -> None:
+	"""Verify failed theme loader leaves current theme and settings intact.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.update();before=app.style.theme_use()
 	package='ttk::theme::BrokenPreferenceTest'
 	app.tk.call('package','ifneeded',package,'1.0','ttk::style theme use clam; error {Theme failed to load}')

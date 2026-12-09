@@ -13,6 +13,22 @@ from tyx.ui.editor.fonts import resolve_family
 
 
 def effective(editor: WritingText,index: Any,option: Any) -> Any:
+	"""Return the effective for the raw fonts GUI.
+
+	Parameters
+	----------
+	editor : WritingText
+		Text editor that owns the source-to-display projection.
+	index : object
+		Index identifying the requested item or source position.
+	option : object
+		Test case option supplied to this regression check.
+
+	Returns
+	-------
+	object
+		The effective for the raw fonts GUI.
+	"""
 	value=editor.cget('font') if option=='font' else editor.cget('foreground')
 	for tag in editor.tag_names(index):
 		candidate=editor.tag_cget(tag,option)
@@ -21,6 +37,13 @@ def effective(editor: WritingText,index: Any,option: Any) -> Any:
 
 
 def test_inline_raw_overrides_definition_term_font_and_color(app: Application) -> None:
+	"""Verify inline raw overrides definition term font and color.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source='/ Term `literal`: Definition\n= Heading `code`\n'
 	set_document(app,source)
 	for word in ('literal','code'):
@@ -34,6 +57,13 @@ def test_inline_raw_overrides_definition_term_font_and_color(app: Application) -
 
 
 def test_block_raw_colors_and_font_preferences_apply_to_existing_nested_fields(app: Application) -> None:
+	"""Verify block raw colors and font settings apply to existing nested fields.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	source='#figure(caption:[/ Term `inline`: Caption])[```typst\n#not-a-command @not-a-reference\n```]'
 	set_document(app,source)
 	block=app.editor.figure_widgets[0]
@@ -64,6 +94,13 @@ def test_block_raw_colors_and_font_preferences_apply_to_existing_nested_fields(a
 
 
 def test_font_defaults_and_new_tabs(app: Application) -> None:
+	"""Verify font defaults and new tabs.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	assert app.active_tab.fonts['heading'].actual()['family']==font.Font(root=app,family=resolve_family(app,'sans')).actual()['family']
 	assert app.active_tab.fonts['text'].actual()['family']==font.Font(root=app,family=resolve_family(app,'serif')).actual()['family']
 	assert app.active_tab.fonts['raw'].metrics('fixed')

@@ -18,6 +18,19 @@ from tyx.ui.dialogs.install import InstallDialog
 
 @pytest.mark.parametrize('answer,expected',[(None,'Text $x$'),(False,'Replaced $x$'),(True,'Text $y$')])
 def test_replace_all_respects_component_edit_in_another_view(app: Application,monkeypatch: pytest.MonkeyPatch,answer: Any,expected: Any) -> None:
+	"""Verify replace all respects component edit in another view.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	answer : object
+		Test case answer supplied to this regression check.
+	expected : object
+		Test case expected supplied to this regression check.
+	"""
 	app.deiconify();set_document(app,'Text $x$')
 	first=app.active_view;app.workspace.split('horizontal');second=app.active_view
 	app.workspace.focus(first);app.show_find();panel=app.find_panel
@@ -38,6 +51,13 @@ def test_replace_all_respects_component_edit_in_another_view(app: Application,mo
 
 
 def test_command_preferences_protect_secondary_view_draft(app: Application) -> None:
+	"""Verify command preferences protect secondary view draft.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();set_document(app,'Text $x$')
 	first=app.active_view;app.workspace.split('horizontal');second=app.active_view
 	second.open_component(app.document.index.equations[0]);draft=second.draft
@@ -52,6 +72,19 @@ def test_command_preferences_protect_secondary_view_draft(app: Application) -> N
 
 @pytest.mark.parametrize('directory',[False,True])
 def test_bad_file_dialog_paths_leave_dialog_usable(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch,directory: str | Path) -> None:
+	"""Verify bad file dialog paths leave dialog usable.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	directory : str | Path
+		Directory used to resolve or store the operation files.
+	"""
 	dialog=FileDialog(app,initialdir=tmp_path,directory=directory,save=not directory)
 	try:
 		wait_for(app,lambda:not dialog.busy)
@@ -74,6 +107,15 @@ def test_bad_file_dialog_paths_leave_dialog_usable(app: Application,tmp_path: Pa
 
 
 def test_unrepresentable_file_dates_do_not_break_listing(app: Application,tmp_path: Path) -> None:
+	"""Verify unrepresentable file dates do not break listing.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	dialog=FileDialog(app,initialdir=tmp_path)
 	try:
 		wait_for(app,lambda:not dialog.busy)
@@ -84,6 +126,17 @@ def test_unrepresentable_file_dates_do_not_break_listing(app: Application,tmp_pa
 
 
 def test_new_navigation_cancels_queued_directory_scan(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify new navigation cancels queued directory scan.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	dialog=FileDialog(app,initialdir=tmp_path)
 	try:
 		wait_for(app,lambda:not dialog.busy)
@@ -97,6 +150,17 @@ def test_new_navigation_cancels_queued_directory_scan(app: Application,tmp_path:
 
 
 def test_open_save_resolution_errors_preserve_document(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify open save resolution errors preserve document.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	set_document(app,'Unsaved work');document=app.document
 	errors=[];monkeypatch.setattr(app_module.messagebox,'showerror',lambda *args,**kwargs:errors.append(args))
 	with monkeypatch.context() as patch:
@@ -108,6 +172,15 @@ def test_open_save_resolution_errors_preserve_document(app: Application,tmp_path
 
 
 def test_install_browse_handles_unknown_home(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify install browse handles unknown home.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	dialog=InstallDialog(app)
 	try:
 		dialog.python_executable.set('~missinguser/python')

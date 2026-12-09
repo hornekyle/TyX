@@ -18,6 +18,13 @@ from tyx.ui.splash.process import SplashProcess
 
 
 def test_logo_progress_and_animation_keep_canvas_items_stable(app: Application) -> None:
+	"""Verify logo progress and animation keep canvas items stable.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	window=tk.Toplevel(app);window.withdraw()
 	screen=SplashScreen(window)
 	assert screen.logo is not None
@@ -35,6 +42,13 @@ def test_logo_progress_and_animation_keep_canvas_items_stable(app: Application) 
 
 
 def test_real_splash_process_stays_alive_and_closes_on_parent_eof(app: Application) -> None:
+	"""Verify real splash process stays alive and closes on parent eof.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	with SplashProcess() as screen:
 		assert screen.process is not None
 		screen.progress(45,'Preparing the workspace…')
@@ -45,6 +59,13 @@ def test_real_splash_process_stays_alive_and_closes_on_parent_eof(app: Applicati
 
 
 def test_splash_never_repositions_after_it_is_shown(app: Application) -> None:
+	"""Verify splash never repositions after it is shown.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	window=tk.Toplevel(app);window.withdraw();window.overrideredirect(True)
 	screen=SplashScreen(window)
 	window.deiconify();app.update()
@@ -62,6 +83,15 @@ def test_splash_never_repositions_after_it_is_shown(app: Application) -> None:
 
 
 def test_scaled_splash_fits_its_chosen_monitor_without_moving(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify scaled splash fits its chosen monitor without moving.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui.splash import position as startup_position
 	area=(-1920,0,1280,720)
 	monkeypatch.setattr(startup_position,'startup_area',lambda root:area)
@@ -83,11 +113,36 @@ def test_scaled_splash_fits_its_chosen_monitor_without_moving(app: Application,m
 
 
 def test_application_uses_the_preselected_center_from_its_first_map(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify application uses the preselected center from its first map.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	from tyx.ui.app import Application
 	monkeypatch.setenv('TYX_CONFIG_DIR',str(tmp_path/'settings'))
 	class Screen:
-		def placement(self) -> Any:return (100,80,1400,1000)
-		def progress(self,*args: Any) -> None:pass
+		def placement(self) -> Any:
+			"""Return the placement for the screen.
+
+			Returns
+			-------
+			object
+				The placement for the screen.
+			"""
+			return (100,80,1400,1000)
+		def progress(self,*args: Any) -> None:
+			"""Progress the screen.
+
+			Parameters
+			----------
+			*args : tuple, optional
+				Additional positional values supplied by the caller.
+			"""
+			pass
 	root=Application(_startup_splash=Screen())
 	try:
 		root.update()
@@ -99,6 +154,17 @@ def test_application_uses_the_preselected_center_from_its_first_map(tmp_path: Pa
 
 
 def test_real_splash_stays_fixed_while_the_editor_initializes(app: Application,tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify real splash stays fixed while the editor initializes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	import json
 	from tyx.ui.splash import process as splash
 	from tyx.ui.app import Application
@@ -133,6 +199,13 @@ main()
 			assert abs(root.winfo_rootx()+root.winfo_width()/2-(left+width/2))<=1
 			assert abs(root.winfo_rooty()+root.winfo_height()/2-(top+height/2))<=1
 			def samples_ready() -> Any:
+				"""Return the samples ready for the splash GUI.
+
+				Returns
+				-------
+				object
+					The samples ready for the splash GUI.
+				"""
 				try:return len(json.loads(log.read_text()))>=4
 				except (OSError,ValueError):return False
 			wait_for(app,samples_ready)

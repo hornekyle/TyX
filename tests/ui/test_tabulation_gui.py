@@ -15,6 +15,20 @@ from tyx.ui.editor.tabulation import tab_metrics
 
 
 def pixels(widget: tk.Widget,display_font: Any | None=None) -> Any:
+	"""Return the pixels for the tabulation GUI.
+
+	Parameters
+	----------
+	widget : tk.Widget
+		Widget to configure, inspect or associate with the operation.
+	display_font : object | None, optional
+		Test case display font supplied to this regression check.
+
+	Returns
+	-------
+	object
+		The pixels for the tabulation GUI.
+	"""
 	f=font.Font(root=widget,font=display_font or widget.cget('font'))
 	size=f.actual('size')
 	em=-size if size<0 else widget.winfo_fpixels(f'{size}p')
@@ -22,6 +36,13 @@ def pixels(widget: tk.Widget,display_font: Any | None=None) -> Any:
 
 
 def assert_stop(widget: tk.Widget) -> None:
+	"""Return the assert stop for the tabulation GUI.
+
+	Parameters
+	----------
+	widget : tk.Widget
+		Widget to configure, inspect or associate with the operation.
+	"""
 	actual=widget.tk.splitlist(widget.cget('tabs'))
 	assert float(str(actual[0]))==pixels(widget)
 	assert str(widget.cget('tabstyle'))=='wordprocessor'
@@ -33,6 +54,15 @@ def assert_stop(widget: tk.Widget) -> None:
 
 @pytest.mark.parametrize('width',[1,2,2.5,8])
 def test_tabs_follow_em_not_space_width(app: Application,width: int) -> None:
+	"""Verify tabs follow em not space width.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	width : int
+		Available or requested horizontal extent.
+	"""
 	app.deiconify()
 	dialog=app.show_preferences();dialog.tab_width.set(str(width));assert dialog.apply(True)
 	set_document(app,'\tBody\n')
@@ -49,6 +79,13 @@ def test_tabs_follow_em_not_space_width(app: Application,width: int) -> None:
 
 
 def test_wrapped_lists_and_definition_margins_use_configured_width(app: Application) -> None:
+	"""Verify wrapped lists and definition margins use configured width.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	dialog=app.show_preferences();dialog.tab_width.set('6');assert dialog.apply(True)
 	source='\t- '+('long words '*45)+'\n\t/ Term: '+('definition '*40)+'\n'
@@ -59,6 +96,13 @@ def test_wrapped_lists_and_definition_margins_use_configured_width(app: Applicat
 
 
 def test_existing_nested_fields_raw_and_commands_update_with_zoom(app: Application) -> None:
+	"""Verify existing nested fields raw and commands update with zoom.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.spell_enabled.set(False)
 	source='#figure(caption:[\tCaption])[\n\t```text\n\tRaw\n\t```\n#ref(<fig>)\n] <fig>\n'
 	set_document(app,source);block=app.editor.figure_widgets[0]
@@ -83,6 +127,13 @@ def test_existing_nested_fields_raw_and_commands_update_with_zoom(app: Applicati
 
 
 def test_inserted_table_uses_one_tab_unit(app: Application) -> None:
+	"""Verify inserted table uses one tab unit.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.preferences.save(tab_width=8)
 	app.apply_editor_indentation()
 	menu=app.menu_widget
@@ -94,6 +145,17 @@ def test_inserted_table_uses_one_tab_unit(app: Application) -> None:
 @pytest.mark.parametrize('identifier',['-', '+', '123.', '/ A much longer definition term:'])
 @pytest.mark.parametrize('prefix',['', '  ', '\t'])
 def test_list_separator_and_real_wrapped_line_positions(app: Application,identifier: str,prefix: str) -> None:
+	"""Verify list separator and real wrapped line positions.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	identifier : str
+		Test case identifier supplied to this regression check.
+	prefix : str
+		Leading content or identifier prefix retained by the operation.
+	"""
 	app.deiconify()
 	app.geometry('1100x900')
 	app.preferences.save(tab_width=2.5)
@@ -135,6 +197,13 @@ def test_list_separator_and_real_wrapped_line_positions(app: Application,identif
 
 
 def test_list_spacing_survives_plain_edits_structural_edits_and_zoom(app: Application) -> None:
+	"""Verify list spacing survives plain edits structural edits and zoom.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	source='Opening prose\n- Body words\n/ Term: Definition\n'
 	set_document(app,source)
@@ -153,6 +222,15 @@ def test_list_spacing_survives_plain_edits_structural_edits_and_zoom(app: Applic
 
 @pytest.mark.parametrize('identifier',['-', '+', '/ Term:'])
 def test_continuation_lines_and_extra_separator_spaces(app: Application,identifier: str) -> None:
+	"""Verify continuation lines and extra separator spaces.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	identifier : str
+		Test case identifier supplied to this regression check.
+	"""
 	app.deiconify()
 	source='  '+identifier+'  Body 😀\n    Continued text\n'
 	set_document(app,source)
@@ -174,6 +252,13 @@ def test_continuation_lines_and_extra_separator_spaces(app: Application,identifi
 
 
 def test_existing_separator_tabs_keep_source_and_exact_stop(app: Application) -> None:
+	"""Verify existing separator tabs keep source and exact stop.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	source='-\tBody\n/ Term:\tDefinition\n'
 	set_document(app,source)

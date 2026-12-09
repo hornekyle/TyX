@@ -14,6 +14,13 @@ if TYPE_CHECKING:
 
 
 def test_bands_share_row_and_tabs_expand_with_window(app: Application) -> None:
+	"""Verify bands share row and tabs expand with window.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.new();app.update()
 	dock=app.toolbar_dock
 	dock.move('tabs','top',0,1);app.update()
@@ -33,6 +40,13 @@ def test_bands_share_row_and_tabs_expand_with_window(app: Application) -> None:
 
 
 def test_drag_grip_float_redock_lock_and_visibility(app: Application) -> None:
+	"""Verify drag grip float redock lock and visibility.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.new();app.update();dock=app.toolbar_dock;band=dock.bands['tabs']
 	before=app.notebook.tabs()
 	x=app.winfo_rootx()+app.winfo_width()+30;y=app.winfo_rooty()+200
@@ -55,6 +69,13 @@ def test_drag_grip_float_redock_lock_and_visibility(app: Application) -> None:
 
 
 def test_saved_locations_restore_and_menu_lock(app: Application) -> None:
+	"""Verify saved locations restore and menu lock.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.update();dock=app.toolbar_dock
 	dock.move('main','bottom',1);dock.move('tabs','top',0)
 	index=next(i for i,item in enumerate(app.view_menu.items) if item['label']=='Lock toolbar location')
@@ -70,6 +91,13 @@ def test_saved_locations_restore_and_menu_lock(app: Application) -> None:
 
 
 def test_panels_help_does_not_share_a_control_row(app: Application) -> None:
+	"""Verify panels help does not share a control row.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=PreferencesDialog(app);app.update()
 	frame=dialog.pages['Panels']
 	combos=[child for child in frame.winfo_children() if isinstance(child,ttk.Combobox)]
@@ -79,6 +107,13 @@ def test_panels_help_does_not_share_a_control_row(app: Application) -> None:
 
 
 def test_reading_report_has_markdown_tags(app: Application) -> None:
+	"""Verify reading report has markdown tags.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=ReadingLevelDialog(app)
 	assert dialog.explanation.tag_ranges('h2')
 	assert dialog.explanation.tag_ranges('code')
@@ -89,6 +124,15 @@ def test_reading_report_has_markdown_tags(app: Application) -> None:
 
 
 def test_menu_switching_reuses_fonts_and_does_not_flush_idle_work(app: Application,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify menu switching reuses fonts and does not flush idle work.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	app.deiconify();app.update();bar=app.menu_widget
 	bar.open(0);surface=bar.controller.windows[0];face=surface.face;small=surface.small
 	idle=[]
@@ -100,6 +144,13 @@ def test_menu_switching_reuses_fonts_and_does_not_flush_idle_work(app: Applicati
 
 
 def test_restart_restores_floating_and_docked_bands(app: Application) -> None:
+	"""Verify restart restores floating and docked bands.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	from tyx.ui.app import Application
 	dock=app.toolbar_dock
 	dock.move('main','floating',x=100,y=100)

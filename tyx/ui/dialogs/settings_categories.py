@@ -11,6 +11,17 @@ from tyx.ui.icons import IconButton
 
 class SettingsCategories(ModalDialog):
 	def __init__(self, parent: tk.Misc, categories: Iterable[str], *, importing: bool=False) -> None:
+		"""Initialize the settings categories.
+
+		Parameters
+		----------
+		parent : tk.Misc
+			Parent widget or controller that owns the created resource.
+		categories : Iterable[str]
+			Categories selected for export, import or display.
+		importing : bool, optional
+			Whether the dialog is selecting categories for an import.
+		"""
 		super().__init__(parent,'Import settings categories' if importing else 'Export settings categories')
 		self.result: tuple[str,...] | None=None
 		self.variables={name:tk.BooleanVar(self,value=True) for name in categories}
@@ -31,22 +42,43 @@ class SettingsCategories(ModalDialog):
 		self.initial_focus=self.confirm
 
 	def toggle_all(self) -> None:
+		"""Select or clear every settings-category checkbox."""
 		for variable in self.variables.values():variable.set(self.all_selected.get())
 		self.changed()
 
 	def changed(self) -> None:
+		"""Update Select all and confirmation state from the category checks."""
 		selected=[variable.get() for variable in self.variables.values()]
 		self.all_selected.set(all(selected))
 		self.confirm.state(['!disabled'] if any(selected) else ['disabled'])
 
 	def accept(self) -> None:
+		"""Confirm the current settings categories selection."""
 		if self.focus_get() is self.cancel_button:self.cancel();return
 		selected=tuple(name for name,variable in self.variables.items() if variable.get())
 		if selected:self.result=selected;self.finish()
 
 	def destroy(self) -> None:
+		"""Destroy the settings categories and release its resources."""
 		super().destroy();self.variables.clear();self.all_selected=None
 
 
 def choose_categories(parent: tk.Misc, categories: Iterable[str], *, importing: bool=False) -> tuple[str,...] | None:
+	"""Choose the categories.
+
+	Parameters
+	----------
+	parent : tk.Misc
+		Parent widget or controller that owns the created resource.
+	categories : Iterable[str]
+		Categories selected for export, import or display.
+	importing : bool, optional
+		Whether the dialog is selecting categories for an import.
+
+	Returns
+	-------
+	tuple[str, ...] | None
+		Collected values in the order and structure defined by this
+		operation.
+	"""
 	dialog=SettingsCategories(parent,categories,importing=importing);dialog.show();return dialog.result

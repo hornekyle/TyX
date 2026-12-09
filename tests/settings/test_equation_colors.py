@@ -8,6 +8,13 @@ from tyx.settings.migrations import migrate_settings
 
 
 def test_old_background_and_border_are_carried_forward(tmp_path: Path) -> None:
+	"""Verify old background and border are carried forward.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'prefs.json';path.write_text(json.dumps({'editor_colors':{'equation_background':'#aabbcc','border':'#123456'}}))
 	prefs=Preferences(path)
 	assert prefs.editor_colors['equation_background']==prefs.editor_colors['display_equation_background']=='#aabbcc'
@@ -18,6 +25,7 @@ def test_old_background_and_border_are_carried_forward(tmp_path: Path) -> None:
 
 
 def test_migration_preserves_explicit_distinct_colors_and_is_idempotent() -> None:
+	"""Verify migration preserves explicit distinct colors and is idempotent."""
 	values={'editor_colors':{'equation_background':'#aabbcc','display_equation_background':'#ddeeff','inline_equation_border':'#112233','display_equation_border':'#445566'}}
 	migrated=migrate_settings(values)
 	assert migrated['editor_colors']['display_equation_background']=='#ddeeff'

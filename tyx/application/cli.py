@@ -6,6 +6,7 @@ from pathlib import Path
 
 
 def main() -> None:
+	"""Parse command-line options and dispatch conversion or GUI startup."""
 	parser = argparse.ArgumentParser(prog="tyx", description="TyX: a Tkinter writing editor for ordinary Typst documents.")
 	parser.add_argument("document", nargs="*", help="Typst/Markdown document or .typz project to edit, PDF/image to view, or LyX document to import")
 	parser.add_argument('--import',dest='import_lyx',type=Path,metavar='FILE',help='Convert a LyX document to Typst without the GUI; requires --output')

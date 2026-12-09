@@ -14,6 +14,28 @@ from tyx.ui.editor.tabulation import tab_metrics, DEFAULT_TAB_WIDTH
 
 
 def indented_edits(source: str,start: int,end: int,outdent: bool=False,tab_width: float=DEFAULT_TAB_WIDTH,space_width: float=0.5) -> tuple[list[tuple[int, int, str]], int, int]:
+	"""Return the indented edits for the indentation.
+
+	Parameters
+	----------
+	source : str
+		Source text or source resource consumed by the operation.
+	start : int
+		Inclusive start of the affected range.
+	end : int
+		Exclusive end of the affected range.
+	outdent : bool, optional
+		Whether to enable outdent for this operation.
+	tab_width : float, optional
+		Tab width used by this operation.
+	space_width : float, optional
+		Space width used by this operation.
+
+	Returns
+	-------
+	tuple[list[tuple[int, int, str]], int, int]
+		The indented edits for the indentation.
+	"""
 	first=source.rfind('\n',0,start)+1
 	last=end
 	if end>start and source[end-1:end]=='\n':last=end-1
@@ -33,6 +55,20 @@ def indented_edits(source: str,start: int,end: int,outdent: bool=False,tab_width
 
 
 def indent_widget(widget: tkinter.Text,outdent: bool=False) -> str:
+	"""Return the indent widget for the indentation.
+
+	Parameters
+	----------
+	widget : tkinter.Text
+		Widget to configure, inspect or associate with the operation.
+	outdent : bool, optional
+		Whether to enable outdent for this operation.
+
+	Returns
+	-------
+	str
+		The indent widget for the indentation.
+	"""
 	from tyx.ui.editor.text import WritingText
 	if str(widget.cget('state'))=='disabled':return 'break'
 	selection=widget.tag_ranges('sel')

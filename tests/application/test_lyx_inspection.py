@@ -9,10 +9,29 @@ from tests.core.test_lyx import native
 
 
 def invoke(*arguments: str) -> subprocess.CompletedProcess[str]:
+	"""Invoke the LyX inspection.
+
+	Parameters
+	----------
+	*arguments : tuple, optional
+		Additional positional values supplied by the caller.
+
+	Returns
+	-------
+	subprocess.CompletedProcess[str]
+		Fixture or simulated result consumed by the test.
+	"""
 	return subprocess.run([sys.executable,'-m','tyx',*arguments],capture_output=True,text=True,timeout=20)
 
 
 def test_cli_json_tree_and_read_only_loading(tmp_path: Path) -> None:
+	"""Verify CLI JSON tree and read only loading.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'input.lyx'
 	source=native('\\begin_layout Standard\n\\begin_inset Graphics\nfilename missing.png\n\\end_inset\n\\end_layout\n')
 	path.write_bytes(source);before=path.stat().st_mtime_ns
@@ -30,6 +49,13 @@ def test_cli_json_tree_and_read_only_loading(tmp_path: Path) -> None:
 
 
 def test_inspector_does_not_import_gui_renderer_or_evaluate_preamble(tmp_path: Path) -> None:
+	"""Verify inspector does not import GUI renderer or evaluate preamble.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'input.lyx'
 	path.write_bytes(native(header='\\begin_preamble\n\\input{missing.tex}\n\\end_preamble\n'))
 	code='''import sys
@@ -44,6 +70,13 @@ assert not any(name=='tkinter' or name=='typst' or name.startswith(('tkinter.','
 
 
 def test_cli_failure_status_and_machine_readable_invalid_bytes(tmp_path: Path) -> None:
+	"""Verify CLI failure status and machine readable invalid bytes.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'broken.lyx';path.write_bytes(b'\\lyxformat 620\n\xff')
 	result=invoke('--inspect-lyx',str(path),'--json','--tree')
 	assert result.returncode==1
@@ -58,4 +91,11 @@ def test_cli_failure_status_and_machine_readable_invalid_bytes(tmp_path: Path) -
 	['--inspect-lyx','input.lyx','--repair-window-buttons'],
 ])
 def test_cli_rejects_ambiguous_actions(arguments: list[str]) -> None:
+	"""Verify CLI rejects ambiguous actions.
+
+	Parameters
+	----------
+	arguments : list[str]
+		Arguments supplied to the command or component.
+	"""
 	assert invoke(*arguments).returncode==2

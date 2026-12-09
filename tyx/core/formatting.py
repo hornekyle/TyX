@@ -21,6 +21,17 @@ def compose_runs(index: Index) -> Iterator[tuple[int, int, str]]:
 	"""
 	events=defaultdict(list)
 	def add(start: int,end: int,kind: str) -> None:
+		"""Add the compose runs.
+
+		Parameters
+		----------
+		start : int
+			Inclusive start of the affected range.
+		end : int
+			Exclusive end of the affected range.
+		kind : str
+			Category identifying the source construct or requested operation.
+		"""
 		if start<end:events[start].append((kind,1));events[end].append((kind,-1))
 	for span in index.formatting:add(span.start,span.end,span.kind)
 	if not events:return
@@ -40,6 +51,19 @@ def compose_runs(index: Index) -> Iterator[tuple[int, int, str]]:
 
 
 def styled_runs(index: Index) -> Iterator[tuple[int,int,str]]:
+	"""Resolve overlapping formatting spans into nonoverlapping styled runs.
+
+	Parameters
+	----------
+	index : Index
+		Index identifying the requested item or source position.
+
+	Returns
+	-------
+	Iterator[tuple[int, int, str]]
+		Source ranges and values describing the matching or formatted
+		content.
+	"""
 	cache=index._styled_runs
 	if cache is None or cache[0] is not index.source:
 		cache=index._styled_runs=(index.source,tuple(compose_runs(index)))

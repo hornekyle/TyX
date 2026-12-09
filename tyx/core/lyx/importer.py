@@ -48,23 +48,73 @@ class LyXImport:
 
 
 def _escape(text: str) -> str:
+	"""Escape LyX prose characters that would introduce Typst markup.
+
+	Parameters
+	----------
+	text : str
+		Text to inspect, display or transform.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	return re.sub(r'([\\#*$\[\]<>_`@=+\-/])',r'\\\1',text)
 
 
 def _comment(label: str, source: str) -> str:
 	# Ordinary block comments preserve inline paragraph flow. Arbitrary source
 	# containing comment delimiters uses line comments to retain it safely.
+	"""Preserve unsupported LyX content as Typst comments.
+
+	Parameters
+	----------
+	label : str
+		Label identifying the item or reference target.
+	source : str
+		LyX or LaTeX source being parsed or translated.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	if '/*' in source or '*/' in source:
 		return '\n// LyX '+label+'\n'+''.join('// '+line+'\n' for line in source.splitlines())
 	return '/* LyX '+label+'\n'+source+'\n*/'
 
 
 def _name(value: str) -> str:
+	"""Normalize a LyX environment name for a Typst command.
+
+	Parameters
+	----------
+	value : str
+		Value to validate, assign or convert.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	name=re.sub(r'[^\w-]+','-',value.strip(),flags=re.UNICODE).strip('-') or 'environment'
 	return name if not name[0].isdigit() else 'environment-'+name
 
 
 def _properties(node: Node) -> dict[str,str]:
+	"""Collect the key-value settings declared by a LyX inset.
+
+	Parameters
+	----------
+	node : Node
+		Parsed syntax node to inspect or translate.
+
+	Returns
+	-------
+	dict[str, str]
+		Mapping containing the requested or normalized values.
+	"""
 	properties: dict[str,str]={}
 	for child in node.children:
 		if child.kind!='payload':continue
@@ -80,6 +130,18 @@ def _properties(node: Node) -> dict[str,str]:
 
 
 def _latex_source(node: Node) -> str:
+	"""Recover the literal LaTeX source stored in a LyX inset.
+
+	Parameters
+	----------
+	node : Node
+		Parsed syntax node to inspect or translate.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	paragraphs=[]
 	for layout in node.children:
 		if layout.kind=='layout':
@@ -88,6 +150,18 @@ def _latex_source(node: Node) -> str:
 
 
 def _latex_front_matter(source: str) -> bool:
+	"""Recognize LaTeX metadata that should not become document content.
+
+	Parameters
+	----------
+	source : str
+		LyX or LaTeX source being parsed or translated.
+
+	Returns
+	-------
+	bool
+		Whether the requested operation or condition succeeded.
+	"""
 	position=0;found=False
 	while position<len(source):
 		match=re.match(r'\\([A-Za-z]+)\*?\s*',source[position:])
@@ -115,6 +189,19 @@ def _latex_front_matter(source: str) -> bool:
 
 
 def _semantic_command(node: Node) -> tuple[str,str] | None:
+	"""Recognize content-bearing commands in an inset declaration.
+
+	Parameters
+	----------
+	node : Node
+		Parsed syntax node to inspect or translate.
+
+	Returns
+	-------
+	tuple[str, str] | None
+		Collected values in the order and structure defined by this
+		operation.
+	"""
 	if node.kind!='inset':return None
 	if node.name=='CommandInset':
 		properties=_properties(node);command=properties.get('LatexCommand',node.value)
@@ -127,6 +214,22 @@ def _semantic_command(node: Node) -> tuple[str,str] | None:
 
 
 def _discard_inset_setting(kind: str, key: str, value: str) -> bool:
+	"""Identify inset settings that affect presentation rather than content.
+
+	Parameters
+	----------
+	kind : str
+		Category identifying the source construct or requested operation.
+	key : str
+		Key identifying the requested item or cached result.
+	value : str
+		Value to validate, assign or convert.
+
+	Returns
+	-------
+	bool
+		Whether the requested operation or condition succeeded.
+	"""
 	if key=='status' or key in INSET_DISPLAY_SETTINGS.get(kind,frozenset()):return True
 	defaults=INSET_DEFAULT_SETTINGS.get(kind,{})
 	return value.strip('"') in defaults.get(key,frozenset())
@@ -135,6 +238,20 @@ def _discard_inset_setting(kind: str, key: str, value: str) -> bool:
 def _comment_source(document: LyXDocument, node: Node) -> str:
 	# Only inspect metadata children of insets. Identical words in paragraph
 	# text, raw TeX and opaque math remain content, never settings.
+	"""Preserve source lines as valid Typst line comments.
+
+	Parameters
+	----------
+	document : LyXDocument
+		Source document or shared document model.
+	node : Node
+		Parsed syntax node to inspect or translate.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	removed: list[tuple[int,int]]=[]
 	pending=[node]
 	while pending:
@@ -154,6 +271,18 @@ def _comment_source(document: LyXDocument, node: Node) -> str:
 
 
 def _table_notes(node: Node) -> str:
+	"""Collect table settings that need an explanatory import comment.
+
+	Parameters
+	----------
+	node : Node
+		Parsed syntax node to inspect or translate.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	notes: list[str]=[]
 	pending=[node]
 	while pending:
@@ -178,10 +307,35 @@ def _table_notes(node: Node) -> str:
 
 
 def _content_block(content: str) -> str:
+	"""Wrap converted inset content in a Typst content block.
+
+	Parameters
+	----------
+	content : str
+		Content to insert, serialize or display.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	return '[\n'+content+'\n]' if '\n' in content else '['+content+']'
 
 
 def _definition_parts(body: str) -> tuple[str,str]:
+	"""Split a definition item into its term and explanatory body.
+
+	Parameters
+	----------
+	body : str
+		Body content or syntax node being processed.
+
+	Returns
+	-------
+	tuple[str, str]
+		Collected values in the order and structure defined by this
+		operation.
+	"""
 	position=0;markers: list[str]=[]
 	while position<len(body):
 		character=body[position]
@@ -201,6 +355,13 @@ def _definition_parts(body: str) -> tuple[str,str]:
 
 class _Converter:
 	def __init__(self, document: LyXDocument) -> None:
+		"""Initialize the converter.
+
+		Parameters
+		----------
+		document : LyXDocument
+			Source document or shared document model.
+		"""
 		self.document=document
 		self.body=next(node for node in document.root.walk() if node.kind=='block' and node.name=='body')
 		self.nodes: list[Node]=[]
@@ -223,6 +384,7 @@ class _Converter:
 		self.prepare_math()
 
 	def prepare_floats(self) -> None:
+		"""Index float labels and contents before emitting converted figures."""
 		following_labels: dict[int,int]={}
 		for paragraph in self.nodes:
 			if paragraph.kind!='layout':continue
@@ -252,6 +414,20 @@ class _Converter:
 			pending.extend((child,owner) for child in reversed(node.children))
 
 	def float_label(self, node: Node, owner: int) -> bool:
+		"""Find the label associated with a LyX floating environment.
+
+		Parameters
+		----------
+		node : Node
+			Parsed syntax node to inspect or translate.
+		owner : int
+			Object whose resource use is registered or being updated.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		command=_semantic_command(node)
 		if command is None or command[0]!='label':return False
 		if id(node) in self.extracted_float_parts:return True
@@ -264,6 +440,18 @@ class _Converter:
 		return True
 
 	def floating_figure(self, node: Node) -> str:
+		"""Convert a LyX float into the standard Typst figure structure.
+
+		Parameters
+		----------
+		node : Node
+			Parsed syntax node to inspect or translate.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		captions=self.float_captions[id(node)]
 		caption='\n\n'.join(self.rendered[id(item)] for item in captions)
 		if len(captions)>1:self.findings.append(Diagnostic('info','float-captions',node.line,'Multiple captions combined in the figure caption field.'))
@@ -278,6 +466,7 @@ class _Converter:
 		return result
 
 	def prepare_math(self) -> None:
+		"""Collect math context needed while translating document formulas."""
 		context: dict[str,MathMacro]={}
 		pending: list[tuple[Node | None,dict[str,MathMacro] | None]]=[(self.body,None)]
 		while pending:
@@ -313,10 +502,38 @@ class _Converter:
 			else:self.math_results[id(node)]=_comment('untranslated math',self.document.raw(node))
 
 	def deferred(self, node: Node, reason: str) -> str:
+		"""Emit content that must follow its enclosing converted structure.
+
+		Parameters
+		----------
+		node : Node
+			Parsed syntax node to inspect or translate.
+		reason : str
+			Reason used by this operation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		self.findings.append(Diagnostic('info','deferred-import',node.line,reason))
 		return _comment(reason,_comment_source(self.document,node))
 
 	def text(self, node: Node, value: str) -> str:
+		"""Convert a LyX text fragment into native Typst markup.
+
+		Parameters
+		----------
+		node : Node
+			Parsed syntax node to inspect or translate.
+		value : str
+			Value to validate, assign or convert.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		parts: list[str]=[];position=0
 		for match in INLINE_NATIVE.finditer(value):
 			parts.append(_escape(value[position:match.start()]))
@@ -330,6 +547,18 @@ class _Converter:
 		return ''.join(parts)
 
 	def latex_image(self, node: Node) -> str | None:
+		"""Translate a LaTeX image command into a Typst image call.
+
+		Parameters
+		----------
+		node : Node
+			Parsed syntax node to inspect or translate.
+
+		Returns
+		-------
+		str | None
+			Result of the operation, or None when no value is available.
+		"""
 		latex=_latex_source(node)
 		match=re.fullmatch(r'\\includegraphics\*?(?:\[([^\]]*)\])?\{([^{}]+)\}',latex)
 		if match is None:return None
@@ -349,6 +578,18 @@ class _Converter:
 		return result
 
 	def sequence(self, node: Node) -> str:
+		"""Convert a sequence of LyX nodes while preserving their order.
+
+		Parameters
+		----------
+		node : Node
+			Parsed syntax node to inspect or translate.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		parts: list[str]=[]
 		previous_list=False
 		for child in node.children:
@@ -365,10 +606,23 @@ class _Converter:
 		return ''.join(parts)
 
 	def inline(self, node: Node) -> str:
+		"""Convert inline LyX content and its nested insets.
+
+		Parameters
+		----------
+		node : Node
+			Parsed syntax node to inspect or translate.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		bold=italic=False
 		chunks: list[str]=[]
 		buffer: list[str]=[]
 		def flush() -> None:
+			"""Emit the buffered inline content in source order."""
 			value=''.join(buffer);buffer.clear()
 			match=re.fullmatch(r'(\s*)(.*?)(\s*)',value,flags=re.DOTALL)
 			if match is None or not match[2]:chunks.append(value);return
@@ -392,9 +646,39 @@ class _Converter:
 		return ''.join(chunks).strip()
 
 	def structured_inset(self, node: Node) -> bool:
+		"""Convert a content-bearing inset with nested arguments or body.
+
+		Parameters
+		----------
+		node : Node
+			Parsed syntax node to inspect or translate.
+
+		Returns
+		-------
+		bool
+			Whether the requested operation or condition succeeded.
+		"""
 		return node.kind=='inset' and any(child.kind in ('layout','inset','block') for child in node.children)
 
 	def custom(self, node: Node, name: str, body: str, *, arguments: tuple[str,...] | None=None) -> str:
+		"""Preserve a custom environment as a generic Typst command.
+
+		Parameters
+		----------
+		node : Node
+			Parsed syntax node to inspect or translate.
+		name : str
+			Name of the requested item, field or resource.
+		body : str
+			Body content or syntax node being processed.
+		arguments : tuple[str, ...] | None, optional
+			Arguments supplied to the command or component.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		argument_nodes=list(node.children)
 		if node.kind=='inset':
 			argument_nodes=[item for child in node.children for item in (child.children if child.kind=='layout' and child.name.lower() in ('plain layout','standard') else (child,))]
@@ -404,6 +688,18 @@ class _Converter:
 		return '#'+identifier+'('+', '.join('['+argument+'\n]' for argument in arguments)+')[\n'+body+'\n]'
 
 	def layout(self, node: Node) -> str:
+		"""Convert one LyX paragraph layout into its Typst representation.
+
+		Parameters
+		----------
+		node : Node
+			Parsed syntax node to inspect or translate.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		name=node.name.lower()
 		if name.rstrip('*') in FRONT_MATTER:return ''
 		body=self.inline(node)
@@ -424,6 +720,18 @@ class _Converter:
 		return self.custom(node,node.name,body)
 
 	def inset(self, node: Node) -> str:
+		"""Dispatch a LyX inset to its content-specific conversion.
+
+		Parameters
+		----------
+		node : Node
+			Parsed syntax node to inspect or translate.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		name=node.name
 		semantic=_semantic_command(node)
 		if semantic is not None:
@@ -512,6 +820,18 @@ class _Converter:
 		return self.deferred(node,'unsupported inset '+name)
 
 	def table(self, node: Node) -> str:
+		"""Convert LyX table cells into header, alignment and content tuples.
+
+		Parameters
+		----------
+		node : Node
+			Parsed syntax node to inspect or translate.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		rows=[[cell for cell in row.children if cell.kind=='table' and cell.name=='cell'] for row in node.children if row.kind=='table' and row.name=='row']
 		if not rows:return self.deferred(node,'table without rows')
 		match=re.search(r'\bcolumns="(\d+)"',node.value)
@@ -537,6 +857,18 @@ class _Converter:
 		return result
 
 	def convert(self, node: Node) -> str:
+		"""Convert the parsed LyX document into Typst source and diagnostics.
+
+		Parameters
+		----------
+		node : Node
+			Parsed syntax node to inspect or translate.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		if id(node) in self.literal_descendants:
 			return _escape(literal_body(self.document,node)) if node.kind=='inset' and node.name=='Argument' else ''
 		if node.kind=='text':return self.text(node,node.value)

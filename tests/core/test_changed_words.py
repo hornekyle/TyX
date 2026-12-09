@@ -31,6 +31,21 @@ from tyx.core.syntax import Index
 	('other personexample.com end',12,12,'@',[]),
 ])
 def test_only_changed_words_are_selected(before: Any,start: int,end: int,value: Any,expected: Any) -> None:
+	"""Verify only changed words are selected.
+
+	Parameters
+	----------
+	before : object
+		State or source content captured before the change.
+	start : int
+		Inclusive start of the affected range.
+	end : int
+		Exclusive end of the affected range.
+	value : object
+		Value to validate, assign or convert.
+	expected : object
+		Test case expected supplied to this regression check.
+	"""
 	after=before[:start]+value+before[end:]
 	ranges=edited_words(before,after,start,end,value)
 	selected=intersect_prose(Index(after).prose_ranges,ranges)

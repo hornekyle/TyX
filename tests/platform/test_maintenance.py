@@ -10,10 +10,31 @@ from tyx.settings.preferences import Preferences
 
 
 def inventory(python: Path) -> dependencies.PythonReport:
+	"""Return the inventory for the maintenance.
+
+	Parameters
+	----------
+	python : Path
+		Selected Python interpreter executable.
+
+	Returns
+	-------
+	dependencies.PythonReport
+		The inventory for the maintenance.
+	"""
 	return dependencies.PythonReport(python,'3.12',str(python),(dependencies.PackageStatus('typst','Missing/unavailable'),),('typst is missing; installation allowed',))
 
 
 def test_review_has_no_writes_and_install_accepts_warnings(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify review has no writes and install accepts warnings.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	home,_=user_environment(tmp_path,monkeypatch)
 	monkeypatch.setattr(maintenance,'check_python',inventory);monkeypatch.setattr(inst,'refresh_desktop',lambda paths:())
 	plan=maintenance.review_install()
@@ -25,6 +46,15 @@ def test_review_has_no_writes_and_install_accepts_warnings(tmp_path: Path,monkey
 
 
 def test_uninstall_keeps_packages_documents_and_other_associations(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify uninstall keeps packages documents and other associations.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	home,_=user_environment(tmp_path,monkeypatch);source=spy_archive(tmp_path)
 	monkeypatch.setattr(inst,'check_python',inventory);monkeypatch.setattr(inst,'refresh_desktop',lambda paths:())
 	monkeypatch.setattr(maintenance,'refresh_desktop',lambda paths:())
@@ -47,6 +77,15 @@ def test_uninstall_keeps_packages_documents_and_other_associations(tmp_path: Pat
 
 
 def test_changed_target_requires_a_new_review(tmp_path: Path,monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify changed target requires a new review.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	user_environment(tmp_path,monkeypatch);monkeypatch.setattr(maintenance,'check_python',inventory)
 	plan=maintenance.review_install();plan.paths.archive.parent.mkdir(parents=True);plan.paths.archive.write_bytes(b'Arrived after review')
 	with pytest.raises(OSError,match='changed after'):inst.install_application(spy_archive(tmp_path),plan=plan)
@@ -57,10 +96,31 @@ def test_changed_target_requires_a_new_review(tmp_path: Path,monkeypatch: pytest
 
 
 def test_version_warnings_are_advisory_and_probe_uses_chosen_python(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""Verify version warnings are advisory and probe uses chosen python.
+
+	Parameters
+	----------
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	"""
 	calls=[]
 	rows=[[item[0],'Detected','999.0',''] for item in dependencies.PACKAGES]
 	data=dict(version=[3,9,0],executable='/env/python',packages=rows)
 	def run(command: object, **kwargs: object) -> object:
+		"""Simulate a subprocess result for the enclosing test.
+
+		Parameters
+		----------
+		command : object
+			Command name, callback or source command to process.
+		**kwargs : dict, optional
+			Additional keyword options supplied to the underlying operation.
+
+		Returns
+		-------
+		object
+			Fixture or simulated result consumed by the test.
+		"""
 		calls.append((command,kwargs));return SimpleNamespace(returncode=0,stdout=json.dumps(data),stderr='')
 	monkeypatch.setattr(dependencies.subprocess,'run',run)
 	report=dependencies.scan_python(Path('/env/python'),windows=False)
@@ -70,10 +130,30 @@ def test_version_warnings_are_advisory_and_probe_uses_chosen_python(monkeypatch:
 
 @pytest.mark.parametrize('changed',[False,True])
 def test_windows_uninstall_preserves_other_handlers_and_user_choice(monkeypatch: pytest.MonkeyPatch,changed: bool) -> None:
+	"""Verify windows uninstall preserves other handlers and user choice.
+
+	Parameters
+	----------
+	monkeypatch : pytest.MonkeyPatch
+		Fixture for temporary attribute and environment replacements.
+	changed : bool
+		Whether the underlying source or state has changed.
+	"""
 	import sys
 	from tyx.platform import windows_installation as windows
 	values={}
 	def put(path: str,name: str,value: object) -> None:
+		"""Return the put for the maintenance.
+
+		Parameters
+		----------
+		path : str
+			Filesystem path of the file or directory being processed.
+		name : str
+			Name of the requested item, field or resource.
+		value : object
+			Value to validate, assign or convert.
+		"""
 		parts=path.split('\\')
 		for count in range(1,len(parts)+1):values.setdefault('\\'.join(parts[:count]),{})
 		values[path][name]=value
@@ -83,26 +163,139 @@ def test_windows_uninstall_preserves_other_handlers_and_user_choice(monkeypatch:
 	put(r'Software\Classes\.typz\UserChoice','ProgId','Other.Document')
 	put(r'Software\RegisteredApplications','Other app','Other capabilities')
 	class Key:
-		def __init__(self,path: str) -> None:self.path=path
-		def __enter__(self) -> Key:return self
-		def __exit__(self,*args: object) -> None:pass
+		def __init__(self,path: str) -> None:
+			"""Initialize the key.
+
+			Parameters
+			----------
+			path : str
+				Filesystem path of the file or directory being processed.
+			"""
+			self.path=path
+		def __enter__(self) -> Key:
+			"""Return this instance for context-managed resource use.
+
+			Returns
+			-------
+			Key
+				This instance for context-managed resource use.
+			"""
+			return self
+		def __exit__(self,*args: object) -> None:
+			"""Release resources when leaving the managed context.
+
+			Parameters
+			----------
+			*args : tuple, optional
+				Additional positional values supplied by the caller.
+			"""
+			pass
 	def open_key(hive: str,path: str,*args: object) -> Key:
+		"""Open the key.
+
+		Parameters
+		----------
+		hive : str
+			Windows registry hive containing the application registration.
+		path : str
+			Filesystem path of the file or directory being processed.
+		*args : tuple, optional
+			Additional positional values supplied by the caller.
+
+		Returns
+		-------
+		Key
+			Fixture or simulated result consumed by the test.
+		"""
 		assert hive=='USER'
 		if path not in values:raise FileNotFoundError(path)
 		return Key(path)
 	def query(key: Key,name: str) -> tuple[object,int]:
+		"""Return the query for the maintenance.
+
+		Parameters
+		----------
+		key : Key
+			Key identifying the requested item or cached result.
+		name : str
+			Name of the requested item, field or resource.
+
+		Returns
+		-------
+		tuple[object, int]
+			The query for the maintenance.
+		"""
 		if name not in values[key.path]:raise FileNotFoundError(name)
 		return values[key.path][name],1
 	def children(path: str) -> list[str]:
+		"""Return the children for the maintenance.
+
+		Parameters
+		----------
+		path : str
+			Filesystem path of the file or directory being processed.
+
+		Returns
+		-------
+		list[str]
+			The children for the maintenance.
+		"""
 		prefix=path+'\\';return sorted({other[len(prefix):].split('\\')[0] for other in values if other.startswith(prefix)})
 	def enum_value(key: Key,index: int) -> tuple[str,object,int]:
+		"""Return the enum value for the maintenance.
+
+		Parameters
+		----------
+		key : Key
+			Key identifying the requested item or cached result.
+		index : int
+			Index identifying the requested item or source position.
+
+		Returns
+		-------
+		tuple[str, object, int]
+			The enum value for the maintenance.
+		"""
 		try:name,value=list(values[key.path].items())[index];return name,value,1
 		except IndexError:raise OSError('End')
 	def enum_key(key: Key,index: int) -> str:
+		"""Return the enum key for the maintenance.
+
+		Parameters
+		----------
+		key : Key
+			Key identifying the requested item or cached result.
+		index : int
+			Index identifying the requested item or source position.
+
+		Returns
+		-------
+		str
+			The enum key for the maintenance.
+		"""
 		try:return children(key.path)[index]
 		except IndexError:raise OSError('End')
-	def delete_value(key: Key,name: str) -> None:del values[key.path][name]
+	def delete_value(key: Key,name: str) -> None:
+		"""Delete the value.
+
+		Parameters
+		----------
+		key : Key
+			Key identifying the requested item or cached result.
+		name : str
+			Name of the requested item, field or resource.
+		"""
+		del values[key.path][name]
 	def delete_key(hive: str,path: str) -> None:
+		"""Delete the key.
+
+		Parameters
+		----------
+		hive : str
+			Windows registry hive containing the application registration.
+		path : str
+			Filesystem path of the file or directory being processed.
+		"""
 		assert not values[path] and not children(path);del values[path]
 	fake=SimpleNamespace(HKEY_CURRENT_USER='USER',KEY_QUERY_VALUE=1,KEY_SET_VALUE=2,OpenKey=open_key,QueryValueEx=query,EnumValue=enum_value,EnumKey=enum_key,DeleteValue=delete_value,DeleteKey=delete_key,QueryInfoKey=lambda key:(len(children(key.path)),len(values[key.path]),0))
 	monkeypatch.setitem(sys.modules,'winreg',fake)

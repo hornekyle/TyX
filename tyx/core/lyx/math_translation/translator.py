@@ -40,6 +40,13 @@ class MathTranslation:
 
 	@property
 	def complete(self) -> bool:
+		"""Report whether the formula was translated without unsupported parts.
+
+		Returns
+		-------
+		bool
+			Whether the formula was translated without unsupported parts.
+		"""
 		return not any(item.severity=='error' for item in self.diagnostics)
 
 
@@ -56,10 +63,34 @@ class _Row:
 
 
 def _quote(value: str) -> str:
+	"""Quote literal text for a Typst math expression.
+
+	Parameters
+	----------
+	value : str
+		Value to validate, assign or convert.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	return json.dumps(value,ensure_ascii=False)
 
 
 def _text(tokens: list[Token]) -> str:
+	"""Translate literal text embedded in a LaTeX math formula.
+
+	Parameters
+	----------
+	tokens : list[Token]
+		Ordered lexical tokens to inspect or translate.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	parts=[];position=0
 	while position<len(tokens):
 		token=tokens[position];position+=1
@@ -77,15 +108,48 @@ def _text(tokens: list[Token]) -> str:
 
 
 def _script(body: str) -> str:
+	"""Format a subscript or superscript operand for Typst math.
+
+	Parameters
+	----------
+	body : str
+		Body content or syntax node being processed.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	return body if len(body)==1 and (body.isalnum() or unicodedata.category(body).startswith('S')) else '('+body+')'
 
 
 def _delimiter_code(value: str) -> str:
+	"""Translate a LaTeX delimiter into its Typst math spelling.
+
+	Parameters
+	----------
+	value : str
+		Value to validate, assign or convert.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	return value if not value or value.startswith('\\') else '\\'+value
 
 
 class _Parser(Cursor):
 	def __init__(self, source: str, macros: Mapping[str,MathMacro]) -> None:
+		"""Initialize the parser.
+
+		Parameters
+		----------
+		source : str
+			LyX or LaTeX source being parsed or translated.
+		macros : Mapping[str, MathMacro]
+			Macros used by this operation.
+		"""
 		super().__init__(tokenize(source))
 		self.macros=dict(macros)
 		self.global_macros: dict[str,MathMacro]={}
@@ -99,21 +163,83 @@ class _Parser(Cursor):
 		self.source=source
 
 	def error(self, message: str, code: str='unsupported-math') -> MathError:
+		"""Build a math-translation error at the current parse position.
+
+		Parameters
+		----------
+		message : str
+			User-facing or diagnostic message for the operation.
+		code : str, optional
+			Source code to inspect, translate or render.
+
+		Returns
+		-------
+		MathError
+			Value produced by the requested operation.
+		"""
 		self.skip()
 		position=self.tokens[self.position].position if self.position<len(self.tokens) else len(self.source)
 		return MathError(message,position,code)
 
 	def math_text(self, tokens: list[Token]) -> str:
+		"""Translate text commands containing prose and nested math.
+
+		Parameters
+		----------
+		tokens : list[Token]
+			Ordered lexical tokens to inspect or translate.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		rich=any(token.value in ('$','\\textbf','\\textit','\\emph','\\ensuremath') for token in tokens)
 		if not rich:return _quote(_text(tokens))
 		def markup(value: str) -> str:
+			"""Return the markup for the math text.
+
+			Parameters
+			----------
+			value : str
+				Value to validate, assign or convert.
+
+			Returns
+			-------
+			str
+				The markup for the math text.
+			"""
 			return re.sub(r'([\\#*$\[\]<>_`@=+\-/])',r'\\\1',value)
 		def nested_math(items: list[Token]) -> str:
+			"""Return the nested math for the math text.
+
+			Parameters
+			----------
+			items : list[Token]
+				Items to visit, display or collect.
+
+			Returns
+			-------
+			str
+				The nested math for the math text.
+			"""
 			nested=_Parser('',self.macros);nested.tokens=items;nested.source=self.source
 			nested.expansions=self.expansions;nested.expanded_tokens=self.expanded_tokens
 			body=nested.sequence();self.expansions=nested.expansions;self.expanded_tokens=nested.expanded_tokens
 			return '$'+body+'$'
 		def contents(items: list[Token]) -> str:
+			"""Return the contents for the math text.
+
+			Parameters
+			----------
+			items : list[Token]
+				Items to visit, display or collect.
+
+			Returns
+			-------
+			str
+				The contents for the math text.
+			"""
 			cursor=Cursor(items);parts=[]
 			while cursor.position<len(items):
 				token=items[cursor.position];cursor.position+=1
@@ -133,11 +259,25 @@ class _Parser(Cursor):
 		return '#text['+contents(tokens)+']'
 
 	def argument(self) -> str:
+		"""Parse a required argument to a LaTeX math command.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		if self.peek()=='{':
 			self.take();result=self.scoped_group();return result or '""'
 		return self.atom(single=True).code or '""'
 
 	def scoped_group(self) -> str:
+		"""Translate a math group with its local formatting scope.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		before=dict(self.macros)
 		try:
 			result=self.sequence(frozenset(('}',)));self.expect('}');return result
@@ -145,10 +285,31 @@ class _Parser(Cursor):
 			self.macros=before;self.macros.update(self.global_macros)
 
 	def optional(self) -> str | None:
+		"""Read an optional bracketed math argument when present.
+
+		Returns
+		-------
+		str | None
+			Result of the operation, or None when no value is available.
+		"""
 		if self.peek()!='[':return None
 		self.take();result=self.sequence(frozenset((']',)));self.expect(']');return result
 
 	def sequence(self, stops: frozenset[str]=frozenset(), *, allow_infix: bool=True) -> str:
+		"""Translate consecutive math atoms up to the closing delimiter.
+
+		Parameters
+		----------
+		stops : frozenset[str], optional
+			Stops used by this operation.
+		allow_infix : bool, optional
+			Whether to enable allow infix for this operation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		self.depth+=1
 		if self.depth>100:raise self.error('Math nesting limit exceeded.','math-limit')
 		parts: list[str]=[]
@@ -177,6 +338,18 @@ class _Parser(Cursor):
 		finally:self.depth-=1
 
 	def postfix(self, atom: _Atom) -> str:
+		"""Attach following scripts and modifiers to a translated math atom.
+
+		Parameters
+		----------
+		atom : _Atom
+			Atom used by this operation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		lower: str | None=None;upper: str | None=None;base=atom.code
 		while True:
 			setting=self.peek()[1:] if self.peek().startswith('\\') else ''
@@ -209,6 +382,13 @@ class _Parser(Cursor):
 		return base+('_'+_script(lower) if lower is not None else '')+('^'+_script(upper) if upper is not None else '')
 
 	def delimiter(self) -> str:
+		"""Read and translate a LaTeX math delimiter.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		token=self.take();name=token.value[1:] if token.value.startswith('\\') else token.value
 		if name=='.':return ''
 		if token.value.startswith('\\'):
@@ -218,6 +398,18 @@ class _Parser(Cursor):
 		raise MathError('Unsupported math delimiter '+token.value,token.position)
 
 	def atom(self, *, single: bool=False) -> _Atom:
+		"""Translate one LaTeX math token or grouped expression.
+
+		Parameters
+		----------
+		single : bool, optional
+			Whether to enable single for this operation.
+
+		Returns
+		-------
+		_Atom
+			Value produced by the requested operation.
+		"""
 		token=self.take();value=token.value
 		if value=='{':
 			return _Atom(self.scoped_group() or '""','group')
@@ -283,6 +475,18 @@ class _Parser(Cursor):
 			body=f'frac({first}, {second})' if not stroke else f'vec(delim: #none, {first}, {second})'
 			if left or right:
 				def delim(value: str) -> str:
+					"""Return the delim for the atom.
+
+					Parameters
+					----------
+					value : str
+						Value to validate, assign or convert.
+
+					Returns
+					-------
+					str
+						The delim for the atom.
+					"""
 					if value in ('','.'):return ''
 					return _delimiter_code(_Parser(value,self.macros).delimiter())
 				body='lr('+delim(left)+' '+body+' '+delim(right)+')'
@@ -409,6 +613,13 @@ class _Parser(Cursor):
 		raise MathError('Unsupported TeX math command '+value+'. Original equation retained.',token.position)
 
 	def environment(self) -> _Atom:
+		"""Translate a supported LaTeX math environment.
+
+		Returns
+		-------
+		_Atom
+			Value produced by the requested operation.
+		"""
 		name=literal(self.group()).strip();base=name.rstrip('*')
 		matrix=base in MATRIX_DELIMITERS;cases=base in ('cases','dcases','rcases','drcases')
 		if not matrix and not cases and base not in ALIGN_ENVIRONMENTS:raise self.error('Unsupported math environment '+name+'.')

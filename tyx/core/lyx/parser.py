@@ -89,15 +89,71 @@ def parse_lyx(data: bytes, *, max_bytes: int=DEFAULT_LIMIT) -> LyXDocument:
 	format_line=0
 
 	def diagnostic(severity: Literal['error','warning','info'],code: str,line: int,message: str) -> None:
+		"""Record a LyX parsing diagnostic at the specified source line.
+
+		Parameters
+		----------
+		severity : Literal['error', 'warning', 'info']
+			Severity used by this operation.
+		code : str
+			Source code to inspect, translate or render.
+		line : int
+			Source line or line number being processed.
+		message : str
+			User-facing or diagnostic message for the operation.
+		"""
 		findings.append(Diagnostic(severity,code,line,message))
 
 	def append(kind: str,name: str,value: str,start: int,end: int,line: int,*,block: bool=False,unknown: bool=False,opaque: bool=False) -> _Builder:
+		"""Return the append for the parse LyX.
+
+		Parameters
+		----------
+		kind : str
+			Category identifying the source construct or requested operation.
+		name : str
+			Name of the requested item, field or resource.
+		value : str
+			Value to validate, assign or convert.
+		start : int
+			Inclusive start of the affected range.
+		end : int
+			Exclusive end of the affected range.
+		line : int
+			Source line or line number being processed.
+		block : bool, optional
+			Indexed figure or command whose content is being processed.
+		unknown : bool, optional
+			Whether to enable unknown for this operation.
+		opaque : bool, optional
+			Whether to enable opaque for this operation.
+
+		Returns
+		-------
+		_Builder
+			The append for the parse LyX.
+		"""
 		node=_Builder(kind,name,value,start,end,line,line,end if block else start,end,not block,unknown,opaque)
 		stack[-1].children.append(node);all_nodes.append(node)
 		if block:stack.append(node)
 		return node
 
 	def close(kind: str,name: str,start: int,end: int,line: int) -> None:
+		"""Close the parse LyX and release its resources.
+
+		Parameters
+		----------
+		kind : str
+			Category identifying the source construct or requested operation.
+		name : str
+			Name of the requested item, field or resource.
+		start : int
+			Inclusive start of the affected range.
+		end : int
+			Exclusive end of the affected range.
+		line : int
+			Source line or line number being processed.
+		"""
 		match=next((i for i in range(len(stack)-1,0,-1) if stack[i].kind==kind and stack[i].name==name),None)
 		if match is None:
 			diagnostic('error','unexpected-close',line,f'Unexpected closing marker for {name}.')
@@ -207,6 +263,18 @@ def parse_lyx(data: bytes, *, max_bytes: int=DEFAULT_LIMIT) -> LyXDocument:
 	header=headers[0] if headers else None
 	properties=tuple(Property(node.name,node.value,node.line) for node in header.children if node.kind=='directive') if header else ()
 	def block_content(name: str) -> str:
+		"""Return the block content for the parse LyX.
+
+		Parameters
+		----------
+		name : str
+			Name of the requested item, field or resource.
+
+		Returns
+		-------
+		str
+			The block content for the parse LyX.
+		"""
 		return ''.join(text[node.content_start:node.content_end] for node in header.children if node.kind=='block' and node.name==name) if header else ''
 	modules=tuple(line.strip() for line in block_content('modules').splitlines() if line.strip() and not line.lstrip().startswith('#'))
 	metadata=Metadata(format_number,properties,modules,block_content('preamble'),block_content('local_layout'))

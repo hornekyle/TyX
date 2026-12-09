@@ -3,6 +3,7 @@ from tyx.services.preview_context import equation_context, import_bindings
 
 
 def test_transitive_local_bindings_retain_required_import_only() -> None:
+	"""Verify transitive local bindings retain required import only."""
 	context = ('#import "layout.typ": styler\n#import "math.typ": mass\n'
 		'#let force(a) = mass * a\n#let unused = unknown()')
 	selected = equation_context(context, '$ #force(2) $')
@@ -13,6 +14,7 @@ def test_transitive_local_bindings_retain_required_import_only() -> None:
 
 
 def test_aliases_modules_and_packages() -> None:
+	"""Verify aliases modules and packages."""
 	assert import_bindings('#import "math.typ": mass as m') == {'m'}
 	assert import_bindings('#import "math.typ" as mechanics') == {'mechanics'}
 	assert import_bindings('#import "math.typ"') == {'math'}
@@ -20,16 +22,19 @@ def test_aliases_modules_and_packages() -> None:
 
 
 def test_wildcard_and_dynamic_eval_are_conservative() -> None:
+	"""Verify wildcard and dynamic eval are conservative."""
 	context = '#import "math.typ": *\n#let unused = 2'
 	assert 'math.typ' in equation_context(context, '$x$')
 	assert equation_context(context, '$ #eval("x") $') == context
 
 
 def test_explicit_builtin_shadowing_is_preserved() -> None:
+	"""Verify explicit builtin shadowing is preserved."""
 	assert 'pi' in equation_context('#import "values.typ": pi', '$pi$')
 
 
 def test_context_analysis_is_reused_without_retaining_mutable_indexes() -> None:
+	"""Verify context analysis is reused without retaining mutable indexes."""
 	from tyx.services.preview_context import cached_context
 	cached_context.cache_clear()
 	context = '#let mass = 2\n#let force(a) = mass * a'
@@ -42,6 +47,7 @@ def test_context_analysis_is_reused_without_retaining_mutable_indexes() -> None:
 
 
 def test_context_cache_limits_entries_and_bypasses_large_contexts() -> None:
+	"""Verify context cache limits entries and bypasses large contexts."""
 	from tyx.services.preview_context import cached_context, MAX_CACHED_CONTEXT_CHARS
 	cached_context.cache_clear()
 	for number in range(12):equation_context(f'#let mass = {number}', '$mass$')

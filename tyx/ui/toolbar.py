@@ -123,6 +123,15 @@ class Tooltip:
 	"""
 
 	def __init__(self, widget: tk.Widget, text: str) -> None:
+		"""Initialize the tooltip.
+
+		Parameters
+		----------
+		widget : tk.Widget
+			Widget to configure, inspect or associate with the operation.
+		text : str
+			Text to inspect, display or transform.
+		"""
 		self.widget, self.text = widget, text
 		self.timer = None
 		self.window = None
@@ -133,10 +142,18 @@ class Tooltip:
 		widget.bind("<Unmap>", self.hide, add=True)
 
 	def schedule(self, event: tk.Event | None=None) -> None:
+		"""Schedule deferred tooltip work without duplicating its timer.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		self.hide()
 		self.timer = self.widget.after(500, self.show)
 
 	def show(self) -> None:
+		"""Show the tooltip."""
 		self.timer = None
 		self.window = tk.Toplevel(self.widget)
 		self.window.overrideredirect(True)
@@ -144,6 +161,13 @@ class Tooltip:
 		ttk.Label(self.window, text=self.text, padding=5, relief="solid").pack()
 
 	def hide(self, event: tk.Event | None=None) -> None:
+		"""Hide the tooltip.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.timer:
 			self.widget.after_cancel(self.timer)
 			self.timer = None

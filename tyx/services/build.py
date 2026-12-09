@@ -52,6 +52,23 @@ def working_directory(directory: str | Path, document: Document, *, validate: bo
 
 
 def build_spec(command: str, directory: str, document: tyx.core.document.Document) -> tuple[str, pathlib.Path]:
+	"""Resolve the build command and working directory for a document.
+
+	Parameters
+	----------
+	command : str
+		Command name, callback or source command to process.
+	directory : str
+		Directory used to resolve or store the operation files.
+	document : tyx.core.document.Document
+		Source document or shared document model.
+
+	Returns
+	-------
+	tuple[str, pathlib.Path]
+		Collected values in the order and structure defined by this
+		operation.
+	"""
 	if document.path is None:
 		raise ValueError("Save the active document before building.")
 	if not command.strip():
@@ -65,6 +82,13 @@ def build_spec(command: str, directory: str, document: tyx.core.document.Documen
 
 class BuildRunner:
 	def __init__(self, *, retain_output: bool=True) -> None:
+		"""Initialize the build runner.
+
+		Parameters
+		----------
+		retain_output : bool, optional
+			Whether to enable retain output for this operation.
+		"""
 		self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="build-output")
 		self.process = self.future = None
 		self.chunks = SimpleQueue()
@@ -73,6 +97,15 @@ class BuildRunner:
 		self.stop_timer = None
 
 	def start(self, command: str, directory: pathlib.Path|str) -> None:
+		"""Launch a build subprocess and begin collecting its output.
+
+		Parameters
+		----------
+		command : str
+			Command name, callback or source command to process.
+		directory : pathlib.Path | str
+			Directory used to resolve or store the operation files.
+		"""
 		if self.closed: raise ValueError("Build runner is closed.")
 		if self.future is not None:
 			raise ValueError("A build is already running.")
@@ -92,6 +125,18 @@ class BuildRunner:
 			raise
 
 	def read_output(self,process: subprocess.Popen) -> str:
+		"""Read build output on the worker side without blocking the UI.
+
+		Parameters
+		----------
+		process : subprocess.Popen
+			Subprocess being monitored, read or terminated.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		decoder = codecs.getincrementaldecoder(locale.getpreferredencoding(False))(errors='replace')
 		output = []
 		try:
@@ -114,6 +159,13 @@ class BuildRunner:
 		return ''.join(output)
 
 	def drain(self) -> str:
+		"""Collect buffered build output that is ready for display.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		chunks = []
 		while True:
 			try: chunks.append(self.chunks.get_nowait())
@@ -121,6 +173,13 @@ class BuildRunner:
 		return ''.join(chunks)
 
 	def poll(self) -> tuple[int, str] | None:
+		"""Return newly available output and process completion state.
+
+		Returns
+		-------
+		tuple[int, str] | None
+			Newly available output and process completion state.
+		"""
 		if self.future is None or not self.future.done():
 			return None
 		try:
@@ -136,6 +195,7 @@ class BuildRunner:
 			self.process = self.future = None
 
 	def stop(self) -> None:
+		"""Terminate the running build, escalating if it does not exit."""
 		if self.process is not None and self.future is not None and not self.future.done():
 			try:
 				os.killpg(self.process.pid, signal.SIGTERM) if os.name != 'nt' else self.process.terminate()
@@ -145,6 +205,7 @@ class BuildRunner:
 				# Keep Tk responsive, but do not leave an ignoring child holding stdout.
 				process,future=self.process,self.future
 				def force() -> None:
+					"""Kill the build subprocess if graceful termination has not completed."""
 					if future.done():return
 					try:
 						if os.name!='nt':os.killpg(process.pid,signal.SIGKILL)
@@ -154,6 +215,7 @@ class BuildRunner:
 				self.stop_timer=Timer(1.0,force);self.stop_timer.daemon=True;self.stop_timer.start()
 
 	def close(self) -> None:
+		"""Close the build runner and release its resources."""
 		if self.closed: return
 		self.closed = True
 		self.stop()

@@ -17,8 +17,34 @@ Boundary = TypeVar('Boundary')
 
 
 def cached_boundary(function: Callable[[str, int], Boundary]) -> Callable[[str, int], Boundary]:
+	"""Memoize delimiter-boundary results for repeated source scans.
+
+	Parameters
+	----------
+	function : Callable[[str, int], Boundary]
+		Callable that supplies the operation result.
+
+	Returns
+	-------
+	Callable[[str, int], Boundary]
+		Value produced by the requested operation.
+	"""
 	@wraps(function)
 	def cached(source: str, start: int) -> Boundary:
+		"""Return the cached for the cached boundary.
+
+		Parameters
+		----------
+		source : str
+			Source text or source resource consumed by the operation.
+		start : int
+			Inclusive start of the affected range.
+
+		Returns
+		-------
+		Boundary
+			The cached for the cached boundary.
+		"""
 		active = boundaries.get()
 		if active is None or active[0] is not source: return function(source, start)
 		key = function.__name__, start

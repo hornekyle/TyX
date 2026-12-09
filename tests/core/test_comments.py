@@ -32,11 +32,21 @@ from tyx.settings.preferences import Preferences
 	('#figure(caption:[https://example.org/a//b])[Body]\n// real',['// real']),
 ])
 def test_comment_ranges(source: str,expected: Any) -> None:
+	"""Verify comment ranges.
+
+	Parameters
+	----------
+	source : str
+		Source text or source resource consumed by the operation.
+	expected : object
+		Test case expected supplied to this regression check.
+	"""
 	index=Index(source,inline_commands=['note'])
 	assert [source[s.start:s.end] for s in index.comments]==expected
 
 
 def test_code_fields_and_prose_edits_shift_comments() -> None:
+	"""Verify code fields and prose edits shift comments."""
 	source='value: "// literal", /* true */ other: 1'
 	assert [source[s.start:s.end] for s in Index(source,code=True).comments]==['/* true */']
 	doc=Document('A sentence here.\n// comment\nLast line.')
@@ -47,6 +57,13 @@ def test_code_fields_and_prose_edits_shift_comments() -> None:
 
 
 def test_comment_color_default_and_round_trip(tmp_path: Path) -> None:
+	"""Verify comment color default and round trip.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	prefs=Preferences(tmp_path/'preferences.json')
 	assert prefs.editor_colors['comment']=='#7f7f7f'
 	prefs.save(editor_colors={'comment':'#556677'});prefs.save('icons')

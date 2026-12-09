@@ -81,8 +81,38 @@ def code_index(index: Index, source: str, start: int, end: int, value: str) -> C
 			line_start=item.line_start+owner.start,content_start=item.content_start+owner.start,
 			line_end=item.line_end+owner.start,scope=(item.scope[0]+owner.start,item.scope[1]+owner.start)) for item in local.list_items]
 	local.source=source
-	def inside(span: Span) -> bool:return owner.start<=span.start and span.end<=owner.end
+	def inside(span: Span) -> bool:
+		"""Report whether an offset lies inside a protected code interval.
+
+		Parameters
+		----------
+		span : Span
+			Half-open source range identifying the affected construct.
+
+		Returns
+		-------
+		bool
+			Whether an offset lies inside a protected code interval.
+		"""
+		return owner.start<=span.start and span.end<=owner.end
 	def splice(old: list[Span], shifted: list[Span], parsed: list[Span]) -> list[Span]:
+		"""Replace a source interval while retaining the surrounding text.
+
+		Parameters
+		----------
+		old : list[Span]
+			Previous value to compare, replace or restore.
+		shifted : list[Span]
+			Shifted used by this operation.
+		parsed : list[Span]
+			Parsed used by this operation.
+
+		Returns
+		-------
+		list[Span]
+			Collected values in the order and structure defined by this
+			operation.
+		"""
 		result: list[Span]=[]
 		inserted=False
 		for item,updated in zip(old,shifted):

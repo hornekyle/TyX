@@ -11,6 +11,13 @@ from tyx.settings.preferences import Preferences
 
 
 def test_build_thread_setting_applies_and_persists(app: Application) -> None:
+	"""Verify build thread setting applies and persists.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	dialog=app.show_preferences('Build')
 	assert dialog.render_threads.get()=='4'
 	dialog.render_threads.set('6');assert dialog.apply()
@@ -21,6 +28,13 @@ def test_build_thread_setting_applies_and_persists(app: Application) -> None:
 
 
 def test_collapse_buttons_close_nested_trees_and_survive_refresh(app: Application) -> None:
+	"""Verify collapse buttons close nested trees and survive refresh.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	set_document(app,'= First <one>\n== Nested <two>\n$ x $ <eq-x>\nSee @eq-x.\n')
 	wait_for(app,lambda:app.references_available())
 	for panel in app.navigation_panels():
@@ -32,6 +46,13 @@ def test_collapse_buttons_close_nested_trees_and_survive_refresh(app: Applicatio
 
 
 def test_default_panel_shortcuts_toggle_and_can_be_remapped(app: Application) -> None:
+	"""Verify default panel shortcuts toggle and can be remapped.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.editor.focus_force();app.update()
 	for name,key in [('outline','F8'),('references','F9'),('build_output','F4')]:
 		panel=app.dock_host.panels[name];panel.dock('hidden')

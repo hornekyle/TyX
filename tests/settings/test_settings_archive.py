@@ -10,6 +10,13 @@ from tyx.settings.transfer import export_settings,import_settings,read_settings_
 
 
 def test_zip_contains_selected_configuration_files_and_all_by_default(tmp_path: Path) -> None:
+	"""Verify zip contains selected configuration files and all by default.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	prefs=Preferences(tmp_path/'config/preferences.json');prefs.save(inline_commands=['note'])
 	path=tmp_path/'all.zip';export_settings(path,prefs.snapshot())
 	with zipfile.ZipFile(path) as archive:
@@ -21,6 +28,13 @@ def test_zip_contains_selected_configuration_files_and_all_by_default(tmp_path: 
 
 
 def test_partial_import_preserves_every_other_category(tmp_path: Path) -> None:
+	"""Verify partial import preserves every other category.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	prefs=Preferences(tmp_path/'prefs.json');old=prefs.snapshot()
 	updated=replace(old,appearance=replace(old.appearance,editor_background='#123456',editor_colors=dict(old.appearance.editor_colors,background='#123456')),editing=replace(old.editing,inline_commands=('note',)),workspace=replace(old.workspace,default_zoom=150))
 	path=tmp_path/'all.zip';export_settings(path,updated)
@@ -32,6 +46,13 @@ def test_partial_import_preserves_every_other_category(tmp_path: Path) -> None:
 
 
 def test_unsupported_or_empty_selection_never_overwrites_archive(tmp_path: Path) -> None:
+	"""Verify unsupported or empty selection never overwrites archive.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	prefs=Preferences(tmp_path/'prefs.json');path=tmp_path/'keep.zip';path.write_bytes(b'keep')
 	for selected in ((),('unknown',)):
 		with pytest.raises(ValueError):export_settings(path,prefs.snapshot(),selected)
@@ -48,6 +69,15 @@ def test_unsupported_or_empty_selection_never_overwrites_archive(tmp_path: Path)
 	[('editing.json','x'*(4*1024*1024+1))],
 ])
 def test_bad_archive_rejected_without_extracting(tmp_path: Path,entries: list[tuple[str,str]]) -> None:
+	"""Verify bad archive rejected without extracting.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	entries : list[tuple[str, str]]
+		Test case entries supplied to this regression check.
+	"""
 	path=tmp_path/'bad.zip'
 	with zipfile.ZipFile(path,'w',compression=zipfile.ZIP_DEFLATED) as archive:
 		for name,data in entries:archive.writestr(name,data)
@@ -56,6 +86,13 @@ def test_bad_archive_rejected_without_extracting(tmp_path: Path,entries: list[tu
 
 
 def test_unselected_invalid_category_is_not_applied(tmp_path: Path) -> None:
+	"""Verify unselected invalid category is not applied.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'partial.zip'
 	with zipfile.ZipFile(path,'w') as archive:
 		archive.writestr('backup/inline-commands.json',json.dumps({'inline_commands':['note']}))

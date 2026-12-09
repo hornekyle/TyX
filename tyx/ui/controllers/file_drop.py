@@ -20,6 +20,13 @@ class FileDropController:
 		Document workspace and archive owner.
 	"""
 	def __init__(self, app: Application) -> None:
+		"""Initialize the file drop controller.
+
+		Parameters
+		----------
+		app : Application
+			Application or editor controller that owns the operation.
+		"""
 		self.app=app;self.pending: set[str]=set();self.available=False;self.error=''
 		try:
 			from tkinterdnd2 import TkinterDnD
@@ -94,6 +101,7 @@ class FileDropController:
 			Application action executed once after the drop callback returns.
 		"""
 		def execute() -> None:
+			"""Execute the queued file-drop action after returning to the UI loop."""
 			self.pending.discard(timer)
 			if not getattr(self.app,'_closing',False):callback()
 		timer=self.app.after_idle(execute);self.pending.add(timer)

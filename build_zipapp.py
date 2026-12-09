@@ -32,6 +32,18 @@ def include(path: Path) -> bool:
 
 
 def build(destination: pathlib.Path) -> pathlib.Path:
+	"""Build an executable ZIP from the distributable application files.
+
+	Parameters
+	----------
+	destination : pathlib.Path
+		Destination used by this operation.
+
+	Returns
+	-------
+	pathlib.Path
+		Resolved filesystem location produced by the operation.
+	"""
 	root = Path(__file__).resolve().parent
 	destination = Path(destination).resolve()
 	if destination.is_relative_to(root):

@@ -17,6 +17,13 @@ class ContentLayout:
 	"""
 
 	def __init__(self, source: str) -> None:
+		"""Record removable field indentation for lossless display and serialization.
+
+		Parameters
+		----------
+		source : str
+			Source text or source resource consumed by the operation.
+		"""
 		self.original = source
 		opening = re.match(r"[ \t]*\n", source)
 		self.prefix = opening.group() if opening else ""

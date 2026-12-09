@@ -10,6 +10,13 @@ from tests.ui.test_gui import app, pytestmark
 
 
 def test_help_tree_links_anchors_and_history(app: Application) -> None:
+	"""Verify help tree links anchors and history.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify()
 	window = app.help()
 	app.update()
@@ -35,6 +42,13 @@ def test_help_tree_links_anchors_and_history(app: Application) -> None:
 
 
 def test_single_document_tab_strip_restores_and_survives_themes(app: Application) -> None:
+	"""Verify single document tab strip restores and survives themes.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify(); app.update()
 	assert app.notebook.cget('style') == 'SingleDocument.FileTabs.TNotebook'
 	assert app.active_tab.frame.winfo_y() < 8

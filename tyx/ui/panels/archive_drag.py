@@ -19,6 +19,13 @@ class ArchiveDrag:
 		Contents tree and project coordinator.
 	"""
 	def __init__(self, panel: ArchivePanel) -> None:
+		"""Initialize the archive drag.
+
+		Parameters
+		----------
+		panel : ArchivePanel
+			Dockable panel to update or inspect.
+		"""
 		self.panel=panel;self.tree=panel.tree;self.origin='';self.target='';self.active=False
 		self.start=(0,0);self.scroll_timer: str | None=None;self.hover_timer: str | None=None
 		self.tree.bind('<ButtonPress-1>',self.press,add=True)

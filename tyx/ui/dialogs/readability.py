@@ -26,6 +26,13 @@ class ReadingLevelDialog(ModalDialog):
 	"""
 
 	def __init__(self, app: tyx.ui.app.Application) -> None:
+		"""Initialize the reading level dialog.
+
+		Parameters
+		----------
+		app : tyx.ui.app.Application
+			Application or editor controller that owns the operation.
+		"""
 		super().__init__(app, 'Reading level')
 		document = app.document
 		self.counts = reading_counts(prose_text(document))

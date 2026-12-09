@@ -18,6 +18,15 @@ class ArgumentField:
 	"""Shared raw-code argument editor for figures and configured commands."""
 
 	def setup_arguments(self, value: str, title: str="Arguments (Typst code, without outer parentheses)") -> None:
+		"""Return the setup arguments for the argument field.
+
+		Parameters
+		----------
+		value : str
+			Value to validate, assign or convert.
+		title : str, optional
+			Title shown for the dialog, document or navigation item.
+		"""
 		self.arguments_highlight_timer: str | None = None
 		field = ttk.LabelFrame(self.content, text=title, padding=1)
 		field.pack(fill="x", pady=1)
@@ -46,6 +55,13 @@ class ArgumentField:
 		self.arguments_text.bind("<Control-Shift-Z>", lambda e: self.undo_arguments(True))
 
 	def arguments_modified(self, event: tk.Event | None=None) -> None:
+		"""Handle edits to the arguments.
+
+		Parameters
+		----------
+		event : tk.Event | None, optional
+			Event that triggered this handler; omitted for a direct call.
+		"""
 		if self.arguments_text.edit_modified():
 			self.arguments_text.edit_modified(False)
 			if self.arguments_highlight_timer is not None:self.app.root_application.after_cancel(self.arguments_highlight_timer)
@@ -59,6 +75,18 @@ class ArgumentField:
 		index=Index(source,code=True)
 		starts=[0]+[match.end() for match in re.finditer('\n',source)]
 		def position(offset: int) -> str:
+			"""Return the position for the highlight arguments.
+
+			Parameters
+			----------
+			offset : int
+				Python character offset in the source text.
+
+			Returns
+			-------
+			str
+				The position for the highlight arguments.
+			"""
 			line=bisect_right(starts,offset)
 			column=self.arguments_text.tk.call('string','length',source[starts[line-1]:offset])
 			return f'{line}.{column}'
@@ -66,6 +94,18 @@ class ArgumentField:
 		highlight_labels(self.arguments_text,source,index,position,code=True)
 
 	def undo_arguments(self, redo: bool=False) -> str:
+		"""Undo the arguments.
+
+		Parameters
+		----------
+		redo : bool, optional
+			Whether to enable redo for this operation.
+
+		Returns
+		-------
+		str
+			Text produced by the requested lookup, conversion or formatting.
+		"""
 		try:
 			(self.arguments_text.edit_redo if redo else self.arguments_text.edit_undo)()
 		except tk.TclError:
@@ -73,9 +113,30 @@ class ArgumentField:
 		return "break"
 
 	def navigate_arguments(self, offset: int, end: int | None=None) -> None:
+		"""Navigate the arguments.
+
+		Parameters
+		----------
+		offset : int
+			Python character offset in the source text.
+		end : int | None, optional
+			Exclusive end of the affected range.
+		"""
 		widget = self.arguments_text
 		text = widget.get("1.0", "end-1c")
 		def index(value: int) -> str:
+			"""Index the navigate arguments.
+
+			Parameters
+			----------
+			value : int
+				Value to validate, assign or convert.
+
+			Returns
+			-------
+			str
+				Text produced by the requested lookup, conversion or formatting.
+			"""
 			local = self.arguments_layout.display_offset(value)
 			return f"1.0+{widget.tk.call('string', 'length', text[:local])}c"
 		first = index(offset)
@@ -90,6 +151,7 @@ class ArgumentField:
 		self.app.root_application.queue_reveal(widget)
 
 	def destroy(self) -> None:
+		"""Destroy the argument field and release its resources."""
 		if self.arguments_highlight_timer is not None:
 			self.app.root_application.after_cancel(self.arguments_highlight_timer)
 			self.arguments_highlight_timer=None

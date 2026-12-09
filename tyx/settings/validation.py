@@ -30,6 +30,20 @@ from tyx.settings.recent import validate_recent_file_limit, normalize_recent_fil
 
 
 def validate_update(snapshot: SettingsSnapshot, overrides: dict[str, object]) -> dict[str, object]:
+	"""Normalize a preference update without mutating its prior snapshot.
+
+	Parameters
+	----------
+	snapshot : SettingsSnapshot
+		Captured immutable state to read, compare or restore.
+	overrides : dict[str, object]
+		Overrides used by this operation.
+
+	Returns
+	-------
+	dict[str, object]
+		Validated values with supported defaults and normalization applied.
+	"""
 	current = SimpleNamespace(**snapshot.to_flat(), MODES=MODES, DEFAULT_DOCKS=DEFAULT_DOCKS, DOCK_POSITIONS=DOCK_POSITIONS, valid_background=valid_color)
 	mode = overrides.get('mode')
 	editor_background = overrides.get('editor_background')

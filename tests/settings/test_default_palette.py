@@ -7,6 +7,7 @@ from tyx.settings.preferences import Preferences
 
 
 def test_all_defaults_are_available_as_chooser_swatches() -> None:
+	"""Verify all defaults are available as chooser swatches."""
 	available={color for variants in PALETTE_VARIANTS.values() for color in variants}
 	assert set(DEFAULT_COLORS.values())<=available
 	light=PALETTE_VARIANTS['Parchment'][1];dark=PALETTE_VARIANTS['Parchment'][2]
@@ -17,6 +18,13 @@ def test_all_defaults_are_available_as_chooser_swatches() -> None:
 
 
 def test_fresh_preferences_use_the_same_background_and_preserve_custom_choices(tmp_path: Path) -> None:
+	"""Verify fresh settings use the same background and preserve custom choices.
+
+	Parameters
+	----------
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	path=tmp_path/'preferences.json';prefs=Preferences(path)
 	assert prefs.editor_colors==DEFAULT_COLORS
 	assert prefs.editor_background==PALETTE_VARIANTS['Parchment'][1]

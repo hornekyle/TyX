@@ -18,6 +18,13 @@ from tyx.settings.preferences import Preferences
 
 
 def test_irixium_registration_states_and_persistence(app: Application) -> None:
+	"""Verify irixium registration states and persistence.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	before=app.style.theme_use();images=app.irixium_theme_images
 	assert register_irixium_theme(app.style)=='Irixium' and app.style.theme_use()==before
 	assert images is app.irixium_theme_images and 'Irixium' in app.detect_themes()
@@ -32,6 +39,13 @@ def test_irixium_registration_states_and_persistence(app: Application) -> None:
 
 
 def test_irixium_controls_fit_larger_font_and_theme_switching_preserves_source(app: Application) -> None:
+	"""Verify irixium controls fit larger font and theme switching retains source.
+
+	Parameters
+	----------
+	app : Application
+		Isolated application instance supplied by the test fixture.
+	"""
 	app.deiconify();app.style.theme_use('Irixium')
 	large=font.Font(root=app,family='sans',size=20)
 	app.style.configure('Large.TButton',font=large)

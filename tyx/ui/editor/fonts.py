@@ -35,6 +35,20 @@ def available_families(root: tk.Tk,*,refresh: bool=False) -> dict[str, str]:
 
 
 def resolve_family(root: tyx.ui.app.Application, name: str) -> str:
+	"""Resolve the family.
+
+	Parameters
+	----------
+	root : tyx.ui.app.Application
+		Root directory or owning application for this operation.
+	name : str
+		Name of the requested item, field or resource.
+
+	Returns
+	-------
+	str
+		Text produced by the requested lookup, conversion or formatting.
+	"""
 	if name not in GENERIC_FAMILIES: return name
 	available = available_families(root)
 	for candidate in GENERIC_FAMILIES[name]:
@@ -43,6 +57,20 @@ def resolve_family(root: tyx.ui.app.Application, name: str) -> str:
 
 
 def font_spec(root: tyx.ui.app.Application, role: str) -> dict[str, int | str]:
+	"""Return the font spec for the fonts.
+
+	Parameters
+	----------
+	root : tyx.ui.app.Application
+		Root directory or owning application for this operation.
+	role : str
+		Named editor color, font or formatting role.
+
+	Returns
+	-------
+	dict[str, int | str]
+		The font spec for the fonts.
+	"""
 	value = root.preferences.editor_fonts[role].copy()
 	value['family'] = resolve_family(root, value['family'])
 	if role == 'raw' and not monospaced(root,value['family']): value['family'] = resolve_family(root,'mono')
@@ -50,6 +78,20 @@ def font_spec(root: tyx.ui.app.Application, role: str) -> dict[str, int | str]:
 
 
 def monospaced(root: tyx.ui.app.Application, family: str) -> bool:
+	"""Return the monospaced for the fonts.
+
+	Parameters
+	----------
+	root : tyx.ui.app.Application
+		Root directory or owning application for this operation.
+	family : str
+		Family used by this operation.
+
+	Returns
+	-------
+	bool
+		The monospaced for the fonts.
+	"""
 	owner=root._root();resolved=resolve_family(root,family);key=resolved.casefold()
 	if not hasattr(owner,'_monospaced_fonts'):owner._monospaced_fonts={}
 	if key not in owner._monospaced_fonts:

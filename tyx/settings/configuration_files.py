@@ -17,6 +17,19 @@ class ConfigurationFile:
 
 
 def configuration_files(primary: Path) -> tuple[ConfigurationFile,...]:
+	"""Describe the nine configuration files and their owned setting keys.
+
+	Parameters
+	----------
+	primary : Path
+		Primary used by this operation.
+
+	Returns
+	-------
+	tuple[ConfigurationFile, ...]
+		Ordered file descriptions, each with a category, path and owned
+		keys.
+	"""
 	groups=(
 		('Appearance',primary.name,('theme','toolbar_display','toolbar_visible')),
 		('Colors','editor-colors.json',('editor_background','editor_colors','comparison_colors_version')),
@@ -32,6 +45,21 @@ def configuration_files(primary: Path) -> tuple[ConfigurationFile,...]:
 
 
 def stage_file(path: Path, data: bytes) -> Path:
+	"""Write configuration bytes to a private sibling staging file.
+
+	Parameters
+	----------
+	path : Path
+		Filesystem path of the file or directory being processed.
+	data : bytes
+		Input payload to inspect or transform.
+
+	Returns
+	-------
+	Path
+		Path to the temporary file containing the staged configuration
+		bytes.
+	"""
 	fd,name=tempfile.mkstemp(dir=path.parent,prefix='.tyx-settings-')
 	temporary=Path(name)
 	try:
@@ -45,6 +73,13 @@ class ConfigurationStore(SettingsStore):
 	def read(self) -> dict[str,object]:
 		# The primary file may still be an old, combined preferences file. Category
 		# files override only their own keys; opening the app performs no migration writes.
+		"""Merge legacy preferences with their category-specific overrides.
+
+		Returns
+		-------
+		dict[str, object]
+			Combined preferences with category values overriding legacy keys.
+		"""
 		values=super().read()
 		for item in configuration_files(self.path)[1:]:
 			data=SettingsStore(item.path).read()
@@ -52,6 +87,13 @@ class ConfigurationStore(SettingsStore):
 		return values
 
 	def write(self, values: Mapping[str,object]) -> None:
+		"""Save changed category files with staging and failure rollback.
+
+		Parameters
+		----------
+		values : Mapping[str, object]
+			Values supplied for validation, lookup or assignment.
+		"""
 		if self.suspended:return
 		self.path.parent.mkdir(parents=True,exist_ok=True)
 		staged: list[tuple[Path,Path,Path | None]]=[]

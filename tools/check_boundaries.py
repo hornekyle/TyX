@@ -31,14 +31,35 @@ def runtime_imports(source: str, module: str) -> list[tuple[int,str]]:
 	imports: list[tuple[int,str]]=[]
 	class Visitor(ast.NodeVisitor):
 		def visit_If(self, node: ast.If) -> None:
+			"""Visit the if.
+
+			Parameters
+			----------
+			node : ast.If
+				Parsed syntax node to inspect or translate.
+			"""
 			if ast.unparse(node.test) in ('TYPE_CHECKING','typing.TYPE_CHECKING'):
 				for child in node.orelse:self.visit(child)
 			else:self.generic_visit(node)
 
 		def visit_Import(self, node: ast.Import) -> None:
+			"""Visit the import.
+
+			Parameters
+			----------
+			node : ast.Import
+				Parsed syntax node to inspect or translate.
+			"""
 			imports.extend((node.lineno,alias.name) for alias in node.names)
 
 		def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+			"""Visit the import from.
+
+			Parameters
+			----------
+			node : ast.ImportFrom
+				Parsed syntax node to inspect or translate.
+			"""
 			name=node.module or ''
 			if node.level:name=resolve_name('.'*node.level+name,module.rpartition('.')[0])
 			imports.append((node.lineno,name))
@@ -74,6 +95,13 @@ def check_file(path: Path, root: Path=ROOT) -> list[str]:
 
 
 def main() -> int:
+	"""Run the check boundaries entry point.
+
+	Returns
+	-------
+	int
+		Integer result of the requested calculation or lookup.
+	"""
 	errors=[error for layer in FORBIDDEN for path in sorted((ROOT/'tyx'/layer).rglob('*.py')) for error in check_file(path)]
 	if errors:
 		print('\n'.join(errors));return 1

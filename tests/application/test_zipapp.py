@@ -15,10 +15,31 @@ from build_zipapp import build
 
 @pytest.fixture(scope='module')
 def archive(tmp_path_factory: Any) -> Any:
+	"""Return the archive for the zipapp.
+
+	Parameters
+	----------
+	tmp_path_factory : object
+		Test case tmp path factory supplied to this regression check.
+
+	Returns
+	-------
+	object
+		The archive for the zipapp.
+	"""
 	return build(tmp_path_factory.mktemp('zipapp') / 'writer.pyz')
 
 
 def test_archive_root_and_cli(archive: Any, tmp_path: Path) -> None:
+	"""Verify archive root and CLI.
+
+	Parameters
+	----------
+	archive : object
+		Test case archive supplied to this regression check.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	with zipfile.ZipFile(archive) as zipped:
 		assert zipped.testzip() is None
 		assert '__main__.py' in zipped.namelist()
@@ -32,6 +53,15 @@ def test_archive_root_and_cli(archive: Any, tmp_path: Path) -> None:
 
 
 def test_archive_headless_lyx_inspection(archive: Any, tmp_path: Path) -> None:
+	"""Verify archive headless LyX inspection.
+
+	Parameters
+	----------
+	archive : object
+		Test case archive supplied to this regression check.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	import json
 	from tests.core.test_lyx import native
 	path=tmp_path/'input.lyx';path.write_bytes(native())
@@ -41,6 +71,15 @@ def test_archive_headless_lyx_inspection(archive: Any, tmp_path: Path) -> None:
 
 
 def test_archive_resources_and_spawned_renderer(archive: Any, tmp_path: Path) -> None:
+	"""Verify archive resources and spawned renderer.
+
+	Parameters
+	----------
+	archive : object
+		Test case archive supplied to this regression check.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	code = '''
 import sys,time
 sys.path.insert(0,sys.argv[1])
@@ -75,6 +114,15 @@ finally:
 
 
 def test_archive_headless_lyx_import(archive: Any, tmp_path: Path) -> None:
+	"""Verify archive headless LyX import.
+
+	Parameters
+	----------
+	archive : object
+		Test case archive supplied to this regression check.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	from tests.core.test_lyx import native
 	source=tmp_path/'input.lyx';output=tmp_path/'output.typ'
 	source.write_bytes(native('\\begin_layout Standard\nImported text\n\\end_layout\n'))
@@ -84,6 +132,15 @@ def test_archive_headless_lyx_import(archive: Any, tmp_path: Path) -> None:
 
 
 def test_archive_renamed_to_tyx_accepts_requested_import_command(archive: Any, tmp_path: Path) -> None:
+	"""Verify archive renamed to TyX accepts requested import command.
+
+	Parameters
+	----------
+	archive : object
+		Test case archive supplied to this regression check.
+	tmp_path : Path
+		Isolated temporary directory supplied by pytest.
+	"""
 	import shutil
 	from tests.core.test_lyx import native
 	executable=tmp_path/'tyx';shutil.copy2(archive,executable);executable.chmod(0o755)
