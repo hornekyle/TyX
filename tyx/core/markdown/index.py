@@ -44,7 +44,22 @@ class MarkdownIndex(Index):
 		self.markers: list[Span]=[];self.links: list[Span]=[];self.strikes: list[Span]=[]
 		self.markdown_lists: list[MarkdownList]=[]
 		self.images: list[Span]=[]
-		excluded: list[tuple[int,int]]=[]
+		excluded = self._scan_blocks()
+		self._scan_inline_code(excluded)
+		self._scan_links(excluded)
+		self._scan_emphasis(excluded)
+		self._scan_ranges(excluded)
+
+	def _scan_blocks(self) -> list[tuple[int, int]]:
+		"""Index block structure and return ranges hidden from inline parsing.
+
+		Returns
+		-------
+		list of tuple of int
+			Block ranges excluded from subsequent inline scans.
+		"""
+		source = self.source
+		excluded: list[tuple[int, int]] = []
 		lines=list(re.finditer(r'[^\n]+\n?|\n',source));fence: tuple[str,int,int] | None=None
 		previous: tuple[int,int,str] | None=None;list_context=False;list_body=0
 		for line in lines:
@@ -84,6 +99,17 @@ class MarkdownIndex(Index):
 				if content.strip() and not content.startswith((' ','\t')):list_context=False
 		if fence is not None:
 			self.raw.append(Span(fence[2],len(source),'raw_block'));excluded.append((fence[2],len(source)))
+		return excluded
+
+	def _scan_inline_code(self, excluded: list[tuple[int, int]]) -> None:
+		"""Index inline code and comments before inline formatting.
+
+		Parameters
+		----------
+		excluded : list of tuple of int
+			Protected source intervals, extended by this parsing phase.
+		"""
+		source = self.source
 		masked=self.mask(source,excluded)
 		runs=list(re.finditer(r'<!--|`+',masked));by_length: dict[int,list[int]]={}
 		for number,run in enumerate(runs):
@@ -99,6 +125,16 @@ class MarkdownIndex(Index):
 			if next_run<len(positions):
 				end=runs[positions[next_run]].end();self.raw.append(Span(run.start(),end,'raw_inline'))
 				excluded.append((run.start(),end));covered=end
+
+	def _scan_links(self, excluded: list[tuple[int, int]]) -> None:
+		"""Index direct and reference images together with link destinations.
+
+		Parameters
+		----------
+		excluded : list of tuple of int
+			Protected source intervals, extended by this parsing phase.
+		"""
+		source = self.source
 		masked=self.mask(source,excluded)
 		parentheses: dict[int,int]={};stack: list[int]=[]
 		for token in re.finditer(r'\\.|[()\n]',masked):
@@ -123,6 +159,16 @@ class MarkdownIndex(Index):
 			key=' '.join((match[2] or match[1]).split()).casefold()
 			if key in definitions:self.images.append(Span(match.start(),match.end(),'image',definitions[key]))
 		self.images.sort(key=lambda span:span.start)
+
+	def _scan_emphasis(self, excluded: list[tuple[int, int]]) -> None:
+		"""Index emphasis and strikethrough outside protected content.
+
+		Parameters
+		----------
+		excluded : list of tuple of int
+			Protected source intervals, extended by this parsing phase.
+		"""
+		source = self.source
 		masked=self.mask(source,excluded)
 		for marker in ('***','___','**','__','*','_'):
 			escaped=re.escape(marker);boundary=r'\w\\_' if marker[0]=='_' else r'\\*'
@@ -135,6 +181,16 @@ class MarkdownIndex(Index):
 				delimiters.extend(((match.start(),start),(end,match.end())))
 			masked=self.mask(masked,delimiters);excluded.extend(delimiters)
 		for match in re.finditer(r'(?<![\\~])~~(?=\S)(.+?)(?<=\S)~~(?!~)',masked):self.strikes.append(Span(match.start()+2,match.end()-2,'strike'))
+
+	def _scan_ranges(self, excluded: list[tuple[int, int]]) -> None:
+		"""Resolve protected decorations and construct prose ranges.
+
+		Parameters
+		----------
+		excluded : list of tuple of int
+			Protected source intervals, extended by this parsing phase.
+		"""
+		source = self.source
 		# Code and comments override any block decoration found inside them.
 		protected=sorted((span.start,span.end) for span in (*self.raw,*self.comments))
 		starts=[a for a,b in protected]

@@ -98,3 +98,14 @@ def test_plain_table_needs_no_formatting_comment_or_warning(tmp_path: Path) -> N
 	assert 'table properties' not in result.text
 	assert not any(item.code=='table-formatting' for item in result.diagnostics)
 	assert compile_source(result.text,tmp_path).startswith(b'%PDF')
+
+
+def test_literal_breaks_survive_nested_note_insets() -> None:
+	"""Preserve line and page breaks inside custom note environments."""
+	body = 'Before'+inset('Newline newline', '')+'After'+inset('Newpage newpage', '')+'End'
+	result = convert(paragraph('Standard', inset('Note Note', paragraph('Plain Layout', body))))
+	assert '#note()[' in result.text
+	assert 'Before\\\nAfter' in result.text
+	assert '#pagebreak()' in result.text
+	assert 'End' in result.text
+	assert not any(item.code == 'unsupported-inset' for item in result.diagnostics)

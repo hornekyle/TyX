@@ -42,6 +42,38 @@ class PreferencesDialog(tk.Toplevel):
 		self.app = app
 		self.title('Preferences'); self.transient(app)
 		self.geometry('1040x720'); self.minsize(900,600)
+		self._initialize_variables()
+		notebook = self.notebook = ttk.Notebook(self,style='Preferences.TNotebook'); notebook.pack(fill='both',expand=True,padx=6,pady=6)
+		self.pages = {}
+		for name in ('Appearance','Editing','Colors','Fonts','Inline commands','Build','Panels','Spelling','Keyboard shortcuts','Configuration Files'):
+			frame = ttk.Frame(notebook,padding=8); frame.columnconfigure(1,weight=1)
+			notebook.add(frame,text=name); self.pages[name] = frame
+		self._build_appearance_page()
+		self._build_editing_page()
+		self._build_fonts_page()
+		self._build_colors_page()
+		self._build_commands_page()
+		self._build_build_page()
+		self._build_panels_page()
+		self._build_spelling_page()
+		self._build_shortcuts_page()
+		from tyx.ui.dialogs.settings_transfer import SettingsTransfer
+		self.transfer=SettingsTransfer(self)
+		self.error = ttk.Label(self,foreground='#c00000',wraplength=650)
+		self.error.pack(fill='x',padx=8)
+		buttons = ttk.Frame(self,padding=(6,0,6,6)); buttons.pack(fill='x')
+		IconButton(buttons,text='Cancel',command=self.destroy).pack(side='right')
+		IconButton(buttons,text='OK',command=lambda: self.apply(True)).pack(side='right',padx=4)
+		IconButton(buttons,text='Apply',command=self.apply).pack(side='right')
+		notebook.bind('<<NotebookTabChanged>>',self.page_changed,add=True)
+		if page in self.pages: notebook.select(self.pages[page])
+		self.bind('<Escape>',lambda e: self.destroy())
+		self.grab_set()
+		self.fit_interface()
+
+	def _initialize_variables(self) -> None:
+		"""Initialize dialog variables from the current application settings."""
+		app = self.app
 		prefs = app.preferences
 		self.theme = tk.StringVar(self,value=app.style.theme_use())
 		self.toolbar = tk.StringVar(self,value=app.toolbar_display.get())
@@ -58,26 +90,37 @@ class PreferencesDialog(tk.Toplevel):
 		self.render_figures = tk.BooleanVar(self,value=prefs.render_figures)
 		self.render_inline_commands = tk.BooleanVar(self,value=prefs.render_inline_commands)
 		self.positions = {name:tk.StringVar(self,value=panel.position) for name,panel in app.dock_host.panels.items()}
-		notebook = self.notebook = ttk.Notebook(self,style='Preferences.TNotebook'); notebook.pack(fill='both',expand=True,padx=6,pady=6)
-		self.pages = {}
-		for name in ('Appearance','Editing','Colors','Fonts','Inline commands','Build','Panels','Spelling','Keyboard shortcuts','Configuration Files'):
-			frame = ttk.Frame(notebook,padding=8); frame.columnconfigure(1,weight=1)
-			notebook.add(frame,text=name); self.pages[name] = frame
+
+	def _build_appearance_page(self) -> None:
+		"""Build toolbar, zoom and general appearance controls."""
+		app = self.app
 		frame = self.pages['Appearance']
-		for row,label in enumerate(('Tk theme','Toolbar display','Default document zoom (%)','Tab width (em)','Recent files to remember (0 disables)')):
-			ttk.Label(frame,text=label).grid(row=row,column=0,sticky='w',padx=(0,10),pady=6)
-		ttk.Combobox(frame,textvariable=self.theme,values=app.detect_themes(),state='readonly').grid(row=0,column=1,sticky='ew')
-		ttk.Combobox(frame,textvariable=self.toolbar,values=Preferences.MODES,state='readonly').grid(row=1,column=1,sticky='ew')
-		ttk.Spinbox(frame,from_=MIN_ZOOM,to=MAX_ZOOM,increment=ZOOM_STEP,textvariable=self.zoom,width=8).grid(row=2,column=1,sticky='w')
-		ttk.Spinbox(frame,from_=MIN_TAB_WIDTH,to=MAX_TAB_WIDTH,increment=0.25,textvariable=self.tab_width,width=8).grid(row=3,column=1,sticky='w')
-		ttk.Spinbox(frame,from_=0,to=MAX_RECENT_FILE_LIMIT,increment=1,textvariable=self.recent_file_limit,width=8).grid(row=4,column=1,sticky='w')
+		fields = (
+			('Tk theme', ttk.Combobox, self.theme, dict(values=app.detect_themes(), state='readonly')),
+			('Toolbar display', ttk.Combobox, self.toolbar, dict(values=Preferences.MODES, state='readonly')),
+			('Default document zoom (%)', ttk.Spinbox, self.zoom, dict(from_=MIN_ZOOM, to=MAX_ZOOM, increment=ZOOM_STEP, width=8)),
+			('Tab width (em)', ttk.Spinbox, self.tab_width, dict(from_=MIN_TAB_WIDTH, to=MAX_TAB_WIDTH, increment=0.25, width=8)),
+			('Recent files to remember (0 disables)', ttk.Spinbox, self.recent_file_limit, dict(from_=0, to=MAX_RECENT_FILE_LIMIT, increment=1, width=8)),
+		)
+		for row, (label, widget, variable, options) in enumerate(fields):
+			ttk.Label(frame, text=label).grid(row=row, column=0, sticky='w', padx=(0,10), pady=6)
+			widget(frame, textvariable=variable, **options).grid(row=row, column=1, sticky='ew' if widget is ttk.Combobox else 'w')
 		ttk.Checkbutton(frame,text='Show toolbar',variable=self.toolbar_visible).grid(row=5,column=0,columnspan=2,sticky='w',pady=6)
+
+	def _build_editing_page(self) -> None:
+		"""Build selection-wrapping controls."""
+		app = self.app
+		prefs = app.preferences
 		frame=self.pages['Editing']
 		ttk.Label(frame,text='Wrap selected text when an opening character is typed. Enter one opening/closing pair per line. Clear the list to disable.',wraplength=680).grid(row=0,column=0,columnspan=2,sticky='w',pady=6)
 		self.bracket_pairs=tk.Text(frame,width=20,height=10,undo=True)
 		self.bracket_pairs.grid(row=1,column=0,sticky='nw')
 		self.bracket_pairs.insert('1.0','\n'.join(prefs.bracket_pairs))
 
+	def _build_fonts_page(self) -> None:
+		"""Build font selectors and initialize lazy discovery state."""
+		app = self.app
+		prefs = app.preferences
 		frame = self.pages['Fonts']
 		families = sorted(available_families(app).values(), key=str.casefold)
 		self.font_candidates=iter(families);self.mono_families=[];self.font_timer=None;self.font_scan_started=False
@@ -98,6 +141,10 @@ class PreferencesDialog(tk.Toplevel):
 			ttk.Checkbutton(frame,variable=variables['italic']).grid(row=row,column=4)
 		ttk.Label(frame,text='Defaults: sans headings, serif body text, and monospaced raw text.\nGeneric families select a suitable installed font. Sizes scale with document zoom.\nThe raw font also applies to equation and command source fields.\nMath controls rendered previews; choose an OpenType math font installed on your device.\nNew Computer Modern Math is included with Typst. Source files are unchanged.',wraplength=700,justify='left').grid(row=5,column=0,columnspan=5,sticky='w',pady=16)
 		IconButton(frame,text='Restore font defaults',command=self.default_fonts).grid(row=6,column=0,columnspan=5,sticky='w',padx=4)
+
+	def _build_colors_page(self) -> None:
+		"""Build the color tree, controls and live example."""
+		app = self.app
 		frame = self.pages['Colors']
 		frame.rowconfigure(0,weight=1);frame.columnconfigure(0,weight=2);frame.columnconfigure(1,weight=3)
 		left=ttk.Frame(frame);left.grid(row=0,column=0,sticky='nsew',padx=(0,8))
@@ -132,19 +179,35 @@ class PreferencesDialog(tk.Toplevel):
 		self.color_tree.bind('<<TreeviewSelect>>',self.select_color)
 		self.color_tree.selection_set('background')
 		for key in self.color_vars:self.preview_colors(key,update_example=False)
+
+	def _build_commands_page(self) -> None:
+		"""Build the inline command list editor."""
+		app = self.app
 		frame = self.pages['Inline commands']
 		ttk.Label(frame,text='Command names to fold and edit inline (one per line).\nUse names without #. All arguments and the content body remain editable.').pack(anchor='w')
 		self.commands = tk.Text(frame,height=9,width=50,wrap='none',font='TkFixedFont')
 		apply_tabs(self.commands)
 		self.commands.pack(fill='both',expand=True,pady=5)
 		self.commands.insert('1.0','\n'.join(app.inline_commands))
+
+	def _build_build_page(self) -> None:
+		"""Build the named build configuration editor."""
+		app = self.app
 		from tyx.ui.dialogs.build_profiles import BuildProfiles
 		self.build_profiles=BuildProfiles(self,self.pages['Build'])
+
+	def _build_panels_page(self) -> None:
+		"""Build panel docking controls."""
+		app = self.app
 		frame = self.pages['Panels']
 		for row,(name,title) in enumerate((('references','References'),('outline','Document outline'),('build_output','Build output'),('find_replace','Find and replace'),('archive','Archive contents'))):
 			ttk.Label(frame,text=title).grid(row=row,column=0,sticky='w',pady=7,padx=(0,12))
 			ttk.Combobox(frame,textvariable=self.positions[name],values=Preferences.DOCK_POSITIONS,state='readonly').grid(row=row,column=1,sticky='ew')
 		ttk.Label(frame,text='You can also drag panel headers to an edge or outside the window to float.\nUse each panel’s ⋮ menu for docking and hiding.',wraplength=590).grid(row=row+1,column=0,columnspan=2,sticky='w',pady=12)
+
+	def _build_spelling_page(self) -> None:
+		"""Build dictionary and spell-checking controls."""
+		app = self.app
 		frame = self.pages['Spelling']
 		self.spell_enabled = tk.BooleanVar(value=app.spell_enabled.get())
 		self.spell_language = tk.StringVar(value=app.spell_language)
@@ -152,6 +215,10 @@ class PreferencesDialog(tk.Toplevel):
 		ttk.Label(frame,text='Dictionary language').grid(row=1,column=0,sticky='w',padx=(0,12))
 		ttk.Combobox(frame,textvariable=self.spell_language,values=app.spell_service.languages,state='readonly').grid(row=1,column=1,sticky='ew')
 		ttk.Label(frame,wraplength=600,justify='left',text='Dictionaries are detected through the device’s Enchant library. Install Enchant and the desired system dictionaries if none are listed. Restart after installing dictionaries. Only prose is checked; Typst code, directives, raw text, labels, references and math are excluded. Right-click an underlined word for corrections.').grid(row=2,column=0,columnspan=2,sticky='w',pady=12)
+
+	def _build_shortcuts_page(self) -> None:
+		"""Build the searchable keyboard shortcut editor."""
+		app = self.app
 		frame = self.pages['Keyboard shortcuts']
 		from tyx.ui.shortcuts import ACTIONS
 		self.shortcut_values = app.shortcuts.values.copy()
@@ -179,19 +246,6 @@ class PreferencesDialog(tk.Toplevel):
 		ttk.Label(frame,text='Search action names or assigned keys. Select an action, edit its keys and click Set. Use <Control-s>, <F5> or <Shift-Tab>. Separate alternatives with semicolons. Leave empty to disable.',wraplength=600).grid(row=4,column=0,columnspan=3,sticky='w',pady=6)
 		self.shortcut_search_trace = self.shortcut_search.trace_add('write',self.filter_shortcuts)
 		self.filter_shortcuts()
-		from tyx.ui.dialogs.settings_transfer import SettingsTransfer
-		self.transfer=SettingsTransfer(self)
-		self.error = ttk.Label(self,foreground='#c00000',wraplength=650)
-		self.error.pack(fill='x',padx=8)
-		buttons = ttk.Frame(self,padding=(6,0,6,6)); buttons.pack(fill='x')
-		IconButton(buttons,text='Cancel',command=self.destroy).pack(side='right')
-		IconButton(buttons,text='OK',command=lambda: self.apply(True)).pack(side='right',padx=4)
-		IconButton(buttons,text='Apply',command=self.apply).pack(side='right')
-		notebook.bind('<<NotebookTabChanged>>',self.page_changed,add=True)
-		if page in self.pages: notebook.select(self.pages[page])
-		self.bind('<Escape>',lambda e: self.destroy())
-		self.grab_set()
-		self.fit_interface()
 
 	def page_changed(self, event: tk.Event) -> None:
 		"""Handle changes to the page.

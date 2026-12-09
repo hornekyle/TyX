@@ -1,9 +1,10 @@
 """Construct the main window, menus, toolbars and docks."""
 from __future__ import annotations
 from typing import TYPE_CHECKING
+from collections.abc import Callable, Sequence
 
 if TYPE_CHECKING:
-	from tyx.ui.menus import Menu
+	from tyx.ui.menus import Menu, MenuBar
 
 
 import tkinter as tk
@@ -36,94 +37,202 @@ class MainWindowLayout:
 		self.inline_command_editor: tk.Text | None = None
 
 	def setup_menu(self) -> None:
-		"""Return the setup menu for the main window layout."""
-		if hasattr(self.app,"menu_widget"): self.app.menu_widget.destroy()
-		from tyx.ui.menus import Menu, MenuBar
+		"""Build main menus from commands and attach desktop menu export."""
+		if hasattr(self.app, 'menu_widget'):
+			self.app.menu_widget.destroy()
+		from tyx.ui.menus import MenuBar
 		menu = self.app.menu_widget = MenuBar(self.app)
-		children=self.app.pack_slaves()
-		menu.pack(fill='x',before=children[0]) if children else menu.pack(fill='x')
+		children = self.app.pack_slaves()
+		menu.pack(fill='x', before=children[0]) if children else menu.pack(fill='x')
+		self._setup_file_menu(menu)
+		self._setup_edit_menu(menu)
+		self._setup_insert_menu(menu)
+		self._setup_view_menu(menu)
+		self._setup_build_menu(menu)
+		self._setup_help_menu(menu)
+		if hasattr(self.app, 'global_menu'):
+			self.app.global_menu.set_menu(menu)
+
+	def _add_menu_commands(self, menu: Menu, entries: Sequence[tuple[str, str | None, Callable[[], object], str] | None]) -> None:
+		"""Populate ordered commands with their shortcut action identifiers.
+
+		Parameters
+		----------
+		menu : Menu
+			Menu receiving commands and separators.
+		entries : sequence of tuple or None
+			Label, action, callback and state records; None adds a separator.
+		"""
+		for entry in entries:
+			if entry is None:
+				menu.add_separator()
+				continue
+			label, action, callback, state = entry
+			menu.add_command(label=label, command=callback, state=state,
+				accelerator=self.app.shortcuts.label(action) if action else '')
+
+	def _setup_file_menu(self, menu: MenuBar) -> None:
+		"""Build the file menu and its dynamic submenus.
+
+		Parameters
+		----------
+		menu : MenuBar
+			Menu bar that owns this menu.
+		"""
+		from tyx.ui.menus import Menu
 		file = self.app.file_menu = Menu(menu, tearoff=False)
 		menu.add_cascade(label="File", menu=file)
-		file.add_command(label='New',command=self.app.new)
-		file.add_command(label='New archive project…',command=self.app.files.archives.new_project)
-		file.add_separator()
-		file.add_command(label='Open…',command=self.app.open)
+		self._add_menu_commands(file, (
+			('New', 'new', self.app.new, 'normal'),
+			('New archive project…', None, self.app.files.archives.new_project, 'normal'),
+			None,
+			('Open…', 'open', self.app.open, 'normal'),
+		))
 		self.app.recent_menu=Menu(file,tearoff=False)
 		file.add_cascade(label='Open Recent',menu=self.app.recent_menu)
-		file.add_command(label='Review Disk Version…',command=lambda:self.app.review_disk(self.app.active_tab))
-		file.add_command(label='Reload from Disk',command=lambda:self.app.reload_disk(self.app.active_tab))
-		file.add_separator()
-		file.add_command(label='Import LyX…',command=self.app.files.import_lyx)
-		file.add_separator()
-		file.add_command(label='Save',command=self.app.save)
-		file.add_command(label='Save as…',command=self.app.save_as)
-		file.add_command(label='Save all',command=self.app.save_all)
-		file.add_separator()
-		file.add_command(label='Close tab',command=self.app.close_tab)
-		file.add_command(label='Exit',command=self.app.close)
+		self._add_menu_commands(file, (
+			('Review Disk Version…', 'disk_review', lambda: self.app.review_disk(self.app.active_tab), 'normal'),
+			('Reload from Disk', 'disk_reload', lambda: self.app.reload_disk(self.app.active_tab), 'normal'),
+			None,
+			('Import LyX…', None, self.app.files.import_lyx, 'normal'),
+			None,
+			('Save', 'save', self.app.save, 'normal'),
+			('Save as…', 'save_as', self.app.save_as, 'normal'),
+			('Save all', 'save_all', self.app.save_all, 'normal'),
+			None,
+			('Close tab', 'close_tab', self.app.close_tab, 'normal'),
+			('Exit', 'quit', self.app.close, 'normal'),
+		))
 		self.app.refresh_recent_menu()
 
+	def _setup_edit_menu(self, menu: MenuBar) -> None:
+		"""Build the edit menu and its dynamic submenus.
+
+		Parameters
+		----------
+		menu : MenuBar
+			Menu bar that owns this menu.
+		"""
+		from tyx.ui.menus import Menu
 		edit = self.app.edit_menu = Menu(menu, tearoff=False)
 		menu.add_cascade(label="Edit", menu=edit)
-		edit.add_command(label="Undo", command=self.app.undo, accelerator="Ctrl+Z")
-		edit.add_command(label="Redo", command=self.app.redo, accelerator="Ctrl+Y")
-		edit.add_command(label='Find and replace…',command=self.app.show_find,accelerator='Ctrl+H')
-		for label, event in (("Cut", "<<Cut>>"), ("Copy", "<<Copy>>"), ("Paste", "<<Paste>>"), ("Select all", "<<SelectAll>>")):
-			edit.add_command(label=label, command=lambda e=event: self.app.clipboard_command(e))
+		self._add_menu_commands(edit, (
+			('Undo', 'undo', self.app.undo, 'normal'),
+			('Redo', 'redo', self.app.redo, 'normal'),
+			('Find and replace…', 'find', self.app.show_find, 'normal'),
+		))
+		self._add_menu_commands(edit, tuple(
+			(label, action, lambda e=event: self.app.clipboard_command(e), 'normal')
+			for label, action, event in (('Cut', 'cut', '<<Cut>>'), ('Copy', 'copy', '<<Copy>>'),
+				('Paste', 'paste', '<<Paste>>'), ('Select all', 'select_all', '<<SelectAll>>'))
+		))
+		self._add_menu_commands(edit, (
+			None,
+			('Preferences…', 'preferences', self.app.show_preferences, 'normal'),
+		))
+
+	def _setup_insert_menu(self, menu: MenuBar) -> None:
+		"""Build the insert menu and its dynamic submenus.
+
+		Parameters
+		----------
+		menu : MenuBar
+			Menu bar that owns this menu.
+		"""
+		from tyx.ui.menus import Menu
 		insert = self.app.insert_menu = Menu(menu, tearoff=False)
 		menu.add_cascade(label="Insert", menu=insert)
-		insert.add_command(label="Display equation", command=self.app.insert_equation, accelerator="Ctrl+E")
-		insert.add_command(label="Inline equation", command=lambda: self.app.insert_equation(False))
-		insert.add_command(label="Heading", command=lambda:self.app.active_view.insert_heading())
-		insert.add_command(label="Figure object", command=lambda: self.app.active_session().insert_blank_figure())
-		insert.add_command(label="Table", command=lambda:self.app.active_view.insert_table())
-		insert.add_command(label="Reference…", command=self.app.pick_reference, accelerator="Ctrl+R")
+		self._add_menu_commands(insert, (
+			('Display equation', 'equation', self.app.insert_equation, 'normal'),
+			('Inline equation', 'inline_equation', lambda: self.app.insert_equation(False), 'normal'),
+			('Heading', 'heading', lambda: self.app.active_view.insert_heading(), 'normal'),
+			('Figure object', 'figure', lambda: self.app.active_session().insert_blank_figure(), 'normal'),
+			('Table', 'table', lambda: self.app.active_view.insert_table(), 'normal'),
+			('Reference…', 'reference', self.app.pick_reference, 'normal'),
+		))
 		commands=Menu(insert,tearoff=False)
 		commands.postcommand=lambda:self.populate_inline_commands(commands,self.command_editor())
 		self.insert_command_menu=commands
 		self.populate_inline_commands(commands)
 		insert.add_cascade(label="Inline commands",menu=commands)
+
+	def _setup_view_menu(self, menu: MenuBar) -> None:
+		"""Build the view menu and its dynamic submenus.
+
+		Parameters
+		----------
+		menu : MenuBar
+			Menu bar that owns this menu.
+		"""
+		from tyx.ui.menus import Menu
 		view = Menu(menu, tearoff=False)
 		menu.add_cascade(label="View", menu=view)
-		view.add_checkbutton(label="Source view", variable=self.app.source_mode, command=self.app.toggle_source)
-		view.add_command(label='Split Horizontally',command=lambda:self.app.workspace.split('vertical'))
-		view.add_command(label='Split Vertically',command=lambda:self.app.workspace.split('horizontal'))
+		view.add_checkbutton(label="Source view", accelerator=self.app.shortcuts.label("source"), variable=self.app.source_mode, command=self.app.toggle_source)
+		self._add_menu_commands(view, (
+			('Split Horizontally', 'split_horizontal', lambda: self.app.workspace.split('vertical'), 'normal'),
+			('Split Vertically', 'split_vertical', lambda: self.app.workspace.split('horizontal'), 'normal'),
+		))
 		view.add_checkbutton(label="Show toolbar", variable=self.app.toolbar_visible, command=self.app.toggle_toolbar)
 		view.add_checkbutton(label="Lock toolbar location",variable=self.app.toolbar_location_locked,command=lambda:self.app.toolbar_dock.lock_changed())
-		view.add_command(label="Refresh equation images", command=self.app.refresh_images)
-		view.add_command(label='Document statistics…', command=self.app.show_statistics)
-		view.add_command(label='Reading level…', command=self.app.show_reading_level)
+		self._add_menu_commands(view, (
+			('Refresh equation images', 'refresh', self.app.refresh_images, 'normal'),
+			('Document statistics…', 'statistics', self.app.show_statistics, 'normal'),
+			('Reading level…', 'reading_level', self.app.show_reading_level, 'normal'),
+		))
 		self.app.view_menu = view
 		self.app.source_menu_index = 0
 		panels = Menu(view,tearoff=False)
 		view.add_cascade(label='Panels',menu=panels)
-		for name,title in (('references','References'),('outline','Document outline'),('build_output','Build output'),('find_replace','Find and replace'),('archive','Archive contents')):
-			panels.add_command(label='Show '+title,command=lambda key=name: self.app.show_find() if key=="find_replace" else self.app.show_panel(key))
-		edit.add_separator()
-		edit.add_command(label='Preferences…',command=self.app.show_preferences)
+		self._add_menu_commands(panels, tuple(
+			('Show '+title, action, lambda key=name: self.app.show_find() if key == 'find_replace' else self.app.show_panel(key), 'normal')
+			for name, title, action in (
+				('references', 'References', 'references_panel'),
+				('outline', 'Document outline', 'outline_panel'),
+				('build_output', 'Build output', 'build_panel'),
+				('find_replace', 'Find and replace', 'find_panel'),
+				('archive', 'Archive contents', None),
+			)
+		))
+
+	def _setup_build_menu(self, menu: MenuBar) -> None:
+		"""Build the build menu and its dynamic submenus.
+
+		Parameters
+		----------
+		menu : MenuBar
+			Menu bar that owns this menu.
+		"""
+		from tyx.ui.menus import Menu
 		build = Menu(menu,tearoff=False)
 		menu.add_cascade(label='Build',menu=build)
-		build.add_command(label='Build document',command=self.app.build_document,accelerator='F5')
-		build.add_command(label='Stop build',command=self.app.builds.stop)
-		build.add_command(label='Build archive with python-typst',command=self.app.builds.build_archive)
+		self._add_menu_commands(build, (
+			('Build document', 'build', self.app.build_document, 'normal'),
+			('Stop build', 'stop_build', self.app.builds.stop, 'normal'),
+			('Build archive with python-typst', None, self.app.builds.build_archive, 'normal'),
+		))
 		configurations=Menu(build,tearoff=False);build.add_cascade(label='Configuration',menu=configurations)
 		self.app.builds.create_configuration_menu(configurations)
+
+	def _setup_help_menu(self, menu: MenuBar) -> None:
+		"""Build the help menu and its dynamic submenus.
+
+		Parameters
+		----------
+		menu : MenuBar
+			Menu bar that owns this menu.
+		"""
+		from tyx.ui.menus import Menu
 		help_menu = Menu(menu, tearoff=False)
 		menu.add_cascade(label="Help", menu=help_menu)
-		help_menu.add_command(label="Instructions", command=self.app.help)
+		self._add_menu_commands(help_menu, (
+			('Instructions', 'help', self.app.help, 'normal'),
+		))
 		import sys
-		help_menu.add_command(label='Install…',command=self.app.install_application,state='normal' if sys.platform in ('linux','win32') else 'disabled')
-		help_menu.add_command(label='Uninstall…',command=self.app.uninstall_application,state='normal' if sys.platform in ('linux','win32') else 'disabled')
-		help_menu.add_command(label="About", command=self.app.show_about)
-		# Reflect remapped keys in every menu accelerator.
-		labels={'Reading level…':'reading_level','Document statistics…':'statistics','Split Horizontally':'split_horizontal','Split Vertically':'split_vertical','Review Disk Version…':'disk_review','Reload from Disk':'disk_reload','New':'new','Open…':'open','Save':'save','Save as…':'save_as','Save all':'save_all','Close tab':'close_tab','Exit':'quit','Undo':'undo','Redo':'redo','Cut':'cut','Copy':'copy','Paste':'paste','Select all':'select_all','Find and replace…':'find','Display equation':'equation','Inline equation':'inline_equation','Figure object':'figure','Reference…':'reference','Source view':'source','Refresh equation images':'refresh','Preferences…':'preferences','Build document':'build','Instructions':'help','Install…':'install','Heading':'heading','Table':'table','Stop build':'stop_build','Show References':'references_panel','Show Document outline':'outline_panel','Show Build output':'build_panel','Show Find and replace':'find_panel'}
-		for submenu in (file,edit,insert,view,panels,build,help_menu):
-			for index in range((submenu.index('end') or 0)+1):
-				if submenu.type(index) in ('command','checkbutton'):
-					action=labels.get(submenu.entrycget(index,'label'))
-					if action:submenu.entryconfigure(index,accelerator=self.app.shortcuts.label(action))
-
-		if hasattr(self.app,'global_menu'):self.app.global_menu.set_menu(self.app.menu_widget)
+		self._add_menu_commands(help_menu, (
+			('Install…', 'install', self.app.install_application, 'normal' if sys.platform in ('linux', 'win32') else 'disabled'),
+			('Uninstall…', None, self.app.uninstall_application, 'normal' if sys.platform in ('linux', 'win32') else 'disabled'),
+			('About', None, self.app.show_about, 'normal'),
+		))
 
 	def remember_inline_command_editor(self, event: tk.Event) -> None:
 		"""Remember the inline command editor.

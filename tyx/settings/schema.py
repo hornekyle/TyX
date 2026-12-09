@@ -1,6 +1,6 @@
 """Typed settings groups exchanged between preferences and GUI controllers."""
 from __future__ import annotations
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from collections.abc import Mapping
 from typing import cast
 from tyx.settings.brackets import DEFAULT_BRACKET_PAIRS
@@ -51,6 +51,8 @@ class SpellingSettings:
 	spell_enabled: bool
 	spell_language: str
 
+
+SETTINGS_FIELDS = tuple(item.name for group in (AppearanceSettings, EditingSettings, BuildSettings, WorkspaceSettings, SpellingSettings) for item in fields(group))
 
 @dataclass(frozen=True)
 class SettingsSnapshot:

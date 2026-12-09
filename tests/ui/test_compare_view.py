@@ -76,8 +76,14 @@ def test_ctrl_m_upgrade_preserves_custom_bindings_and_explicit_new_unbinding(tmp
 	assert prefs.shortcuts['inline_equation'] == '<Control-m>'
 	prefs.save(shortcuts={'inline_equation':''})
 	assert Preferences(path).shortcuts['inline_equation'] == ''
+	# Each legacy migration case needs its own configuration directory.
+	# A prior save creates category files that override the legacy file.
+	path = tmp_path/'custom'/'prefs.json'
+	path.parent.mkdir()
 	path.write_text(json.dumps({'shortcuts':{'inline_equation':'', 'save':'<Control-m>'}}))
 	prefs = Preferences(path)
 	assert prefs.shortcuts['inline_equation'] == '' and prefs.shortcuts['save'] == '<Control-m>'
+	path = tmp_path/'alternate'/'prefs.json'
+	path.parent.mkdir()
 	path.write_text(json.dumps({'shortcuts':{'inline_equation':'<Control-i>'}}))
 	assert Preferences(path).shortcuts['inline_equation'] == '<Control-i>'

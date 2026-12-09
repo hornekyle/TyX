@@ -639,7 +639,34 @@ class WritingText(tk.Text):
 		anchors=None
 		if self._document is self.app.document and change is not None and change[0] is self._source and change[1] is self.app.document.text and len(change[2])==1:
 			anchors=self.spelling.source_anchors(self._source)
-		if self._tokens is None and not replace_all:
+		if not replace_all:self._restore_projection_tokens()
+		self._projected_source_mode = self.app.source_mode.get()
+		view = self.yview()
+		text = self.app.document.text
+		display, spacing_widths = self._projection_display(text)
+		components = list(self.app.document.index.components) if not self.app.source_mode.get() else []
+		reusable = self._reusable_components(text, replace_all)
+		views, tokens = self._component_tokens(display, components, reusable)
+		self._patch_projection(tokens, views, replace_all)
+		self._views, self._tokens = views, tokens
+		self._source, self._document = text, self.app.document
+		self._display_source = display
+		self._refresh_projected_components(views)
+		self._map_segments(tokens, views)
+		for width in self._list_spacing.keys()-spacing_widths:del self._list_spacing[width]
+		if anchors is not None:self.spelling.restore_source_anchors(anchors,change[2][0])
+		self.raw("tag", "remove", "sel", "1.0", "end")
+		self.raw("mark", "set", "insert", self.widget_index(cursor))
+		if view:
+			self.yview_moveto(view[0])
+		self.formatting.request(immediate=replace_all or not source_changed)
+		self.set_selection_anchor()
+		self.event_generate("<<ProjectionChanged>>", when="tail")
+
+	def _restore_projection_tokens(self) -> None:
+		"""Reconstruct old tokens only when their cached list was discarded.
+		"""
+		if self._tokens is None:
 			self._tokens = []
 			previous = 0
 			for identity, view in self._views.items():
@@ -647,9 +674,20 @@ class WritingText(tk.Text):
 				self._tokens.append(('component', identity))
 				previous = view.span.end
 			self._tokens.extend(self._display_source[previous:])
-		self._projected_source_mode = self.app.source_mode.get()
-		view = self.yview()
-		text = self.app.document.text
+
+	def _projection_display(self, text: str) -> tuple[list[str | tuple[str, int]], set[int]]:
+		"""Prepare display tokens and list-spacing resources.
+
+		Parameters
+		----------
+		text : str
+			Canonical source text for the new projection.
+
+		Returns
+		-------
+		tuple[list[str | tuple[str, int]], set[int]]
+			Projection data for the next update stage.
+		"""
 		display: list[str | tuple[str,int]] = list(text)
 		spacing_widths=set()
 		if not self.app.source_mode.get():
@@ -659,7 +697,23 @@ class WritingText(tk.Text):
 				if text[separator:separator+1] in (' ','\t'):
 					display[separator] = ('separator',gap)
 					self._spacing_image(gap);spacing_widths.add(gap)
-		components = list(self.app.document.index.components) if not self.app.source_mode.get() else []
+		return display, spacing_widths
+
+	def _reusable_components(self, text: str, replace_all: bool) -> dict[tuple[int, int], int]:
+		"""Match existing component identities to unchanged source ranges.
+
+		Parameters
+		----------
+		text : str
+			Updated canonical source text.
+		replace_all : bool
+			Whether this representation requires a full replacement.
+
+		Returns
+		-------
+		dict[tuple[int, int], int]
+			Projection data for the next update stage.
+		"""
 		reusable = {}
 		if not replace_all:
 			blocks = [(a, c, b - a) for kind, a, b, c, d in changed_opcodes(self._source, text) if kind == "equal"]
@@ -668,6 +722,25 @@ class WritingText(tk.Text):
 					if a <= old.span.start and old.span.end <= a + size:
 						reusable[(b + old.span.start - a, b + old.span.end - a)] = identity
 						break
+		return reusable
+
+	def _component_tokens(self, display: list[str | tuple[str, int]], components: list[Span], reusable: dict[tuple[int, int], int]) -> tuple[dict[int, ComponentView], list[str | tuple[str, int]]]:
+		"""Build component tokens while retaining reusable native widgets.
+
+		Parameters
+		----------
+		display : list
+			Source characters and list separator tokens.
+		components : list of Span
+			Components in source order.
+		reusable : dict
+			Updated component spans mapped to retained identities.
+
+		Returns
+		-------
+		tuple[dict[int, ComponentView], list[str | tuple[str, int]]]
+			Projection data for the next update stage.
+		"""
 		views, tokens = {}, []
 		previous = 0
 		for span in components:
@@ -686,6 +759,20 @@ class WritingText(tk.Text):
 			tokens.append(("component", identity))
 			previous = span.end
 		tokens.extend(display[previous:])
+		return views, tokens
+
+	def _patch_projection(self, tokens: list[str | tuple[str, int]], views: dict[int, ComponentView], replace_all: bool) -> None:
+		"""Patch native text after disposing only obsolete components.
+
+		Parameters
+		----------
+		tokens : list
+			New display token sequence.
+		views : dict
+			Components retained or constructed for the new projection.
+		replace_all : bool
+			Whether to bypass incremental diffing.
+		"""
 		# Separate documents share no component identities. Diffing their prose
 		# can be quadratic and serves no purpose when replacing the whole view.
 		# Switching representations is a known whole-view replacement. A character
@@ -712,9 +799,15 @@ class WritingText(tk.Text):
 				last = self.raw("index", f"1.0+{old_offsets[b]}c")
 				self.raw("delete", first, last)
 				self._insert_tokens(first, tokens[c:d], views)
-		self._views, self._tokens = views, tokens
-		self._source, self._document = text, self.app.document
-		self._display_source = display
+
+	def _refresh_projected_components(self, views: dict[int, ComponentView]) -> None:
+		"""Refresh component preview bindings after installing the projection.
+
+		Parameters
+		----------
+		views : dict
+			Installed components keyed by identity.
+		"""
 		self.equation_widgets = [v.widget for v in views.values() if v.span.kind == "equation"]
 		self.figure_widgets = [v.widget for v in views.values() if v.span.kind == "figure"]
 		self.command_widgets = [v.widget for v in views.values() if v.span.kind == "custom_command"]
@@ -723,16 +816,6 @@ class WritingText(tk.Text):
 			if v.span.kind in ('figure', 'custom_command') and not v.draft:v.widget.refresh_preview(blocks[v.span.start])
 		self.app.preview_bindings = [v.widget.preview_binding for v in views.values() if hasattr(v.widget, 'preview_binding') and not v.draft]
 		self.app.requests = [v.widget.render_request for v in views.values() if hasattr(v.widget, 'preview_binding') and not v.draft and not v.widget.preview_binding.populated]
-		self._map_segments(tokens, views)
-		for width in self._list_spacing.keys()-spacing_widths:del self._list_spacing[width]
-		if anchors is not None:self.spelling.restore_source_anchors(anchors,change[2][0])
-		self.raw("tag", "remove", "sel", "1.0", "end")
-		self.raw("mark", "set", "insert", self.widget_index(cursor))
-		if view:
-			self.yview_moveto(view[0])
-		self.formatting.request(immediate=replace_all or not source_changed)
-		self.set_selection_anchor()
-		self.event_generate("<<ProjectionChanged>>", when="tail")
 
 	def decorate_lists(self) -> None:
 		"""Style list identifiers and align continuation lines to tab-based margins."""
