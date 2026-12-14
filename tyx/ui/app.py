@@ -272,15 +272,20 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		"""
 		return self.active_view.cancel_equation()
 
-	def finish_draft(self) -> bool:
-		"""Finish the draft.
+	def finish_draft(self, *, confirm: bool=True) -> bool:
+		"""Finish component edits, optionally asking whether to keep them.
+
+		Parameters
+		----------
+		confirm : bool, optional
+			Ask before applying or discarding edits; saves apply them directly.
 
 		Returns
 		-------
 		bool
 			Whether the requested operation or condition succeeded.
 		"""
-		return self.active_view.finish_draft()
+		return self.active_view.finish_draft(confirm=confirm)
 
 	def toggle_source(self) -> None:
 		"""Toggle the source."""

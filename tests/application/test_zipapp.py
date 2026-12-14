@@ -85,7 +85,9 @@ import sys,time
 sys.path.insert(0,sys.argv[1])
 import tyx
 from importlib.resources import files
-from tyx.completion import symbols
+from tyx.completion import symbols, emoji_symbols
+assert emoji_symbols()[":face.smile"] == "😄"
+assert files("tyx").joinpath("assets/emoji_symbols_LICENSE.md").is_file()
 from tyx.markdown_help import HelpBook
 book=HelpBook()
 assert len(book.navigation()[3])==3

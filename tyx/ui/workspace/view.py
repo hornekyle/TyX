@@ -498,15 +498,20 @@ class DocumentView(ComponentController):
 		"""Focus the editor."""
 		self.editor.focus_set()
 
-	def finish_draft(self) -> bool:
-		"""Finish the draft.
+	def finish_draft(self, *, confirm: bool=True) -> bool:
+		"""Finish component edits, optionally asking whether to keep them.
+
+		Parameters
+		----------
+		confirm : bool, optional
+			Ask before applying or discarding edits; saves apply them directly.
 
 		Returns
 		-------
 		bool
 			Whether the requested operation or condition succeeded.
 		"""
-		return all(ComponentController.finish_draft(view) for view in list(self.owner_doc.views))
+		return all(ComponentController.finish_draft(view, confirm=confirm) for view in list(self.owner_doc.views))
 
 	def document_break_group(self) -> None:
 		"""Finish the current undo coalescing group."""

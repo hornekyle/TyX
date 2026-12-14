@@ -324,8 +324,13 @@ class EditorController:
 		frame.preview_binding = PreviewBinding(label, request.key, False, request = request)
 		return frame
 
-	def finish_draft(self) -> bool:
-		"""Finish the draft.
+	def finish_draft(self, *, confirm: bool=True) -> bool:
+		"""Finish component edits, optionally asking whether to keep them.
+
+		Parameters
+		----------
+		confirm : bool, optional
+			Ask before applying or discarding edits; saves apply them directly.
 
 		Returns
 		-------
@@ -334,11 +339,11 @@ class EditorController:
 		"""
 		if self.context.draft is None:
 			return True
-		answer = messagebox.askyesnocancel("Component edit", "Apply this component and its nested edits before continuing?\nChoose No to discard it and its nested edits.", parent=self.context.root_application)
+		answer = True if not confirm else messagebox.askyesnocancel("Component edit", "Apply this component and its nested edits before continuing?\nChoose No to discard it and its nested edits.", parent=self.context.root_application)
 		if answer is None:
 			return False
 		if answer:
-			self.context.draft.apply()
+			self.context.draft.apply(require_preview=confirm)
 			return self.context.draft is None
 		self.context.cancel_equation()
 		return True
@@ -611,15 +616,20 @@ class EditorHost:
 		"""
 		return self.editing.make_equation(master, span)
 
-	def finish_draft(self) -> bool:
-		"""Finish the draft.
+	def finish_draft(self, *, confirm: bool=True) -> bool:
+		"""Finish component edits, optionally asking whether to keep them.
+
+		Parameters
+		----------
+		confirm : bool, optional
+			Ask before applying or discarding edits; saves apply them directly.
 
 		Returns
 		-------
 		bool
 			Whether the requested operation or condition succeeded.
 		"""
-		return self.editing.finish_draft()
+		return self.editing.finish_draft(confirm=confirm)
 
 	def toggle_source(self) -> None:
 		"""Toggle the source."""

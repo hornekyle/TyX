@@ -8,7 +8,7 @@ from tyx.core.document import Document
 from tyx.core.syntax import Index
 from tyx.ui.editor.autosize import AutoFitText
 from tyx.ui.editor.colors import text_options
-from tyx.ui.editor.completion import LatexCompletion
+from tyx.ui.editor.completion import LatexCompletion, EmojiCompletion
 from tyx.ui.editor.highlighting import highlight_commands, highlight_labels
 from tyx.ui.editor.formatting import FORMATTING_DELAY_MS
 from tyx.ui.editor.tabulation import apply_tabs
@@ -48,6 +48,7 @@ class ArgumentField:
 		from tyx.ui.editor.completion import LabelCompletion
 		self.arguments_text.label_completion=LabelCompletion(self.arguments_text,self.app,code=True)
 		self.arguments_text.completion=LatexCompletion(self.arguments_text)
+		self.arguments_text.emoji_completion=EmojiCompletion(self.arguments_text)
 		self.arguments_text.bind("<Control-Return>", lambda e: self.apply())
 		self.arguments_text.bind("<Escape>", lambda e: self.cancel())
 		self.arguments_text.bind("<Control-z>", lambda e: self.undo_arguments())

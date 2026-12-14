@@ -1,4 +1,4 @@
-"""Offline LaTeX-to-Unicode completion for writing and source editors."""
+"""Offline LaTeX, Typst emoji and label completion for editable text."""
 from __future__ import annotations
 from typing import TYPE_CHECKING
 
@@ -25,6 +25,35 @@ def symbols() -> dict[str, str]:
 		Backslash commands mapped to their Unicode replacement strings.
 	"""
 	return json.loads(files("tyx").joinpath("assets/latex_symbols.json").read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def emoji_symbols() -> dict[str, str]:
+	"""Load Typst emoji names and their Unicode strings once per process.
+
+	Returns
+	-------
+	dict of str to str
+		Colon-prefixed Typst names, including dotted variants and aliases.
+	"""
+	return json.loads(files('tyx').joinpath('assets/emoji_symbols.json').read_text(encoding='utf-8'))
+
+
+def emoji_before_cursor(text: str) -> str | None:
+	"""Find a colon-prefixed Typst emoji name immediately before the cursor.
+
+	Parameters
+	----------
+	text : str
+		Current line up to the insertion cursor.
+
+	Returns
+	-------
+	str or None
+		Emoji prefix outside identifiers, escaped colons and reference names.
+	"""
+	match = re.search(r'(?<![\w\\:@./-])(:[A-Za-z][A-Za-z.]*)$', text)
+	return match[1] if match else None
 
 
 def command_before_cursor(text: str) -> str | None:
@@ -107,8 +136,23 @@ class LatexCompletion:
 			return None
 		if hasattr(self.text,'source_offset'):
 			cursor=self.text.source_offset('insert');source=self.text.app.document.text
-			return command_before_cursor(source[source.rfind('\n',0,cursor)+1:cursor])
-		return command_before_cursor(self.text.get("insert linestart", "insert"))
+			return self.prefix_before_cursor(source[source.rfind('\n',0,cursor)+1:cursor])
+		return self.prefix_before_cursor(self.text.get("insert linestart", "insert"))
+
+	def prefix_before_cursor(self, text: str) -> str | None:
+		"""Extract the active LaTeX prefix from text before the cursor.
+
+		Parameters
+		----------
+		text : str
+			Current line before the insertion cursor.
+
+		Returns
+		-------
+		str or None
+			Unescaped LaTeX command prefix, when present.
+		"""
+		return command_before_cursor(text)
 
 	def keyrelease(self, event: tk.Event) -> None:
 		"""Update LaTeX completion after an editing key is released.
@@ -310,6 +354,62 @@ class LatexCompletion:
 		if event.widget == self.text:
 			self.hide()
 			self.text.unbind_class(self.tag, "<KeyPress>")
+
+
+class EmojiCompletion(LatexCompletion):
+	"""Complete colon-prefixed Typst emoji with the symbol popup controls.
+
+	Parameters
+	----------
+	text : tkinter.Text
+		Editor receiving Typst emoji-to-Unicode completion.
+	"""
+
+	def prefix_before_cursor(self, text: str) -> str | None:
+		"""Extract a Typst emoji prefix instead of a LaTeX command.
+
+		Parameters
+		----------
+		text : str
+			Current line before the insertion cursor.
+
+		Returns
+		-------
+		str or None
+			Colon-prefixed emoji name, when present.
+		"""
+		return emoji_before_cursor(text)
+
+	def candidates(self, command: str) -> tuple[tuple[str, str], ...]:
+		"""Filter Typst's emoji names by the current colon prefix.
+
+		Parameters
+		----------
+		command : str
+			Colon and the typed portion of a Typst emoji name.
+
+		Returns
+		-------
+		tuple of tuple of str
+			Matching Typst emoji names and Unicode strings.
+		"""
+		return tuple((name, value) for name, value in emoji_symbols().items() if name.startswith(command))
+
+	def headings(self) -> tuple[str, str]:
+		"""Label the shared popup with Typst emoji terminology.
+
+		Returns
+		-------
+		tuple of str
+			Emoji and Typst name column headings.
+		"""
+		return ('Emoji', 'Typst name')
+
+	def accept(self) -> None:
+		"""Insert an emoji as a separate source-model or Tk undo step."""
+		if hasattr(self.text, 'source_offset'):self.text.app.document_break_group()
+		super().accept()
+		if hasattr(self.text, 'source_offset'):self.text.app.document_break_group()
 
 
 class LabelCompletion(LatexCompletion):
