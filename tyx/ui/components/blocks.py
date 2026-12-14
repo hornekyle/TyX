@@ -128,8 +128,13 @@ class InlineBlock(ttk.Frame):
 		root = self.app.root_application
 		root.queue_reveal(self.body.editor)
 
-	def apply(self) -> str:
+	def apply(self, *, require_preview: bool=True) -> str:
 		"""Apply the inline block.
+
+		Parameters
+		----------
+		require_preview : bool, optional
+			Require successful equation previews for manual Apply actions.
 
 		Returns
 		-------
@@ -138,7 +143,7 @@ class InlineBlock(ttk.Frame):
 		"""
 		for session in self.sessions:
 			if session.draft is not None:
-				session.draft.apply()
+				session.draft.apply(require_preview=require_preview)
 				if session.draft is not None:
 					self.app.status.set("Finish the nested component edit before applying this block.")
 					return "break"

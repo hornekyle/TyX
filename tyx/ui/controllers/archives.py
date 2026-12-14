@@ -148,7 +148,7 @@ class ArchiveController:
 		"""
 		tabs=[tab for tab in self.app.tabs if tab.session.archive is project and not tab.document.read_only]
 		for tab in tabs:
-			if not tab.finish_draft():return False
+			if not tab.finish_draft(confirm=False):return False
 		documents=[tab.document for tab in tabs]
 		values={doc.path:doc.original_bytes if not doc.dirty and doc.original_bytes is not None else (('\ufeff' if doc.bom else '')+doc.text.replace('\n',doc.newline)).encode('utf-8') for doc in documents}
 		old=project.path

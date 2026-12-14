@@ -2,6 +2,12 @@
 
 Use **File → Open** to open documents in tabs. **Ctrl+N** creates a document, **Ctrl+S** saves, and **Ctrl+W** closes the active tab. Change default shortcuts in [Preferences](../settings.md#keyboard-shortcuts).
 
+Saving also keeps edits in any open equation, figure or custom-command inset,
+including nested insets and edits staged in another view of the same file.
+There is no inset confirmation dialog during Save, Save As or Save All, and
+saving does not wait for equation preview rendering. Closing or discarding
+work still uses the existing confirmation process.
+
 Drag an open file's tab along the tab strip to change its position. Tab order is
 also used by next/previous-tab shortcuts. Moving a tab preserves its document,
 undo history, split views and any staged component edits. The close button and
@@ -20,6 +26,12 @@ Type a backslash and a prefix such as `\alp`; arrows navigate suggestions,
 Tab or Enter inserts the selected Unicode symbol, and Escape dismisses the
 menu. Each substitution is one undo step. Existing reference completion works
 alongside symbol completion. Completion keys remain configurable in Preferences.
+
+Emoji completion uses the same controls with `:` instead of `\`. Names come
+from Typst's `emoji` module: for example, `:face.grin` inserts 😀,
+`:face.smile` inserts 😄, and `:heart` inserts ❤️. Dotted variants are supported,
+and no closing colon is needed. The bundled catalog works offline in the same
+editable surfaces as LaTeX completion.
 
 ## Source and indentation
 

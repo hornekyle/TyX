@@ -76,7 +76,7 @@ class ShortcutManager:
 				widget.bind('<<Paste>>',lambda event:paste_selection(event.widget))
 				widget._selection_paste_installed=True
 		tags=tuple(tag for tag in widget.bindtags() if tag not in (self.tag,self.enter_tag))
-		position=max((i+1 for i,tag in enumerate(tags) if str(tag).startswith(('LatexCompletion:','LabelCompletion:'))),default=0)
+		position=max((i+1 for i,tag in enumerate(tags) if str(tag).startswith(('LatexCompletion:','LabelCompletion:','EmojiCompletion:'))),default=0)
 		widget.bindtags((self.enter_tag,*tags[:position],self.tag,*tags[position:]))
 
 	def keypad_enter(self,event: tk.Event) -> str:

@@ -589,7 +589,7 @@ class FileController:
 			Whether the requested operation or condition succeeded.
 		"""
 		for owner in list(self.app.tabs):
-			if not owner.finish_draft():return False
+			if not owner.finish_draft(confirm=False):return False
 			if owner.document.dirty or owner is self.app.active_tab and owner.document.path is None and (owner.document.text or not self.archives.projects):
 				if not self.app.save_document(owner):return False
 		for project in list(self.archives.projects.values()):
@@ -611,7 +611,7 @@ class FileController:
 			Whether the requested operation or condition succeeded.
 		"""
 		if owner.document.read_only:return True
-		if not owner.finish_draft():return False
+		if not owner.finish_draft(confirm=False):return False
 		if owner.session.archive is not None:return self.archives.save(owner.session.archive)
 		path=owner.document.path
 		if path is None:
@@ -640,7 +640,7 @@ class FileController:
 		"""
 		if self.app.document.read_only:return False
 		if self.app.active_tab.session.archive is not None:return self.archives.save_as(self.app.active_tab.session.archive)
-		if not self.app.finish_draft():
+		if not self.app.finish_draft(confirm=False):
 			return False
 		from tyx.ui.dialogs import files as filedialog
 		origin=self.app.document.path or self.app.active_tab.session.import_source
@@ -679,6 +679,7 @@ class FileController:
 			Whether the requested operation or condition succeeded.
 		"""
 		if owner.document.read_only:return False
+		if not owner.finish_draft(confirm=False):return False
 		if owner.session.archive is not None:return self.archives.save(owner.session.archive,Path(path) if path and Path(path).suffix.lower()=='.typz' else None)
 		try:
 			destination=Path(path).resolve();document=owner.document

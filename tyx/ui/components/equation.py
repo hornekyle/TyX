@@ -9,7 +9,7 @@ from tyx.services.rendering import Request
 from tyx.ui.components.layout import component_content_width, component_line_width, track_component_position
 from tyx.ui.editor.autosize import AutoFitText
 from tyx.ui.editor.colors import text_options, color_equation_box
-from tyx.ui.editor.completion import LatexCompletion
+from tyx.ui.editor.completion import LatexCompletion, EmojiCompletion
 from tyx.ui.editor.highlighting import highlight_commands, highlight_raw
 from tyx.ui.editor.tabulation import apply_tabs
 from tyx.ui.icons import IconButton
@@ -72,6 +72,7 @@ class InlineEquation(ttk.Frame):
 		self.code.bind("<Control-Return>", lambda e: self.apply())
 		self.code.bind("<Escape>", lambda e: app.cancel_equation())
 		self.code.completion = LatexCompletion(self.code)
+		self.code.emoji_completion = EmojiCompletion(self.code)
 		self.preview_frame=ttk.Frame(self.content)
 		self.preview_frame.pack(anchor="w",pady=2)
 		self.preview_fill='none'
@@ -232,22 +233,28 @@ class InlineEquation(ttk.Frame):
 			self.preview.configure(text="Rendering preview…")
 		self.app.queue_rendering()
 
-	def apply(self) -> str:
+	def apply(self, *, require_preview: bool=True) -> str:
 		"""Apply the inline equation.
+
+		Parameters
+		----------
+		require_preview : bool, optional
+			Require successful equation previews for manual Apply actions.
 
 		Returns
 		-------
 		str
 			Text produced by the requested lookup, conversion or formatting.
 		"""
-		if self.timer:
-			self.after_cancel(self.timer)
-			self.request_preview()
-		request = self.app.equation_request(self.span, self.value)
-		result = self.app.root_application.render_result(request.key) if self.key == request.key else None
-		if result is None or result.error:
-			self.app.status.set("Correct the equation or wait for its preview, then apply again. Escape cancels.")
-			return "break"
+		if require_preview:
+			if self.timer:
+				self.after_cancel(self.timer)
+				self.request_preview()
+			request = self.app.equation_request(self.span, self.value)
+			result = self.app.root_application.render_result(request.key) if self.key == request.key else None
+			if result is None or result.error:
+				self.app.status.set("Correct the equation or wait for its preview, then apply again. Escape cancels.")
+				return "break"
 		start, end = self.span.start, self.span.end
 		value = self.value
 		self.app.document.replace(start, end, value, start)

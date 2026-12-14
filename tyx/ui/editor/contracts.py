@@ -335,8 +335,13 @@ class EditorContext(Protocol):
 			Value produced by the requested operation.
 		"""
 		...
-	def finish_draft(self) -> bool:
-		"""Finish the draft.
+	def finish_draft(self, *, confirm: bool=True) -> bool:
+		"""Finish component edits, optionally asking whether to keep them.
+
+		Parameters
+		----------
+		confirm : bool, optional
+			Ask before applying or discarding edits; saves apply them directly.
 
 		Returns
 		-------

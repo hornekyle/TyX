@@ -163,9 +163,10 @@ class WritingText(tk.Text):
 		app.root_application.shortcuts.install(self)
 		self.set_selection_anchor()
 		if not getattr(app,"spell_readonly",False):
-			from tyx.ui.editor.completion import LabelCompletion, LatexCompletion
+			from tyx.ui.editor.completion import LabelCompletion, LatexCompletion, EmojiCompletion
 			if app.document.syntax=='typst':self.label_completion = LabelCompletion(self,app)
 			self.completion = LatexCompletion(self)
+			self.emoji_completion = EmojiCompletion(self)
 
 	@property
 	def projection_ready(self) -> bool:
@@ -345,6 +346,7 @@ class WritingText(tk.Text):
 		if hasattr(self,'editor_menu'):self.editor_menu.close()
 		if hasattr(self,"label_completion"):self.label_completion.hide()
 		if hasattr(self,"completion"):self.completion.hide()
+		if hasattr(self,"emoji_completion"):self.emoji_completion.hide()
 		self._list_spacing.clear()
 		self.formatting.close()
 		self.spelling.close()
