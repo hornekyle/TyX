@@ -12,7 +12,7 @@
 
 + Analyze the measurements.
 
-An unindented paragraph ends the list.
+A non-indented paragraph ends the list.
 
 5. An explicit source number.
 + Continue automatically.
