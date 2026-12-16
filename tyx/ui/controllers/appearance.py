@@ -37,6 +37,8 @@ from tyx.ui.components.arguments import ArgumentField
 if TYPE_CHECKING:
 	from tyx.ui.app import Application
 
+BUNDLED_THEMES = {'TyX': 'tyx', 'BeOS': 'beos', 'Irixium': 'irixium', 'Plastik': 'plastik', 'QNX': 'qnx', 'KDE Plasma': 'kde'}
+
 class AppearanceController:
 	"""Apply preferences and document visual settings to the workspace."""
 
@@ -66,7 +68,7 @@ class AppearanceController:
 			Collected values in the order and structure defined by this
 			operation.
 		"""
-		themes=set(self.app.style.theme_names())
+		themes=set(self.app.style.theme_names()) | BUNDLED_THEMES.keys()
 		for package in self.app.tk.call('package','names'):
 			if str(package).startswith('ttk::theme::'):themes.add(str(package).removeprefix('ttk::theme::'))
 		return sorted(themes)
@@ -82,7 +84,12 @@ class AppearanceController:
 		if name in self.app.style.theme_names():return
 		previous=self.app.style.theme_use()
 		try:
-			self.app.tk.call('package','require','ttk::theme::'+name)
+			if name in BUNDLED_THEMES:
+				from importlib import import_module
+				module=import_module('tyx.ui.themes.'+BUNDLED_THEMES[name])
+				if name=='KDE Plasma':self.app.kde_theme=module.KDETheme(self.app.style)
+				else:getattr(module,'register_'+BUNDLED_THEMES[name]+'_theme')(self.app.style)
+			else:self.app.tk.call('package','require','ttk::theme::'+name)
 			if name not in self.app.style.theme_names():raise ValueError('The selected theme did not register itself.')
 		except tk.TclError as error:raise ValueError(f'Could not load theme {name}: {error}') from error
 		finally:
@@ -353,5 +360,6 @@ class AppearanceController:
 
 	def refresh_spelling(self) -> None:
 		"""Refresh the spelling."""
+		if self.app.spell_enabled.get() and self.app.spell_service is None:self.app.ensure_spelling()
 		for session in self.app.render_sessions():
 			if hasattr(session.editor, 'spelling'): session.editor.spelling.schedule(force=True)

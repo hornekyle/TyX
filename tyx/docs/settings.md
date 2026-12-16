@@ -60,7 +60,8 @@ Enter command names without `#`, one per line. Configured commands expose their 
 The **Build** tab starts with a list of named configurations. New, Duplicate,
 Rename and Delete manage the list; Apply saves every configuration and activates
 the selected one. Each retains the build method, shell command and working
-directory, root directory, preview switches and render-thread count. Existing
+directory, root directory, optional archive Typst arguments, preview switches
+and render-thread count. Existing
 settings migrate to **Default**. Use the toolbar dropdown beside Build or the
 radio selection under **Build → Configuration** to switch configurations.
 
@@ -73,7 +74,10 @@ that folder. Environment variables and `~` are expanded. Choose a root containin
 the source and dependencies. Changing the root refreshes previews while retaining
 images until replacements arrive. Changing only the shell working directory does
 not rerender them. Archive builds always use their manifest entrypoint and archive
-root, independently of configured directories. See [builds](workspace/build.md).
+root, independently of configured directories. **Archive Typst CLI arguments
+(optional)** passes extra options to the installed Typst executable for archive
+PDF builds only. Leave this field blank to retain python-typst.
+See [builds](workspace/build.md).
 
 **Render figure and table bodies** and **Render inline-command bodies** are
 independent switches in Build, both enabled by default. Apply updates open views
@@ -81,9 +85,11 @@ immediately. Disabled bodies show their recursive read-only source, without a
 body-image request or preview error. Clicking still opens the component editor;
 equation previews remain enabled.
 
-Panels selects docking positions. Panel dimensions and floating geometry are
-remembered automatically when resized or moved; hiding a panel retains its size
-and last edge. Click its edge-bar tab to show or hide it.
+Panels selects docking positions, including **view** for a split to the right of
+the active document pane. Use the panel header to dock on other sides. Panel
+dimensions, ordering, floating geometry and panel-containing split layouts are remembered;
+hiding a panel retains its last conventional edge. Click its edge-bar tab to
+show or hide it.
 See [navigation](workspace/navigation.md).
 
 ## Themes
@@ -112,7 +118,7 @@ Settings are grouped into JSON files in one per-user directory:
 | `inline-commands.json` | Configured inline command names |
 | `shortcuts.json` | Keyboard bindings and shortcut migration markers |
 | `build.json` | Named build configurations, active configuration, build/render options |
-| `workspace.json` | Default zoom, panel sizes/docking, toolbar locations/lock and recent files |
+| `workspace.json` | Default zoom, panel sizes/docking/order, panel-containing split layouts, toolbar locations/lock and recent files |
 | `spelling.json` | Spell-check toggle and dictionary language |
 
 Preferences → **Configuration Files** lists the full locations and saved/missing

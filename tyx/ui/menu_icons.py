@@ -2,9 +2,9 @@
 from __future__ import annotations
 from collections import OrderedDict
 from functools import lru_cache
-from io import BytesIO
 import tkinter as tk
-from PIL import Image, ImageDraw, ImageFont, ImageTk
+from PIL import Image, ImageDraw, ImageFont
+from tyx.ui.chrome_icons import packed_icon, photo_from_png, png_bytes
 from tyx.ui.icons import action_for
 
 # Base artwork plus a semantic badge keeps related actions recognizable.
@@ -29,7 +29,7 @@ ACTIONS = {
 	'show document outline':('outline',''), 'show build output':('terminal',''),
 	'show find and replace':('find','panel'), 'show archive contents':('archive','panel'),
 	'build document':('play','document'), 'stop build':('stop',''),
-	'build archive with python-typst':('archive','play'), 'configuration':('sliders',''),
+	'build archive':('archive','play'), 'build archive with python-typst':('archive','play'), 'configuration':('sliders',''),
 	'instructions':('book','?'), 'install':('computer','down'), 'uninstall':('computer','x'), 'about':('info',''),
 	'no recent files':('folder','-'), 'clear recent files':('folder','x'),
 	'new project':('archive','new'), 'open project':('archive','>'), 'save project':('archive','save'),
@@ -47,6 +47,16 @@ ACTIONS = {
 	'edit figure':('figure','pen'), 'edit command':('code','pen'),
 	'copy equation source':('equation','copy'), 'copy figure source':('figure','copy'),
 	'copy command source':('code','copy'),
+	# Git actions use pictograms rather than generic two-letter document badges.
+	'git':('git-branch',''), 'git panel':('git-status',''),
+	'git history':('git-history',''), 'refresh status':('git-refresh',''),
+	'commit current file':('git-commit',''), 'commit selected files':('git-commit-stack',''),
+	'repository information':('git-repository','info'),
+	'initialize embedded repository':('git-repository','add'),
+	'show git':('git-status','panel'), 'show git history':('git-history','panel'),
+	'compare with parent':('git-compare',''), 'copy file path':('folder','copy'),
+	'copy commit hash':('copy','#'), 'copy commit subject':('copy','subject'),
+	'save committed version as':('save','down'),
 	'file':('folder',''), 'edit':('lines','pen'), 'insert':('code','in'),
 	'view':('panels','eye'), 'build':('play',''), 'help':('book','i'),
 }
@@ -223,6 +233,70 @@ class _IconPainter:
 		"""Draw the info base artwork."""
 		self.draw.ellipse((7,7,65,65),fill=self.blue,outline=self.ink,width=3);self.draw.ellipse((33,17,39,23),fill=self.paper);self.draw.line((36,30,36,53),fill=self.paper,width=6)
 
+	def _draw_git_branch(self) -> None:
+		"""Draw a three-node branching revision graph."""
+		self.draw.line((19,15,19,57),fill=self.ink,width=6)
+		self.draw.line([(19,42),(52,42),(52,16)],fill=self.ink,width=6,joint='curve')
+		for x,y in ((19,15),(19,57),(52,16)):
+			self.draw.ellipse((x-9,y-9,x+9,y+9),fill='#e3984f',outline=self.ink,width=3)
+
+	def _draw_git_status(self) -> None:
+		"""Draw a file-status panel with checkboxes and file rows."""
+		self.draw.rounded_rectangle((6,7,66,65),radius=4,fill=self.paper,outline=self.ink,width=3)
+		self.draw.rectangle((9,10,63,21),fill=self.blue)
+		for y in (31,45,57):
+			self.draw.rectangle((12,y-5,22,y+5),outline=self.ink,width=2)
+			self.draw.line((29,y,57,y),fill=self.ink,width=3)
+		for y in (31,45):
+			self.draw.line([(12,y-1),(17,y+3),(25,y-7)],fill=self.green,width=4,joint='curve')
+
+	def _draw_git_history(self) -> None:
+		"""Draw a chronological list of revision nodes."""
+		self.draw.line((16,12,16,60),fill=self.ink,width=5)
+		for y,width in ((13,32),(36,25),(59,37)):
+			self.draw.ellipse((8,y-8,24,y+8),fill=self.blue,outline=self.ink,width=3)
+			self.draw.line((31,y-3,31+width,y-3),fill=self.ink,width=4)
+			self.draw.line((31,y+5,49,y+5),fill=self.blue,width=3)
+
+	def _draw_git_refresh(self) -> None:
+		"""Draw two opposed circular arrows indicating a status refresh."""
+		for start,end in ((195,337),(15,157)):
+			self.draw.arc((10,10,62,62),start,end,fill=self.ink,width=9)
+			self.draw.arc((10,10,62,62),start,end,fill=self.green,width=5)
+		self.draw.polygon([(64,31),(48,19),(69,12)],fill=self.green,outline=self.ink,width=2)
+		self.draw.polygon([(8,41),(24,53),(3,60)],fill=self.green,outline=self.ink,width=2)
+
+	def _draw_git_commit(self) -> None:
+		"""Draw a document or a deliberately stacked selection being committed."""
+		if self.base=='git-commit-stack':
+			self.draw.rounded_rectangle((5,5,43,50),radius=2,fill=self.blue,outline=self.ink,width=3)
+			self.draw.rounded_rectangle((13,12,51,57),radius=2,fill='#e4edf5',outline=self.ink,width=3)
+			x,y=21,19
+		else:x,y=9,6
+		self.draw.polygon([(x,y),(x+26,y),(x+38,y+12),(x+38,y+45),(x,y+45)],fill=self.paper,outline=self.ink,width=3)
+		self.draw.line([(x+26,y),(x+26,y+12),(x+38,y+12)],fill=self.ink,width=3)
+		for dy in (20,29,38):
+			self.draw.line((x+7,y+dy,x+29,y+dy),fill=self.blue,width=3)
+		self.draw.ellipse((39,39,69,69),fill=self.green,outline=self.ink,width=3)
+		self.draw.line([(45,54),(51,60),(63,47)],fill=self.paper,width=5,joint='curve')
+
+	def _draw_git_repository(self) -> None:
+		"""Draw the repository object store, for information or initialization."""
+		self.draw.rectangle((8,15,59,55),fill=self.blue,outline=self.ink,width=3)
+		self.draw.ellipse((8,42,59,65),fill=self.blue,outline=self.ink,width=3)
+		self.draw.rectangle((11,36,56,54),fill=self.blue)
+		self.draw.arc((8,26,59,49),0,180,fill=self.ink,width=3)
+		self.draw.ellipse((8,5,59,28),fill=self.paper,outline=self.ink,width=3)
+
+	def _draw_git_compare(self) -> None:
+		"""Draw parent and current versions with removed and added lines."""
+		for x,color in ((4,self.red),(39,self.green)):
+			self.draw.rounded_rectangle((x,7,x+29,64),radius=2,fill=self.paper,outline=self.ink,width=3)
+			for y in (19,45,54):
+				self.draw.line((x+6,y,x+23,y),fill=self.blue,width=3)
+			self.draw.line((x+6,33,x+23,33),fill=color,width=5)
+		self.draw.line((53,24,53,42),fill=self.green,width=4)
+
 	def draw_badge(self) -> None:
 		"""Overlay the badge without altering base-specific decorations."""
 		if self.badge and self.badge not in ('display','inline','horizontal','vertical','left','right','top','bottom'):
@@ -231,6 +305,17 @@ class _IconPainter:
 				self.draw.ellipse((45,45,65,65),outline=self.green,width=3)
 				if self.badge=='clock':self.draw.line([(55,47),(55,55),(61,55)],fill=self.ink,width=2)
 				else:self.draw.polygon([(65,43),(69,53),(59,51)],fill=self.green)
+			elif self.badge=='info':
+				self.draw.ellipse((52,44,58,50),fill=self.ink)
+				self.draw.line((55,54,55,66),fill=self.ink,width=5)
+			elif self.badge=='add':
+				self.draw.line((45,55,65,55),fill=self.green,width=5)
+				self.draw.line((55,45,55,65),fill=self.green,width=5)
+			elif self.badge=='subject':
+				for y in (48,55,62):self.draw.line((46,y,64 if y!=62 else 57,y),fill=self.ink,width=3)
+			elif self.badge=='#':
+				for x in (51,59):self.draw.line((x+2,44,x-2,66),fill=self.ink,width=3)
+				for y in (51,59):self.draw.line((45,y,65,y),fill=self.green,width=3)
 			elif self.badge=='pen':self.draw.line((47,63,63,47),fill='#bb8524',width=6);self.draw.polygon([(44,66),(46,59),(51,64)],fill=self.ink)
 			elif self.badge in ('stack','copy'):
 				self.draw.rectangle((45,44,61,59),fill=self.blue,outline=self.ink,width=2);self.draw.rectangle((50,49,66,64),fill=self.paper,outline=self.ink,width=2)
@@ -292,35 +377,51 @@ _BASE_DRAWERS = {
 	'stop': _IconPainter._draw_stop,
 	'trash': _IconPainter._draw_trash,
 	'info': _IconPainter._draw_info,
+	'git-branch': _IconPainter._draw_git_branch,
+	'git-status': _IconPainter._draw_git_status,
+	'git-history': _IconPainter._draw_git_history,
+	'git-refresh': _IconPainter._draw_git_refresh,
+	'git-commit': _IconPainter._draw_git_commit,
+	'git-commit-stack': _IconPainter._draw_git_commit,
+	'git-repository': _IconPainter._draw_git_repository,
+	'git-compare': _IconPainter._draw_git_compare,
 }
 
 
-@lru_cache(maxsize=128)
-def icon_png(label: str) -> bytes:
-	"""Render bounded, cached PNG artwork for a menu action.
-
-	Parameters
-	----------
-	label : str
-		Action label, including dynamic command identifiers.
-
-	Returns
-	-------
-	bytes
-		Antialiased transparent 18-pixel PNG for local and global menus.
-	"""
-	base, badge = icon_key(label)
+def draw_menu_icon(base: str, badge: str) -> Image.Image:
+	"""Rasterize the original menu artwork for asset generation or a new badge."""
 	painter = _IconPainter(base, badge)
 	draw = _BASE_DRAWERS.get(base)
 	if draw is not None:
 		draw(painter)
 	painter.draw_badge()
-	buffer = BytesIO()
-	painter.image.resize((18,18), Image.Resampling.LANCZOS).save(buffer, format='PNG')
-	return buffer.getvalue()
+	return painter.image.resize((18,18), Image.Resampling.LANCZOS)
 
 
-def menu_icon(master: tk.Misc, label: str) -> ImageTk.PhotoImage:
+@lru_cache(maxsize=128)
+def _icon_png(base: str, badge: str) -> bytes:
+	"""Cache PNG artwork by its visual identity, not the action label."""
+	data=packed_icon('menu',base+'/'+badge)
+	return data if data is not None else png_bytes(draw_menu_icon(base,badge))
+
+
+def icon_png(label: str) -> bytes:
+	"""Return antialiased transparent PNG artwork for local and global menus.
+
+	Parameters
+	----------
+	label : str
+		Visible action or dynamic command label.
+
+	Returns
+	-------
+	bytes
+		PNG encoding of the corresponding 18-pixel icon.
+	"""
+	return _icon_png(*icon_key(label))
+
+
+def menu_icon(master: tk.Misc, label: str) -> tk.PhotoImage:
 	"""Retain a bounded interpreter-local cache of menu images.
 
 	Parameters
@@ -332,7 +433,7 @@ def menu_icon(master: tk.Misc, label: str) -> ImageTk.PhotoImage:
 
 	Returns
 	-------
-	PIL.ImageTk.PhotoImage
+	tkinter.PhotoImage
 		Image also pinned by the popup while displayed.
 	"""
 	root=master._root()
@@ -340,8 +441,8 @@ def menu_icon(master: tk.Misc, label: str) -> ImageTk.PhotoImage:
 		root.menu_icon_images=OrderedDict()
 		root.bind('<Destroy>',lambda event:root.menu_icon_images.clear() if event.widget is root else None,add=True)
 	cache=root.menu_icon_images
-	if label not in cache:
-		with Image.open(BytesIO(icon_png(label))) as image:cache[label]=ImageTk.PhotoImage(image,master=root)
-	cache.move_to_end(label)
+	key=icon_key(label)
+	if key not in cache:cache[key]=photo_from_png(root,_icon_png(*key))
+	cache.move_to_end(key)
 	while len(cache)>128:cache.popitem(last=False)
-	return cache[label]
+	return cache[key]

@@ -5,6 +5,7 @@ from tyx.ui.preview.binding import PreviewBinding
 from typing import Callable, Iterable, TYPE_CHECKING
 
 if TYPE_CHECKING:
+	from tyx.services.build import BuildRunner
 	from tyx.ui.preview.contracts import PreviewView
 	from tyx.ui.components.blocks import InlineFigure, InlineCommand
 	from tyx.ui.editor.gutter import LineNumbers
@@ -40,7 +41,6 @@ from tyx.services.rendering import Renderer
 from tyx.ui.workspace.view import DocumentTab
 from tyx.ui.panels.navigation import NavigationPanel
 from tyx.core.project import ProjectIndex
-from tyx.services.build import BuildRunner
 from tyx.ui.editor.editing import ComponentController
 from tyx.ui.preview.binding import PreviewBinding
 from tyx.ui.components.equation import InlineEquation
@@ -270,6 +270,7 @@ class ApplicationAPI:
 			Value to validate, assign or convert.
 		"""
 		self.references.token = value
+		self.references.pending_navigation = None
 
 	@property
 	def navigation_timers(self) -> set[str]:
@@ -427,8 +428,7 @@ class ApplicationAPI:
 		tyx.ui.controllers.external_files.ExternalFiles
 			The external files for the application api.
 		"""
-		if self.files.observer is None: raise AttributeError('File observation has not started.')
-		return self.files.observer
+		return self.files.ensure_observer()
 
 	@property
 	def document(self) -> Document:
@@ -834,7 +834,8 @@ class ApplicationAPI:
 
 	def refresh_index(self) -> None:
 		"""Refresh the index."""
-		return self.references.refresh_index()
+		self.references.refresh_index()
+		self.files.sync_watches()
 
 	def navigate_location(self, location: tyx.core.project.Location) -> None:
 		"""Navigate the location.

@@ -10,6 +10,7 @@ from tyx.settings.defaults import MODES, DEFAULT_DOCKS, DOCK_POSITIONS
 from tyx.settings.fields import FIELD_RULES
 from tyx.settings.recent import normalize_recent_files
 from tyx.settings.schema import SettingsSnapshot
+from tyx.settings.docks import reconcile_view_layout
 from tyx.settings.zoom import normalize_zoom, MIN_ZOOM, MAX_ZOOM
 
 
@@ -62,6 +63,7 @@ def _validate_workspace(values: dict[str, Any], current: dict[str, Any]) -> None
 	if set(positions) - DEFAULT_DOCKS.keys() or any(position not in DOCK_POSITIONS for position in positions.values()):
 		raise ValueError('Choose a valid dock position for each panel.')
 	values['docks'] = {**current['docks'], **positions}
+	values['view_layout']=reconcile_view_layout(values['view_layout'],values['docks'])
 	edges = values['dock_edges']
 	if not isinstance(edges, dict) or set(edges) - DEFAULT_DOCKS.keys() or any(edge not in ('left', 'right', 'top', 'bottom') for edge in edges.values()):
 		raise ValueError('Choose a valid panel edge.')
@@ -106,5 +108,5 @@ def validate_update(snapshot: SettingsSnapshot, overrides: dict[str, object]) ->
 	values['toolbars_locked'] = overrides.get('toolbars_locked', current['toolbars_locked'])
 	_validate_workspace(values, current)
 	values.update(configuration_update(current, overrides, values))
-	values.update(tab_width_unit='em', panel_shortcut_defaults_version=1, shortcut_defaults_version=1, comparison_colors_version=1)
+	values.update(tab_width_unit='em', bracket_defaults_version=1, panel_shortcut_defaults_version=1, shortcut_defaults_version=1, comparison_colors_version=1)
 	return values

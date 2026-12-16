@@ -72,6 +72,7 @@ class DocumentView(ComponentController):
 		self.source_mode = tk.BooleanVar(master=app, value=False)
 		self.loading_document, self.references_ready = False, False
 		self.reference_ready_timer = None
+		self.external_banner: ttk.Frame | None=None
 		if first: self.refresh_fonts()
 
 	@property
@@ -393,17 +394,6 @@ class DocumentView(ComponentController):
 	def create_view_content(self) -> None:
 		"""Create the view content."""
 		self.editor = self.editor_type(self.body_frame, self, font=self.fonts['text'])
-		self.external_banner = ttk.Frame(self.body_frame,padding=4)
-		self.external_label = ttk.Label(self.external_banner,wraplength=850,justify='left')
-		self.external_label.pack(side='top',anchor='w')
-		actions=ttk.Frame(self.external_banner);actions.pack(fill='x')
-		from tyx.ui.icons import IconButton
-		self.external_review = IconButton(actions,text='Review / Merge…',command=lambda: self.root_application.review_disk(self.owner_doc))
-		self.external_reload = IconButton(actions,text='Reload from Disk',icon_action='reset',command=lambda: self.root_application.reload_disk(self.owner_doc))
-		self.external_recreate = IconButton(actions,text='Recreate File',icon_action='save',command=lambda: self.root_application.recreate_disk(self.owner_doc))
-		for button in (self.external_review,self.external_reload):button.pack(side='left',padx=2)
-		IconButton(actions,text='Save As…',icon_action='save',command=lambda: (self.root_application.activate_tab(self.owner_doc,view=self),self.root_application.save_as())).pack(side='left',padx=2)
-		IconButton(actions,text='Keep Editing',icon_action='cancel',command=self.external_banner.pack_forget).pack(side='left',padx=2)
 		self.gutter = LineNumbers(self.body_frame,self.editor)
 		self.gutter.pack(side='left', fill='y')
 		bar = ttk.Scrollbar(self.body_frame, command=lambda *args: scroll_view(self.editor,*args))
@@ -422,6 +412,23 @@ class DocumentView(ComponentController):
 		self.editor.configure(yscrollcommand=scroll)
 		bar.pack(side='right',fill='y')
 		self.editor.pack(fill='both',expand=True)
+
+	def ensure_external_banner(self) -> ttk.Frame:
+		"""Create the disk-conflict controls only when a conflict is detected."""
+		if self.external_banner is not None:return self.external_banner
+		self.external_banner = ttk.Frame(self.body_frame,padding=4)
+		self.external_label = ttk.Label(self.external_banner,wraplength=850,justify='left')
+		self.external_label.pack(side='top',anchor='w')
+		actions=ttk.Frame(self.external_banner);actions.pack(fill='x')
+		from tyx.ui.icons import IconButton
+		self.external_review = IconButton(actions,text='Review / Merge…',command=lambda: self.root_application.review_disk(self.owner_doc))
+		self.external_reload = IconButton(actions,text='Reload from Disk',icon_action='reset',command=lambda: self.root_application.reload_disk(self.owner_doc))
+		self.external_recreate = IconButton(actions,text='Recreate File',icon_action='save',command=lambda: self.root_application.recreate_disk(self.owner_doc))
+		for button in (self.external_review,self.external_reload):button.pack(side='left',padx=2)
+		IconButton(actions,text='Save As…',icon_action='save',command=lambda: (self.root_application.activate_tab(self.owner_doc,view=self),self.root_application.save_as())).pack(side='left',padx=2)
+		IconButton(actions,text='Keep Editing',icon_action='cancel',command=self.external_banner.pack_forget).pack(side='left',padx=2)
+		return self.external_banner
+
 
 	def populate_outline(self, panel: NavigationPanel) -> bool:
 		"""Allow a specialized viewer to supply its document outline.
@@ -573,7 +580,7 @@ class DocumentView(ComponentController):
 			if self.external_review_window.winfo_exists():self.external_review_window.destroy()
 			self.external_review_window=None
 		self.external_review_pending=False
-		observer=getattr(self.root_application,'external_files',None)
+		observer=self.root_application.files.observer
 		if observer is not None:observer.forget(self)
 		for view in list(self.views):view.dispose_view()
 		self.views.clear();self.frame.destroy();self.fonts.clear();self.identity_photo=None

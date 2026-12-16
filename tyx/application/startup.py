@@ -36,13 +36,25 @@ def load_palette() -> PaletteSnapshot:
 
 
 class StartupResources:
-	"""Two bounded startup tasks; workers never create or access Tk objects."""
+	"""Optional startup resources; workers never create or access Tk objects."""
 	def __init__(self) -> None:
 		"""Initialize the startup resources."""
 		self.pool = ThreadPoolExecutor(max_workers=2,thread_name_prefix='startup')
-		self.spelling = self.pool.submit(load_spelling)
-		self.palette = self.pool.submit(load_palette)
+		self._spelling = None
+		self._palette = None
 		self.spelling_claimed = False
+
+	@property
+	def spelling(self) -> concurrent.futures.Future:
+		"""Submit dictionary discovery only when requested."""
+		if self._spelling is None:self._spelling=self.pool.submit(load_spelling)
+		return self._spelling
+
+	@property
+	def palette(self) -> concurrent.futures.Future:
+		"""Submit palette discovery only when requested."""
+		if self._palette is None:self._palette=self.pool.submit(load_palette)
+		return self._palette
 
 	def __enter__(self) -> StartupResources:
 		"""Return this instance for context-managed resource use.
@@ -73,7 +85,7 @@ class StartupResources:
 		*error : tuple, optional
 			Additional positional values supplied by the caller.
 		"""
-		if not self.spelling_claimed:
+		if self._spelling is not None and not self.spelling_claimed:
 			def dispose(future: concurrent.futures.Future) -> None:
 				"""Release the exit resources after use.
 

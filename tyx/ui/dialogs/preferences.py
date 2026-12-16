@@ -84,12 +84,13 @@ class PreferencesDialog(tk.Toplevel):
 		self.recent_file_limit = tk.StringVar(self,value=str(prefs.recent_file_limit))
 		self.tab_width = tk.StringVar(self,value=str(prefs.tab_width))
 		self.command = tk.StringVar(self,value=prefs.build_command)
+		self.archive_typst_arguments = tk.StringVar(self,value=prefs.archive_typst_arguments)
 		self.directory = tk.StringVar(self,value=prefs.build_directory)
 		self.preview_root = tk.StringVar(self,value=prefs.preview_root)
 		self.render_threads = tk.StringVar(self,value=str(app.renderer.workers))
 		self.render_figures = tk.BooleanVar(self,value=prefs.render_figures)
 		self.render_inline_commands = tk.BooleanVar(self,value=prefs.render_inline_commands)
-		self.positions = {name:tk.StringVar(self,value=panel.position) for name,panel in app.dock_host.panels.items()}
+		self.positions = {name:tk.StringVar(self,value=panel.position) for name,panel in app.dock_host.entries().items()}
 
 	def _build_appearance_page(self) -> None:
 		"""Build toolbar, zoom and general appearance controls."""
@@ -200,20 +201,21 @@ class PreferencesDialog(tk.Toplevel):
 		"""Build panel docking controls."""
 		app = self.app
 		frame = self.pages['Panels']
-		for row,(name,title) in enumerate((('references','References'),('outline','Document outline'),('build_output','Build output'),('find_replace','Find and replace'),('archive','Archive contents'))):
+		for row,(name,title) in enumerate((('references','References'),('outline','Document outline'),('build_output','Build output'),('find_replace','Find and replace'),('archive','Archive contents'),('git','Git'),('git_history','Git History'))):
 			ttk.Label(frame,text=title).grid(row=row,column=0,sticky='w',pady=7,padx=(0,12))
 			ttk.Combobox(frame,textvariable=self.positions[name],values=Preferences.DOCK_POSITIONS,state='readonly').grid(row=row,column=1,sticky='ew')
-		ttk.Label(frame,text='You can also drag panel headers to an edge or outside the window to float.\nUse each panel’s ⋮ menu for docking and hiding.',wraplength=590).grid(row=row+1,column=0,columnspan=2,sticky='w',pady=12)
+		ttk.Label(frame,text='Drag a panel header onto a view to split it, onto an outer edge to dock, or outside the window to float.\nUse each panel’s ⋮ menu for docking and hiding.',wraplength=590).grid(row=row+1,column=0,columnspan=2,sticky='w',pady=12)
 
 	def _build_spelling_page(self) -> None:
 		"""Build dictionary and spell-checking controls."""
 		app = self.app
 		frame = self.pages['Spelling']
+		app.ensure_spelling(wait=True)
 		self.spell_enabled = tk.BooleanVar(value=app.spell_enabled.get())
 		self.spell_language = tk.StringVar(value=app.spell_language)
 		ttk.Checkbutton(frame,text='Check spelling while typing',variable=self.spell_enabled).grid(row=0,column=0,columnspan=2,sticky='w',pady=6)
 		ttk.Label(frame,text='Dictionary language').grid(row=1,column=0,sticky='w',padx=(0,12))
-		ttk.Combobox(frame,textvariable=self.spell_language,values=app.spell_service.languages,state='readonly').grid(row=1,column=1,sticky='ew')
+		ttk.Combobox(frame,textvariable=self.spell_language,values=getattr(app.spell_service,'languages',()),state='readonly').grid(row=1,column=1,sticky='ew')
 		ttk.Label(frame,wraplength=600,justify='left',text='Dictionaries are detected through the device’s Enchant library. Install Enchant and the desired system dictionaries if none are listed. Restart after installing dictionaries. Only prose is checked; Typst code, directives, raw text, labels, references and math are excluded. Right-click an underlined word for corrections.').grid(row=2,column=0,columnspan=2,sticky='w',pady=12)
 
 	def _build_shortcuts_page(self) -> None:
@@ -465,7 +467,7 @@ class PreferencesDialog(tk.Toplevel):
 						try: app.tk.call('bind','ShortcutValidation',sequence,'break')
 						except tk.TclError as error: raise ValueError(str(error)) from error
 						finally: app.tk.call('bind','ShortcutValidation',sequence,'')
-			if self.spell_language.get() and self.spell_language.get() not in app.spell_service.languages: raise ValueError('Choose a detected dictionary.')
+			if self.spell_language.get() and self.spell_language.get() not in getattr(app.spell_service,'languages',()): raise ValueError('Choose a detected dictionary.')
 			colors = validate_colors({key:var.get() for key,var in self.color_vars.items()})
 			fonts = validate_fonts({role:dict(family=values['family'].get(),size=int(values['size'].get()),weight='bold' if values['bold'].get() else 'normal',slant='italic' if values['italic'].get() else 'roman') for role,values in self.font_vars.items()})
 			if not monospaced(app,fonts['raw']['family']):raise ValueError('Choose a monospaced raw-text font.')
@@ -499,7 +501,7 @@ class PreferencesDialog(tk.Toplevel):
 		if self.shortcut_values!=old_shortcuts or app.preferences.recent_file_limit!=old_recent_limit: app.setup_menu()
 		if theme_changed:
 			app.style.theme_use(self.theme.get())
-			app.kde_theme.refresh()
+			if app.kde_theme is not None:app.kde_theme.refresh()
 		app.toolbar_display.set(self.toolbar.get())
 		if toolbar_changed or theme_changed: app.configure_toolbar(persist=False)
 		app.toolbar_visible.set(self.toolbar_visible.get())
@@ -513,9 +515,12 @@ class PreferencesDialog(tk.Toplevel):
 		if commands!=app.inline_commands:
 			app.inline_commands = commands
 			for tab in app.tabs: app.document_changed(tab,tab.editor.source_offset('insert'))
-		for name,panel in app.dock_host.panels.items():
-			if self.transfer.workspace is None and panel.position!=self.positions[name].get(): panel.dock(self.positions[name].get(),persist=False)
+		layout_changed=self.transfer.workspace is not None
+		for name,panel in app.dock_host.entries().items():
+			if self.transfer.workspace is None and panel.position!=self.positions[name].get():
+				app.dock_host.set_position(name,self.positions[name].get(),persist=False);layout_changed=True
 		self.transfer.activate_workspace()
+		if layout_changed:app.save_docks()
 		if self.notebook.select()==str(self.pages['Configuration Files']):self.transfer.configuration_files.refresh()
 		self.error.configure(text='')
 		app.status.set('Preferences saved.')

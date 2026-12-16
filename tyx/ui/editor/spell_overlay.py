@@ -1,5 +1,6 @@
 """Debounced spelling with persistent, source-anchored squiggle overlays."""
 from __future__ import annotations
+from tyx.ui.completion_dispatch import watch_completion
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -248,17 +249,15 @@ class SpellOverlay:
 			selected = intersect_prose(prose, self.request_ranges)
 		self.future = self.root.spell_service.request_document(
 			self.language, self.snapshot, tuple(selected), hidden, self.cancel_event)
-		self.poll()
+		watch_completion(self.editor,self.future,self.poll)
 
-	def poll(self) -> None:
+	def poll(self, completed) -> None:
 		"""Collect completed spell overlay work and dispatch pending results."""
 		if self.closed: return
 		self.poll_timer = None
 		if self.future is None:
 			return
-		if not self.future.done():
-			self.poll_timer = self.editor.after(50, self.poll)
-			return
+		if completed is not self.future:return
 		future = self.future
 		self.future = None
 		if future.cancelled():
@@ -532,18 +531,16 @@ class SpellOverlay:
 		"""
 		if self.closed: return
 		future = self.root.spell_service.add(self.language, word)
-		def finish() -> None:
+		def finish(completed) -> None:
 			"""Finish the pending operation and update its completion state."""
-			if not future.done():
-				self.add_timer = self.editor.after(50, finish)
-				return
+			if self.closed:return
 			self.add_timer = None
 			try:
 				future.result()
 				self.root.refresh_spelling()
 			except Exception as error:
 				self.root.status.set(f'Cannot add word: {error}')
-		finish()
+		watch_completion(self.editor,future,finish)
 
 	def clear(self) -> None:
 		"""Clear the spell overlay."""

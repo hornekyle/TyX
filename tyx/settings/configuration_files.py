@@ -34,11 +34,11 @@ def configuration_files(primary: Path) -> tuple[ConfigurationFile,...]:
 		('Appearance',primary.name,('theme','toolbar_display','toolbar_visible')),
 		('Colors','editor-colors.json',('editor_background','editor_colors','comparison_colors_version')),
 		('Fonts','fonts.json',('editor_fonts',)),
-		('Editing','editing.json',('tab_width','tab_width_unit','bracket_pairs')),
+		('Editing','editing.json',('tab_width','tab_width_unit','bracket_pairs','bracket_defaults_version')),
 		('Inline commands','inline-commands.json',('inline_commands',)),
 		('Keyboard shortcuts','shortcuts.json',('shortcuts','shortcut_defaults_version','panel_shortcut_defaults_version')),
-		('Build and rendering','build.json',('build_command','build_directory','preview_root','render_figures','render_inline_commands','render_threads','build_method','build_configurations','active_build_configuration')),
-		('Workspace and history','workspace.json',('default_zoom','docks','dock_edges','dock_sizes','dock_geometry','recent_file_limit','recent_files','toolbar_layout','toolbars_locked')),
+		('Build and rendering','build.json',('build_command','build_directory','preview_root','render_figures','render_inline_commands','render_threads','build_method','build_configurations','active_build_configuration','archive_typst_arguments')),
+		('Workspace and history','workspace.json',('default_zoom','docks','dock_edges','dock_sizes','dock_geometry','recent_file_limit','recent_files','toolbar_layout','toolbars_locked','view_layout','dock_order')),
 		('Spelling','spelling.json',('spell_enabled','spell_language')),
 	)
 	return tuple(ConfigurationFile(category,primary.parent/name,keys) for category,name,keys in groups)

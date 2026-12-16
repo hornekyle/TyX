@@ -1,5 +1,6 @@
 """Review per-user installation work before committing any changes."""
 from __future__ import annotations
+from tyx.ui.completion_dispatch import watch_completion
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import sys
@@ -144,7 +145,7 @@ class InstallDialog(ModalDialog):
 		self.review_choice=(self.python_executable.get(),self.remove_settings.get())
 		if self.uninstalling:self.future=self.pool.submit(review_uninstall,paths=self.paths,settings=self.app.preferences.path if self.remove_settings.get() else None)
 		else:self.future=self.pool.submit(review_install,self.python_executable.get(),paths=self.paths)
-		self.timer=self.after(50,self.poll)
+		watch_completion(self,self.future,self.poll)
 
 	def install(self) -> None:
 		"""Install the install dialog."""
@@ -157,7 +158,7 @@ class InstallDialog(ModalDialog):
 			if self.plan.settings is not None:self.app.preferences.store.suspended=True
 			self.future=self.pool.submit(uninstall_application,self.plan)
 		else:self.future=self.pool.submit(install_application,python_executable=str(self.plan.python),plan=self.plan)
-		self.status.configure(text='Uninstalling…' if self.uninstalling else 'Installing…');self.timer=self.after(50,self.poll)
+		self.status.configure(text='Uninstalling…' if self.uninstalling else 'Installing…');watch_completion(self,self.future,self.poll)
 
 	def accept(self) -> None:
 		"""Confirm the current install dialog selection."""
@@ -165,11 +166,11 @@ class InstallDialog(ModalDialog):
 		elif self.focus_get() is self.python_entry:self.scan()
 		else:self.install()
 
-	def poll(self) -> None:
+	def poll(self, completed) -> None:
 		"""Collect completed install dialog work and dispatch pending results."""
 		self.timer=None
 		if self.closed:return
-		if not self.future.done():self.timer=self.after(50,self.poll);return
+		if completed is not self.future:return
 		future=self.future;self.future=None
 		try:
 			result=future.result()

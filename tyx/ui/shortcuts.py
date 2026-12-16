@@ -184,14 +184,14 @@ class ShortcutManager:
 		for context in self.contexts(widget):
 			action=self.matching(event,context)
 			if action:
-				if action=='find_toggle' and widget is not self.app.find_panel.tree: continue
+				if action=='find_toggle' and widget is not getattr(self.app.dock_host.panels.get('find_replace'),'tree',None): continue
 				if context=='editing' and not isinstance(widget,tk.Text) and action not in ('copy','cut','paste','select_all'): continue
 				if self.execute(action,widget,event) is False:continue
 				return 'break'
 		# A remapped shortcut must not fall through to an old Tk/widget binding.
 		for context in self.contexts(widget):
 			action=self.matching(event,context,defaults=True)
-			if action=='find_toggle' and widget is not self.app.find_panel.tree: continue
+			if action=='find_toggle' and widget is not getattr(self.app.dock_host.panels.get('find_replace'),'tree',None): continue
 			if action and (context!='editing' or isinstance(widget,tk.Text) or action in ('copy','cut','paste','select_all')):return 'break'
 		if not event.state & (4|8|64) and isinstance(widget,(tk.Text,tk.Entry,ttk.Entry)):
 			if surround_selection(widget,event.char,self.app.preferences.bracket_pairs):return 'break'
@@ -248,10 +248,10 @@ class ShortcutManager:
 			'figure':lambda:app.active_session().insert_blank_figure(),'reference':app.pick_reference,
 			'heading':app.active_view.insert_heading,
 			'table':app.active_view.insert_table,
-			'stop_build':app.builds.stop,'references_panel':lambda:app.dock_host.panels['references'].toggle(),
-			'outline_panel':lambda:app.dock_host.panels['outline'].toggle(),'build_panel':lambda:app.dock_host.panels['build_output'].toggle(),
-			'archive_panel':lambda:app.dock_host.panels['archive'].toggle(),
-			'find_panel':lambda:app.dock_host.panels['find_replace'].toggle(),
+			'stop_build':app.builds.stop,'references_panel':lambda:app.dock_host.toggle_panel('references'),
+			'outline_panel':lambda:app.dock_host.toggle_panel('outline'),'build_panel':lambda:app.dock_host.toggle_panel('build_output'),
+			'archive_panel':lambda:app.dock_host.toggle_panel('archive'),
+			'find_panel':lambda:app.dock_host.toggle_panel('find_replace'),
 			'next_tab':lambda:app.activate_tab(app.tabs[(app.tabs.index(app.active_tab)+1)%len(app.tabs)]),
 			'previous_tab':lambda:app.activate_tab(app.tabs[(app.tabs.index(app.active_tab)-1)%len(app.tabs)]),
 			'source':lambda:(app.source_mode.set(not app.source_mode.get()),app.toggle_source()),

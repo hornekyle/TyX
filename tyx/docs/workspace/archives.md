@@ -107,11 +107,13 @@ remain inside it. As with ordinary files, previews may depend on installed fonts
 and Typst packages; the archive does not automatically install these resources.
 
 Build archives using a **python-typst (PDF tab)** configuration or **Build → Build
-archive with python-typst**. Builds save the project, use its manifest entrypoint
+archive**. Builds save the project, use its manifest entrypoint
 and fixed archive root, then open a temporary PDF in an ordinary read-only tab.
 Repeated builds refresh that tab; the PDF is not inserted into the archive.
-External shell build commands remain unavailable for archive members. Extract to
-a permanent folder to use an external workflow. See [building documents](build.md).
+Set optional **Archive Typst CLI arguments** in the selected build configuration
+to compile with the installed Typst CLI instead of python-typst, while retaining
+this workflow. External shell build commands remain unavailable for archive
+members. Extract to a permanent folder to use an external workflow. See [building documents](build.md).
 
 Readers support Stored and Zstandard ZIP entries; saved archives use Stored.
 TyX rejects malformed manifests, unsafe or conflicting paths, encrypted entries,

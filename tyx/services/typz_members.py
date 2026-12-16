@@ -78,6 +78,7 @@ class ArchiveChanges:
 		items : list of zipfile.ZipInfo
 			Complete proposed metadata.
 		"""
+		if any(item.filename.split('/')[0].casefold()=='.git' for item in items):raise ValueError('Git metadata is reserved.')
 		validate_members(items,self.project.MAX_MEMBERS,self.project.MAX_EXPANDED_BYTES)
 
 	def install(self, items: list[zipfile.ZipInfo]) -> None:

@@ -1,5 +1,6 @@
 """Classic file-manager dialogs built with Tkinter and the active ttk theme."""
 from __future__ import annotations
+from tyx.ui.completion_dispatch import watch_completion
 from typing import Any, Sequence, TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -349,13 +350,12 @@ class FileDialog(tk.Toplevel):
 		if self.places_poll_id is not None:self.after_cancel(self.places_poll_id)
 		if self.places_future is not None:self.places_future.cancel()
 		self.places_future=self.pool.submit(read_places)
-		self.places_poll_id=self.after(20,self.poll_places)
+		watch_completion(self,self.places_future,self.poll_places)
 
-	def poll_places(self) -> None:
+	def poll_places(self, completed) -> None:
 		"""Poll the places."""
 		self.places_poll_id=None
-		if not self.places_future.done():
-			self.places_poll_id=self.after(20,self.poll_places);return
+		if completed is not self.places_future:return
 		try:locations=self.places_future.result()
 		except (OSError,ValueError):locations=[]
 		self.places_future=None
@@ -426,15 +426,13 @@ class FileDialog(tk.Toplevel):
 		self.primary.state(["disabled"])
 		self.status.set(f"Reading {path}…")
 		self.future = self.pool.submit(scan_directory, path, self.patterns(), self.show_hidden.get())
-		self.poll_id = self.after(20, self.poll)
+		watch_completion(self,self.future,self.poll)
 		return "break"
 
-	def poll(self) -> None:
+	def poll(self, completed) -> None:
 		"""Collect completed file dialog work and dispatch pending results."""
 		self.poll_id = None
-		if not self.future.done():
-			self.poll_id = self.after(20, self.poll)
-			return
+		if completed is not self.future:return
 		self.busy = False
 		self.primary.state(["!disabled"])
 		try:

@@ -8,7 +8,8 @@ if TYPE_CHECKING:
 
 import tkinter as tk
 from tkinter import ttk
-from PIL import Image, ImageDraw, ImageTk
+from PIL import Image, ImageDraw
+from tyx.ui.chrome_icons import static_photo
 
 
 def action_for(text: str) -> str:
@@ -41,7 +42,7 @@ def action_for(text: str) -> str:
 	return 'accept'
 
 
-def button_image(master: ttk.Frame|tyx.ui.app.Application, action: str) -> ImageTk.PhotoImage:
+def button_image(master: ttk.Frame|tyx.ui.app.Application, action: str) -> tk.PhotoImage:
 	"""Return the button image for the icons.
 
 	Parameters
@@ -53,7 +54,7 @@ def button_image(master: ttk.Frame|tyx.ui.app.Application, action: str) -> Image
 
 	Returns
 	-------
-	ImageTk.PhotoImage
+	tkinter.PhotoImage
 		The button image for the icons.
 	"""
 	root=master._root()
@@ -70,6 +71,16 @@ def button_image(master: ttk.Frame|tyx.ui.app.Application, action: str) -> Image
 			if event.widget is root:root.dialog_button_images.clear()
 		root.bind('<Destroy>',clear,add=True)
 	if action in root.dialog_button_images:return root.dialog_button_images[action]
+	photo=static_photo(root,'button',action,draw_button_icon)
+	root.dialog_button_images[action]=photo
+	return photo
+
+
+BUTTON_ACTIONS = ('cut','copy','paste','undo','redo','edit','accept','cancel','reset','open','save','back','forward','color','find','replace','reference','unchecked','checked','delete')
+
+
+def draw_button_icon(action: str) -> Image.Image:
+	"""Rasterize an original dialog-button icon for generation or fallback."""
 	image=Image.new('RGBA',(80,80));d=ImageDraw.Draw(image)
 	ink='#284a63';green='#438b4b';blue='#80b2d2';red='#bc4942'
 	if action=='cut':
@@ -117,9 +128,7 @@ def button_image(master: ttk.Frame|tyx.ui.app.Application, action: str) -> Image
 	else:
 		d.rectangle((13,13,67,67),fill='white',outline=ink,width=5)
 		if action=='checked':d.line([(22,38),(35,51),(59,24)],fill=green,width=8)
-	photo=ImageTk.PhotoImage(image.resize((16,16),Image.Resampling.LANCZOS),master=root)
-	root.dialog_button_images[action]=photo
-	return photo
+	return image.resize((16,16),Image.Resampling.LANCZOS)
 
 
 class IconButton(ttk.Button):

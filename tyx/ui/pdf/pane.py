@@ -64,7 +64,9 @@ class PdfPane(ttk.Frame):
 		for key,direction in (('<Down>',1),('<Up>',-1)):
 			self.canvas.bind(key,lambda e,d=direction:self.scroll('scroll',str(d),'units'))
 		self.canvas.bind('<Home>',lambda e:self.go(0));self.canvas.bind('<End>',lambda e:self.go(len(self.layout.pages)-1))
-		self.timer=self.after(30,self.poll)
+		self.service.listeners.add(self.wake)
+		self.canvas.bind('<Unmap>',self.unmap,add=True)
+		self.wake()
 
 	def link_at(self, x: float, y: float) -> PdfLink | None:
 		"""Hit-test only internal links against the displayed page geometry.
@@ -407,6 +409,14 @@ class PdfPane(ttk.Frame):
 		"""
 		return tuple((key,key in self.service.cache,key in self.service.failed) for key in self.visible_tiles)
 
+	def unmap(self,event=None) -> None:
+		"""Drop tile requests when this view becomes hidden."""
+		self.service.requests.pop(self,None)
+
+	def wake(self) -> None:
+		"""Schedule delivery only for explicitly requested PDF work."""
+		if not self.closed and self.timer is None:self.timer=self.after_idle(self.poll)
+
 	def poll(self) -> None:
 		"""Collect completed PDF pane work and dispatch pending results."""
 		self.timer=None
@@ -425,11 +435,21 @@ class PdfPane(ttk.Frame):
 			self.message.configure(text=message);self.message_text=message
 			if message:self.message.grid()
 			else:self.message.grid_remove()
-		self.timer=self.after(70,self.poll)
+		future = self.service.future
+		if future is not None and getattr(self, '_watched_future', None) is not future:
+			from tyx.ui.completion_dispatch import watch_completion
+			self._watched_future = future
+			def completed(result):
+				if self._watched_future is result:
+					self._watched_future = None
+					self.wake()
+			watch_completion(self, future, completed)
+		elif future is None:self._watched_future = None
 
 	def destroy(self) -> None:
 		"""Destroy the PDF pane and release its resources."""
 		self.closed=True
+		self.service.listeners.discard(self.wake)
 		for timer in (self.timer,self.layout_timer,self.paint_timer,self.zoom_timer):
 			if timer is not None:self.after_cancel(timer)
 		self.service.requests.pop(self,None);self.photos.clear()

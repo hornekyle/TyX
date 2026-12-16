@@ -73,5 +73,5 @@ def test_unsaved_colors_update_every_sample_without_changing_document(app: Appli
 	assert app.editor_colors==before and app.document.text=='= Original\n$x$' and not app.document.dirty
 	assert example in app.previews.auxiliary_requests
 	dialog.destroy();app.update()
-	assert example not in app.previews.auxiliary_requests and example.timer is None
+	assert example not in app.previews.auxiliary_requests and example.closing
 	assert app.editor_colors==before

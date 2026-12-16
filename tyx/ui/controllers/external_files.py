@@ -15,8 +15,6 @@ from concurrent.futures import ThreadPoolExecutor
 from tyx.services.file_observer import DiskSnapshot, signature, read_snapshot, FileObserver
 from tyx.core.merge import CONFLICT_LINES, MergePart, has_conflicts, merge_parts, merge_text
 from pathlib import Path
-import time
-import os
 
 
 class ExternalFiles:
@@ -40,7 +38,14 @@ class ExternalFiles:
 			Application or editor controller that owns the operation.
 		"""
 		self.app = app; self.observer = FileObserver(); self.pool = ThreadPoolExecutor(max_workers=1,thread_name_prefix='file-changes')
-		self.future = None; self.actions = {}; self.deliveries = set(); self.closed = False; self.next_scan = 0; self.timer = app.after(1000,self.poll)
+		self.future = None; self.actions = {}; self.deliveries = set(); self.closed = False
+		self.pending_paths: set[Path]=set()
+		self.source_paths: set[Path]=set()
+		self.watched: set[Path]=set()
+		self.timer=None;self.subscription_timer=None
+		from tyx.services.file_events import FileEvents
+		self.events=FileEvents(app,self.changed)
+		self.sync()
 		self.focus_binding = app.bind('<FocusIn>',lambda event:self.check_now() if event.widget is app else None,add=True)
 
 	def paths(self) -> set[pathlib.Path]:
@@ -51,25 +56,58 @@ class ExternalFiles:
 		set[pathlib.Path]
 			The paths for the external files.
 		"""
-		from tyx.core.project import includes
 		paths={tab.document.path for tab in self.app.tabs if tab.document.path and tab.document.original_bytes is not None}
-		documents=self.app.project_documents
-		root=self.app.active_tab.project_entry or self.app.document.path
-		archive=self.app.active_tab.session.archive
-		root=archive.root if archive is not None else Path(root).parent if root else Path.cwd()
-		for doc in documents:
-			if doc.path and doc.original_bytes is not None:paths.add(doc.path)
-			for _,value in includes(doc):
-				if value is None or value.startswith('@') or '\x00' in value:continue
-				path=root/value.lstrip('/') if value.startswith('/') else (doc.path.parent if doc.path else root)/value
-				resolved=Path(os.path.abspath(path))
-				if archive is None or resolved.is_relative_to(archive.root):paths.add(resolved)
-		return paths
+		return paths | self.app.project.watch_paths
 
 	def check_now(self) -> None:
-		"""Check the now."""
+		"""Check all subscribed sources on window activation or explicit request."""
 		if self.closed:return
-		self.next_scan=0
+		self.sync()
+		self.pending_paths.update(self.source_paths)
+		if self.pending_paths and self.future is None:self.wake()
+		if self.events.observer is None and self.subscription_timer is None:
+			for backend in self.pdfs().values():backend.reload()
+
+	def pdfs(self) -> dict:
+		"""Return the currently open PDF backends without importing PDF support."""
+		return {tab.document.path:tab.session.backend for tab in self.app.tabs if tab.session.file_type=='pdf' and tab.document.path and tab.session.backend is not None}
+
+	def sync(self) -> None:
+		"""Compute subscriptions once per document or include-graph change."""
+		if self.closed:return
+		source_paths=self.paths()
+		self.pending_paths.update(source_paths-self.source_paths)
+		self.source_paths=source_paths
+		paths=source_paths|set(self.pdfs())
+		if paths!=self.watched:
+			self.watched=paths
+			if self.subscription_timer is None:self.subscription_timer=self.app.after_idle(self.apply_subscriptions)
+		elif self.pending_paths and self.subscription_timer is None and self.future is None:self.wake()
+
+	def apply_subscriptions(self) -> None:
+		"""Register native watches after the initial editor has been installed."""
+		self.subscription_timer=None
+		if self.closed:return
+		self.events.update(self.watched)
+		if self.events.error:self.app.status.set("Native file monitoring unavailable: "+self.events.error)
+		if self.pending_paths and self.future is None:self.wake()
+
+	def changed(self,paths: set[Path]) -> None:
+		"""Check only the source files reported by a native notification."""
+		if self.closed:return
+		for path,backend in self.pdfs().items():
+			if self.events.normalize(path) in paths:backend.reload()
+		self.pending_paths.update(path for path in self.source_paths if self.events.normalize(path) in paths)
+		if self.pending_paths and self.future is None:self.wake()
+
+	def known_signatures(self, paths: set[Path]) -> dict[Path, tuple[int, ...]]:
+		"""Reuse signatures of bytes already loaded by the editor or project index."""
+		documents={doc.path:doc for doc in self.app.project_documents if doc.path is not None}
+		documents.update((tab.document.path,tab.document) for tab in self.app.tabs if tab.document.path is not None)
+		return {path:stamp for path,doc in documents.items() if path in paths and (stamp:=doc.baseline_signature) is not None}
+
+	def wake(self) -> None:
+		if not self.closed and self.timer is None:self.timer=self.app.after_idle(self.poll)
 
 	def read(self,tab: tyx.ui.workspace.view.DocumentTab,callback: Callable[[DiskSnapshot], None]|types.BuiltinFunctionType) -> None:
 		"""Read the external files.
@@ -84,8 +122,8 @@ class ExternalFiles:
 		if self.closed or tab not in self.app.tabs or not tab.document.path:return
 		future=self.pool.submit(read_snapshot,tab.document.path)
 		self.actions[future]=(tab,tab.document,callback)
-		if self.timer is not None:self.app.after_cancel(self.timer)
-		self.timer=self.app.after(50,self.poll)
+		from tyx.ui.completion_dispatch import watch_completion
+		watch_completion(self.app,future,lambda result:self.wake())
 
 	def poll(self) -> None:
 		"""Collect completed external files work and dispatch pending results."""
@@ -122,18 +160,21 @@ class ExternalFiles:
 			future,baselines=self.future;self.future=None
 			try:changes=future.result()
 			except Exception as error:self.app.status.set(f'File monitoring failed: {error}');changes=[]
-			tracked=self.paths()
+			tracked=self.source_paths
 			for snapshot in changes:
 				if snapshot.path not in tracked:continue
 				tab=next((tab for tab in self.app.tabs if tab.document.path==snapshot.path),None)
 				if tab is not None and baselines.get(snapshot.path) is not tab.document.original_bytes:
-					self.observer.stamps.pop(snapshot.path,None);self.next_scan=0;continue
+					self.observer.stamps.pop(snapshot.path,None);self.pending_paths.add(snapshot.path);continue
 				self.app.external_file_changed(snapshot)
-		if self.future is None and time.monotonic()>=self.next_scan:
-			paths=self.paths();baselines={tab.document.path:tab.document.original_bytes for tab in self.app.tabs}
-			if paths:self.future=(self.pool.submit(self.observer.scan,paths),baselines)
-			self.next_scan=time.monotonic()+1
-		self.timer=self.app.after(100 if self.actions or self.future is not None else 1000,self.poll)
+		if self.future is None and self.pending_paths and self.subscription_timer is None:
+			paths=self.source_paths.copy();changed=self.pending_paths & paths
+			self.pending_paths.clear()
+			if changed:
+				baselines={tab.document.path:tab.document.original_bytes for tab in self.app.tabs}
+				from tyx.ui.completion_dispatch import watch_completion
+				self.future=(self.pool.submit(self.observer.scan,paths,self.known_signatures(changed),changed=changed),baselines)
+				watch_completion(self.app,self.future[0],lambda result:self.wake())
 
 	def forget(self,tab: DocumentTab) -> None:
 		"""Release callbacks and document references for a closed tab immediately.
@@ -151,7 +192,10 @@ class ExternalFiles:
 		"""Close the external files and release its resources."""
 		if self.closed:return
 		self.closed=True
+		self.events.close()
 		if self.timer is not None:self.app.after_cancel(self.timer);self.timer=None
+		if self.subscription_timer is not None:self.app.after_cancel(self.subscription_timer);self.subscription_timer=None
+		self.pending_paths.clear()
 		self.app.unbind('<FocusIn>',self.focus_binding)
 		for timer in self.deliveries:self.app.after_cancel(timer)
 		self.deliveries.clear()

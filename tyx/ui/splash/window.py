@@ -1,6 +1,6 @@
 """A small branded Tk window; only this process's main thread touches Tk."""
 from __future__ import annotations
-from typing import Any, TYPE_CHECKING
+from typing import Any, Callable, TYPE_CHECKING
 
 if TYPE_CHECKING:
 	import io
@@ -17,6 +17,7 @@ import tkinter as tk
 from tkinter import font
 
 from tyx import __version__
+from tyx.ui.completion_dispatch import gui_notifier
 
 
 class SplashScreen:
@@ -109,16 +110,16 @@ class SplashScreen:
 			self.canvas.coords(self.bar,39*s,242*s,(39+482*value/100)*s,242*s)
 		if message!=self.message:
 			self.message=message;self.canvas.itemconfigure(self.status,text=message)
+		if self.timer is None and 482*self.value/100>24:self.animate()
 
-	def tick(self,messages: SimpleQueue) -> None:
-		"""Advance the scheduled display update and its animation state.
+	def deliver(self,messages: SimpleQueue) -> None:
+		"""Consume progress and EOF after the reader signals new data.
 
 		Parameters
 		----------
 		messages : SimpleQueue
 			Messages used by this operation.
 		"""
-		self.timer=None
 		if self.closed:return
 		last=None;finished=False
 		while True:
@@ -127,14 +128,17 @@ class SplashScreen:
 			if message is None:finished=True;break
 			last=message
 		if last is not None:self.progress(*last)
-		if finished:
-			self.close();return
+		if finished:self.close()
+
+	def animate(self) -> None:
+		"""Advance only the visible moving highlight (not startup work)."""
+		self.timer=None
+		if self.closed:return
 		s=self.scale;length=482*self.value/100
-		if length>24:
-			left=((monotonic()-self.started)*.65%1)*(length-24)
-			self.canvas.itemconfigure(self.shine,state='normal')
-			self.canvas.coords(self.shine,(39+left)*s,242*s,(63+left)*s,242*s)
-		self.timer=self.root.after(30,self.tick,messages)
+		left=((monotonic()-self.started)*.65%1)*(length-24)
+		self.canvas.itemconfigure(self.shine,state='normal')
+		self.canvas.coords(self.shine,(39+left)*s,242*s,(63+left)*s,242*s)
+		self.timer=self.root.after(30,self.animate)
 
 	def close(self) -> None:
 		"""Close the splash screen and release its resources."""
@@ -144,7 +148,7 @@ class SplashScreen:
 		self.root.destroy();self.logo=None
 
 
-def receive(stream: io.StringIO,messages: SimpleQueue) -> None:
+def receive(stream: io.StringIO,messages: SimpleQueue,notify: Callable[[],None]) -> None:
 	"""Read parent progress/EOF off the UI thread, without touching Tk.
 
 	Parameters
@@ -154,20 +158,22 @@ def receive(stream: io.StringIO,messages: SimpleQueue) -> None:
 	messages : queue.Queue
 		Thread-safe queue receiving progress messages from the parent
 		stream.
+	notify : callable
+		Wake the Tk thread after a message or end of stream.
 	"""
 	try:
 		for line in stream:
 			try:
 				value,message=json.loads(line)
-				if isinstance(value,(int,float)) and isinstance(message,str):messages.put((int(value),message[:100]))
+				if isinstance(value,(int,float)) and isinstance(message,str):
+					messages.put((int(value),message[:100]));notify()
 			except (ValueError,TypeError,OverflowError):continue
-	finally:messages.put(None)
+	finally:messages.put(None);notify()
 
 
 def main() -> None:
 	"""Run the window entry point."""
 	messages=SimpleQueue()
-	Thread(target=receive,args=(sys.stdin,messages),name='startup progress',daemon=True).start()
 	root=tk.Tk(baseName='tyx-splash',className='TyXSplash')
 	root.withdraw();root.overrideredirect(True)
 	if root.tk.call('tk','windowingsystem')=='x11':
@@ -177,5 +183,6 @@ def main() -> None:
 	# Publish the immutable placement before displaying any pixels.
 	if sys.stdout is not None:print(json.dumps(screen.bounds),flush=True)
 	root.protocol('WM_DELETE_WINDOW',screen.close)
-	screen.tick(messages)
-	if not screen.closed:root.deiconify();root.mainloop()
+	notify=gui_notifier(root,lambda:screen.deliver(messages))
+	Thread(target=receive,args=(sys.stdin,messages,notify),name='startup progress',daemon=True).start()
+	root.deiconify();root.mainloop()

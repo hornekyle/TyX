@@ -6,6 +6,7 @@ if TYPE_CHECKING:
 	import types
 	import tyx.ui.app
 	import tyx.ui.workspace.view
+	from tyx.ui.panels.docking import DockPanel
 
 
 from dataclasses import dataclass
@@ -15,6 +16,7 @@ from tkinter import ttk
 from PIL import Image,ImageDraw,ImageTk
 from tyx.ui.toolbar import Tooltip
 from tyx.ui.icons import button_image
+from tyx.ui.chrome_icons import static_photo
 from tyx.ui.workspace.toolbar import ViewControlSlot, tint_toolbar
 from tyx.settings.color_sequence import SEQUENCE, color_variants
 
@@ -47,21 +49,44 @@ def identity_image(root: tyx.ui.app.Application,number: int) -> tuple[str, Image
 	return color,ImageTk.PhotoImage(image.resize((14,14),Image.Resampling.LANCZOS),master=root)
 
 
+def draw_workspace_icon(name: str) -> Image.Image:
+	"""Rasterize the existing 14-pixel split or swap icon."""
+	image=Image.new('RGBA',(64,64));draw=ImageDraw.Draw(image)
+	if name in ('swap','swap_vertical'):
+		draw.line((8,22,54,22),fill='#34576a',width=5);draw.polygon([(55,22),(43,12),(43,32)],fill='#34576a')
+		draw.line((55,44,9,44),fill='#34576a',width=5);draw.polygon([(8,44),(20,34),(20,54)],fill='#34576a')
+	else:
+		draw.rectangle((8,9,56,55),outline='#34576a',width=5)
+		if name=='vertical':draw.line((9,32,55,32),fill='#34576a',width=5)
+		else:draw.line((32,10,32,54),fill='#34576a',width=5)
+	image=image.resize((14,14),Image.Resampling.LANCZOS)
+	return image.transpose(Image.Transpose.ROTATE_90) if name=='swap_vertical' else image
+
+
 @dataclass(eq=False)
 class Leaf:
-	view: object
-	parent: object = None
-	container: object = None
+	view: tyx.ui.workspace.view.DocumentTab
+	parent: Split | None = None
+	container: ttk.Frame | None = None
+
+
+@dataclass(eq=False)
+class PanelLeaf:
+	"""One existing dock panel occupying a workspace location."""
+
+	panel: DockPanel
+	parent: Split | None = None
+	container: ttk.Frame | None = None
 
 
 @dataclass(eq=False)
 class Split:
-	first: object
-	second: object
+	first: Leaf | PanelLeaf | Split
+	second: Leaf | PanelLeaf | Split
 	orient: str
-	parent: object = None
+	parent: Split | None = None
 	ratio: float = .5
-	paned: object = None
+	paned: ttk.PanedWindow | None = None
 
 
 class ViewWorkspace(ttk.Frame):
@@ -77,39 +102,136 @@ class ViewWorkspace(ttk.Frame):
 		"""
 		self._restore_nodes: list[Split]=[]
 		super().__init__(parent);self.app = app; self.tree = None; self.active = None; self.layout = None; self.layout_timer = None; self.closed = False
-		image=Image.new('RGBA',(64,64));draw=ImageDraw.Draw(image)
-		draw.line((8,22,54,22),fill='#34576a',width=5);draw.polygon([(55,22),(43,12),(43,32)],fill='#34576a')
-		draw.line((55,44,9,44),fill='#34576a',width=5);draw.polygon([(8,44),(20,34),(20,54)],fill='#34576a')
-		self.swap_image = ImageTk.PhotoImage(image.resize((14,14),Image.Resampling.LANCZOS),master=app)
-		self.split_images = {}
-		for orient in ('horizontal','vertical'):
-			image=Image.new('RGBA',(64,64));draw=ImageDraw.Draw(image)
-			draw.rectangle((8,9,56,55),outline='#34576a',width=5)
-			if orient=='vertical':draw.line((9,32,55,32),fill='#34576a',width=5)
-			else:draw.line((32,10,32,54),fill='#34576a',width=5)
-			self.split_images[orient]=ImageTk.PhotoImage(image.resize((14,14),Image.Resampling.LANCZOS),master=app)
+		self.swap_image=static_photo(app,'workspace','swap',draw_workspace_icon)
+		self.swap_vertical_image: tk.PhotoImage | None=None
+		self.split_images={name:static_photo(app,'workspace',name,draw_workspace_icon) for name in ('horizontal','vertical')}
 		self._highlighted_view=None
 		self.bind('<<ThemeChanged>>',self.highlight_active_toolbar,add=True)
 		self.focus_binding = app.bind_all('<FocusIn>',self.focus_event,add=True)
 		self.click_binding = app.bind_all('<ButtonPress-1>',self.click_event,add=True)
 
-	def leaves(self,node: Leaf | None=None) -> Iterator[Leaf]:
-		"""Return the leaves for the view workspace.
+	def layout_leaves(self,node: Leaf | PanelLeaf | Split | None=None) -> Iterator[Leaf | PanelLeaf]:
+		"""Traverse both document and panel locations in display order.
 
 		Parameters
 		----------
-		node : Leaf | None, optional
-			Parsed syntax node to inspect or translate.
+		node : Leaf | PanelLeaf | Split | None, optional
+			Subtree to traverse; the whole workspace if omitted.
 
 		Yields
 		------
-		Leaf
-			The leaves for the view workspace.
+		Leaf | PanelLeaf
+			Each occupied location in the split tree.
 		"""
 		node=self.tree if node is None else node
-		if isinstance(node,Leaf):yield node
+		if isinstance(node,(Leaf,PanelLeaf)):yield node
 		elif node is not None:
-			yield from self.leaves(node.first);yield from self.leaves(node.second)
+			yield from self.layout_leaves(node.first);yield from self.layout_leaves(node.second)
+
+	def leaves(self,node: Leaf | PanelLeaf | Split | None=None) -> Iterator[Leaf]:
+		"""Return only document leaves, preserving the document-controller API."""
+		return (leaf for leaf in self.layout_leaves(node) if isinstance(leaf,Leaf))
+
+	def panel_leaf(self,panel: DockPanel) -> PanelLeaf | None:
+		"""Locate the existing pane for a panel, if it has one."""
+		return next((leaf for leaf in self.layout_leaves() if isinstance(leaf,PanelLeaf) and leaf.panel is panel),None)
+
+	def panel_target(self,x: int,y: int) -> tuple[Leaf | PanelLeaf,str] | None:
+		"""Identify a pane and its nearest side from screen coordinates."""
+		for leaf in self.layout_leaves():
+			frame=leaf.container
+			if frame is None or not frame.winfo_ismapped():continue
+			width,height=frame.winfo_width(),frame.winfo_height()
+			dx,dy=x-frame.winfo_rootx(),y-frame.winfo_rooty()
+			if 0<=dx<width and 0<=dy<height:
+				distances={'left':dx/width,'right':1-dx/width,'top':dy/height,'bottom':1-dy/height}
+				return leaf,min(distances,key=distances.get)
+		return None
+
+	def insert_split(self,leaf: Leaf | PanelLeaf,added: Leaf | PanelLeaf,side: str,ratio: float=.5) -> None:
+		"""Split a location without replacing either of its contents."""
+		if side not in ('left','right','top','bottom'):raise ValueError('Unknown split side.')
+		parent=leaf.parent
+		first,second=(added,leaf) if side in ('left','top') else (leaf,added)
+		node=Split(first,second,'horizontal' if side in ('left','right') else 'vertical',parent,ratio)
+		leaf.parent=added.parent=node
+		if parent is None:self.tree=node
+		elif parent.first is leaf:parent.first=node
+		else:parent.second=node
+
+	def dock_panel(self,panel: DockPanel,target: Leaf | PanelLeaf | None=None,side: str='right',*,persist: bool=True) -> None:
+		"""Move a singleton panel into a split, preserving the active editor."""
+		previous=self.panel_leaf(panel)
+		if target is None:
+			if previous is not None:return
+			target=self.active
+		if target is previous or target not in self.layout_leaves():return
+		self.capture_sizes()
+		if previous is not None:self.unlink_leaf(previous)
+		was_hidden=panel.prepare_position('view')
+		self.insert_split(target,PanelLeaf(panel),side,.3 if side in ('left','top') else .7)
+		self.rebuild()
+		panel.finish_position(was_hidden,persist)
+
+	def remove_panel(self,panel: DockPanel) -> None:
+		"""Remove only the panel's split; its widget and document views survive."""
+		leaf=self.panel_leaf(panel)
+		if leaf is None:return
+		self.capture_sizes()
+		panel.place_forget()
+		self.unlink_leaf(leaf)
+		self.rebuild()
+
+	def swap_panel(self,panel: DockPanel) -> None:
+		"""Exchange a panel location with its sibling location or split."""
+		leaf=self.panel_leaf(panel)
+		if leaf is not None:self.swap_leaf(leaf)
+
+	def save_panel_layout(self,event: tk.Event | None=None) -> None:
+		"""Persist panel arrangements on layout changes, not on a timer."""
+		if any(isinstance(leaf,PanelLeaf) for leaf in self.layout_leaves()):
+			self.app.save_docks()
+
+	def panel_layout(self) -> dict[str,object]:
+		"""Serialize split proportions and panel names, never document contents."""
+		if not any(isinstance(leaf,PanelLeaf) for leaf in self.layout_leaves()):return {}
+		self.capture_sizes()
+		def encode(node: Leaf | PanelLeaf | Split) -> dict[str,object]:
+			if isinstance(node,Leaf):return {'document':True}
+			if isinstance(node,PanelLeaf):return {'panel':node.panel.name}
+			return {'orient':node.orient,'ratio':node.ratio,'first':encode(node.first),'second':encode(node.second)}
+		return encode(self.tree)
+
+	def restore_panel_layout(self,layout: dict[str,object]) -> None:
+		"""Restore topology, reusing all open document panes and existing panels."""
+		if not layout:return
+		documents=list(self.leaves())
+		used={leaf.view for leaf in documents}
+		shown=[]
+		def decode(node: dict) -> Leaf | PanelLeaf | Split:
+			if 'document' in node:
+				if documents:leaf=documents.pop(0)
+				else:
+					view=self.acquire(self.active.view.owner_doc,used=used);used.add(view)
+					leaf=Leaf(view)
+				leaf.parent=None
+				return leaf
+			if 'panel' in node:
+				panel=self.app.dock_host.ensure_panel(node['panel'])
+				shown.append((panel,panel.prepare_position('view')))
+				return PanelLeaf(panel)
+			first,second=decode(node['first']),decode(node['second'])
+			split=Split(first,second,node['orient'],ratio=node['ratio'])
+			first.parent=second.parent=split
+			return split
+		self.tree=decode(layout)
+		# An imported layout must not discard existing views or their drafts.
+		if documents:
+			last=list(self.leaves())[-1]
+			for leaf in documents:
+				self.insert_split(last,leaf,'right');last=leaf
+		self.rebuild()
+		for panel,was_hidden in shown:panel.finish_position(was_hidden,False)
 
 	def start(self,view: tyx.ui.workspace.view.DocumentTab) -> None:
 		"""Start the view workspace.
@@ -200,20 +322,22 @@ class ViewWorkspace(ttk.Frame):
 		if leaf is None:return
 		self.active=leaf;self.app.activate_tab(view.owner_doc,view=view)
 
-	def acquire(self,owner: tyx.ui.workspace.view.DocumentTab) -> tyx.ui.workspace.view.DocumentTab:
+	def acquire(self,owner: tyx.ui.workspace.view.DocumentTab,*,used: set[tyx.ui.workspace.view.DocumentTab] | None=None) -> tyx.ui.workspace.view.DocumentTab:
 		"""Return the acquire for the view workspace.
 
 		Parameters
 		----------
 		owner : tyx.ui.workspace.view.DocumentTab
-			Object whose resource use is registered or being updated.
+			Document session whose view is needed.
+		used : set of DocumentTab, optional
+			Views already assigned during layout restoration.
 
 		Returns
 		-------
 		tyx.ui.workspace.view.DocumentTab
-			The acquire for the view workspace.
+			An available or newly constructed document view.
 		"""
-		used={leaf.view for leaf in self.leaves()}
+		if used is None:used={leaf.view for leaf in self.leaves()}
 		available=[view for view in owner.views if view not in used]
 		view=next((view for view in available if view.draft is not None),available[0] if available else None)
 		if view is None:
@@ -283,12 +407,9 @@ class ViewWorkspace(ttk.Frame):
 		if other.source_mode.get()!=leaf.view.source_mode.get():other.source_mode.set(leaf.view.source_mode.get())
 		other.editor.project(leaf.view.editor.source_offset('insert'))
 		other.editor.yview_moveto(leaf.view.editor.yview()[0])
-		parent=leaf.parent;added=Leaf(other)
-		node=Split(leaf,added,orient,parent);leaf.parent=added.parent=node
-		if parent is None:self.tree=node
-		elif parent.first is leaf:parent.first=node
-		else:parent.second=node
-		self.active=added;self.rebuild();self.focus(other);other.focus_editor()
+		added=Leaf(other)
+		self.insert_split(leaf,added,'right' if orient=='horizontal' else 'bottom')
+		self.active=added;self.rebuild();self.focus(other);other.focus_editor();self.save_panel_layout()
 
 	def swap(self,view: tyx.ui.workspace.view.DocumentTab) -> None:
 		"""Swap the view workspace.
@@ -300,11 +421,16 @@ class ViewWorkspace(ttk.Frame):
 		"""
 		leaf=next((leaf for leaf in self.leaves() if leaf.view is view),None)
 		if leaf is None or leaf.parent is None:return
-		self.capture_sizes();parent=leaf.parent;parent.first,parent.second=parent.second,parent.first
-		self.rebuild();self.focus(view);view.focus_editor()
+		self.swap_leaf(leaf);self.focus(view);view.focus_editor()
 
-	def remove_leaf(self,leaf: Leaf) -> None:
-		"""Remove the leaf.
+	def swap_leaf(self,leaf: Leaf | PanelLeaf) -> None:
+		"""Swap any non-root leaf with its sibling subtree."""
+		if leaf.parent is None:return
+		self.capture_sizes();parent=leaf.parent;parent.first,parent.second=parent.second,parent.first
+		self.rebuild();self.save_panel_layout()
+
+	def unlink_leaf(self,leaf: Leaf | PanelLeaf) -> None:
+		"""Detach a leaf and collapse its split, retaining another active document.
 
 		Parameters
 		----------
@@ -316,7 +442,12 @@ class ViewWorkspace(ttk.Frame):
 		if grand is None:self.tree=sibling
 		elif grand.first is parent:grand.first=sibling
 		else:grand.second=sibling
-		if self.active is leaf:self.active=next(self.leaves(sibling))
+		if self.active is leaf:self.active=next(self.leaves(sibling),None) or next(self.leaves())
+		leaf.parent=None
+
+	def remove_leaf(self,leaf: Leaf) -> None:
+		"""Release a document pane while retaining at least one document pane."""
+		self.unlink_leaf(leaf)
 		self.release(leaf.view)
 
 	def close_view(self,view: tyx.ui.workspace.view.DocumentTab) -> None:
@@ -328,10 +459,10 @@ class ViewWorkspace(ttk.Frame):
 			View displaying the document or resource.
 		"""
 		leaf=next((leaf for leaf in self.leaves() if leaf.view is view),None)
-		if leaf is None or leaf.parent is None:return
+		if leaf is None or sum(1 for _ in self.leaves())<=1:return
 		from tyx.ui.editor.editing import ComponentController
 		if not ComponentController.finish_draft(view):return
-		self.capture_sizes();self.remove_leaf(leaf);self.rebuild();self.focus(self.active.view);self.active.view.focus_editor()
+		self.capture_sizes();self.remove_leaf(leaf);self.rebuild();self.focus(self.active.view);self.active.view.focus_editor();self.save_panel_layout()
 
 	def remove_document(self,owner: tyx.ui.workspace.view.DocumentTab,replacement: tyx.ui.workspace.view.DocumentTab) -> None:
 		"""Remove the document.
@@ -346,12 +477,12 @@ class ViewWorkspace(ttk.Frame):
 		self.capture_sizes()
 		for leaf in list(self.leaves()):
 			if leaf.view.owner_doc is not owner:continue
-			if leaf.parent is not None:self.remove_leaf(leaf)
+			if sum(1 for _ in self.leaves())>1:self.remove_leaf(leaf)
 			else:
 				previous=leaf.view;leaf.view=self.acquire(replacement);self.release(previous)
-		self.rebuild()
+		self.rebuild();self.save_panel_layout()
 
-	def capture_sizes(self,node: Leaf | None=None) -> None:
+	def capture_sizes(self,node: Leaf | PanelLeaf | Split | None=None) -> None:
 		"""Capture the sizes.
 
 		Parameters
@@ -371,9 +502,11 @@ class ViewWorkspace(ttk.Frame):
 		if self.layout_timer is not None:self.after_cancel(self.layout_timer);self.layout_timer=None
 		for tab in self.app.tabs:
 			for view in tab.views:view.view_frame.place_forget()
+		for panel in self.app.dock_host.panels.values():
+			if panel.position=='view':panel.place_forget()
 		if self.layout is not None:self.layout.destroy()
 		self.layout=ttk.Frame(self);self.layout.pack(fill='both',expand=True)
-		def build(node: Leaf,parent: ttk.Misc) -> ttk.Frame:
+		def build(node: Leaf | PanelLeaf | Split,parent: ttk.Misc) -> ttk.Frame:
 			"""Build the rebuild.
 
 			Parameters
@@ -388,9 +521,10 @@ class ViewWorkspace(ttk.Frame):
 			ttk.Frame
 				Value produced by the requested operation.
 			"""
-			if isinstance(node,Leaf):node.container=ttk.Frame(parent);return node.container
+			if isinstance(node,(Leaf,PanelLeaf)):node.container=ttk.Frame(parent);return node.container
 			node.paned=ttk.PanedWindow(parent,orient=node.orient)
 			node.paned.bind('<Configure>',self.queue_restore,add=True)
+			node.paned.bind('<ButtonRelease-1>',self.save_panel_layout,add=True)
 			node.paned.add(build(node.first,node.paned),weight=1);node.paned.add(build(node.second,node.paned),weight=1)
 			return node.paned
 		build(self.tree,self.layout).pack(fill='both',expand=True)
@@ -438,13 +572,28 @@ class ViewWorkspace(ttk.Frame):
 		if view is not None and hasattr(view,'view_header') and view.view_header.winfo_exists():
 			tint_toolbar(view.view_header,color_variants(view.identity_color)[1])
 
+	def swap_image_for(self,leaf: Leaf | PanelLeaf) -> tk.PhotoImage:
+		"""Use up/down arrows for stacked panes, left/right for side-by-side panes."""
+		if leaf.parent is not None and leaf.parent.orient=='vertical':
+			if self.swap_vertical_image is None:
+				self.swap_vertical_image=static_photo(self.app,'workspace','swap_vertical',draw_workspace_icon)
+			return self.swap_vertical_image
+		return self.swap_image
+
 	def position_views(self) -> None:
 		"""Place document views within the current workspace split geometry."""
-		for leaf in self.leaves():
+		documents=list(self.leaves());closable=len(documents)>1
+		for leaf in documents:
 			leaf.view.view_frame.place(in_=leaf.container,x=0,y=0,relwidth=1,relheight=1)
 			leaf.view.view_frame.lift()
 			state=['!disabled'] if leaf.parent is not None else ['disabled']
-			leaf.view.close_control.state(state);leaf.view.swap_control.state(state)
+			leaf.view.close_control.state(['!disabled'] if closable else ['disabled']);leaf.view.swap_control.state(state)
+			leaf.view.swap_control.configure(image=self.swap_image_for(leaf))
+		for leaf in self.layout_leaves():
+			if isinstance(leaf,PanelLeaf):
+				leaf.panel.place(in_=leaf.container,x=0,y=0,relwidth=1,relheight=1)
+				leaf.panel.lift()
+				if leaf.panel.swap_control is not None:leaf.panel.swap_control.configure(image=self.swap_image_for(leaf))
 		self.highlight_active_toolbar()
 
 	def destroy(self) -> None:
@@ -454,4 +603,4 @@ class ViewWorkspace(ttk.Frame):
 		# bind_all cannot remove one callback by ID; remove only our Tcl command.
 		self.app._unbind(('bind','all','<FocusIn>'),self.focus_binding)
 		self.app._unbind(('bind','all','<ButtonPress-1>'),self.click_binding)
-		super().destroy();self.swap_image=None;self.split_images.clear()
+		super().destroy();self.swap_image=self.swap_vertical_image=None;self.split_images.clear()

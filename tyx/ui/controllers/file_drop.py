@@ -32,12 +32,21 @@ class FileDropController:
 			from tkinterdnd2 import TkinterDnD
 			TkinterDnD.require(app)
 			self.register(app.workspace,self.open_drop)
-			panel=app.dock_host.panels['archive']
-			self.register(panel.content,self.archive_drop);self.register(panel.tree,self.archive_drop)
-			self.archive_window=str(panel.tree.winfo_toplevel());self.available=True
-			panel.bind('<Map>',self.refresh_archive_targets,add=True)
+			self.available=True
+			panel=app.dock_host.panels.get('archive')
+			if panel is not None:self.register_archive(panel)
 		except (ImportError,AttributeError,RuntimeError,tk.TclError,OSError) as error:
 			self.error=str(error);app.status.set('External file drops unavailable: '+self.error)
+
+	def register_archive(self, panel: Any) -> None:
+		"""Register native archive targets only once the archive panel exists."""
+		if not self.available:return
+		try:
+			self.register(panel.content,self.archive_drop);self.register(panel.tree,self.archive_drop)
+			self.archive_window=str(panel.tree.winfo_toplevel())
+			panel.bind('<Map>',self.refresh_archive_targets,add=True)
+		except (ImportError,AttributeError,RuntimeError,tk.TclError,OSError) as error:
+			self.error=str(error);self.app.status.set('Archive file drops unavailable: '+self.error)
 
 	def register(self, widget: tk.Misc, callback: Callable[[Any],str]) -> None:
 		"""Register a file-only native target without registering drag sources.
@@ -64,8 +73,8 @@ class FileDropController:
 		event : tkinter.Event
 			Panel map notification after its native toplevel changes.
 		"""
-		panel=self.app.dock_host.panels['archive']
-		if not self.available or event.widget is not panel:return
+		panel=self.app.dock_host.panels.get('archive')
+		if not self.available or panel is None or event.widget is not panel:return
 		window=str(panel.tree.winfo_toplevel())
 		if window==self.archive_window:return
 		from tkinterdnd2 import TkinterDnD

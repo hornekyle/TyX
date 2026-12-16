@@ -81,6 +81,7 @@ class Document:
 		self.bom = False
 		self.newline = "\n"
 		self.original_bytes: bytes | None = None
+		self._disk_stamp: tuple[Path, bytes, tuple[int, ...]] | None=None
 		self.undo_stack: list[UndoStep] = []
 		self.redo_stack: list[UndoStep] = []
 		self._undo_bytes=self._redo_bytes=0
@@ -190,7 +191,22 @@ class Document:
 			Decoded document retaining its path, encoding and newline
 			convention.
 		"""
-		return cls.from_bytes(Path(path).read_bytes(), path, inline_commands)
+		from tyx.services.file_observer import stat_signature
+		with Path(path).open('rb') as stream:
+			before=stat_signature(os.fstat(stream.fileno()))
+			data=stream.read()
+			after=stat_signature(os.fstat(stream.fileno()))
+		document=cls.from_bytes(data,path,inline_commands)
+		if before==after:document._disk_stamp=(document.path,data,after)
+		return document
+
+	@property
+	def baseline_signature(self) -> tuple[int, ...] | None:
+		"""Return the signature of the exact bytes loaded from a stable file."""
+		stamp=self._disk_stamp
+		if stamp is not None and stamp[0]==self.path and stamp[1] is self.original_bytes:return stamp[2]
+		self._disk_stamp=None
+		return None
 
 	@classmethod
 	def from_bytes(cls, data: bytes, path: str | Path | None=None, inline_commands: Iterable[str]=()) -> Document:
@@ -254,6 +270,7 @@ class Document:
 		finally:
 			Path(name).unlink(missing_ok=True)
 		self.path, self.saved, self.original_bytes = destination, self.text, data
+		self._disk_stamp=None
 
 	def use_disk_version(self, data: bytes, text: str | None=None) -> None:
 		"""Adopt a reviewed disk baseline; replacing editor text remains undoable.
@@ -270,6 +287,7 @@ class Document:
 		value.encode('utf-8')
 		self.replace(0,len(self.text),value)
 		self.saved=disk.text;self.original_bytes=data;self.bom=disk.bom;self.newline=disk.newline
+		self._disk_stamp=None
 		self._group=None
 
 	def replace(self, start: int, end: int, value: str, cursor: int=0, group: str | None=None) -> None:

@@ -229,6 +229,7 @@ class ReadOnlyPreview(ComponentController):
 		self.editor.place(x=0, y=0, width=self.target_width, height=20)
 		self.editor.configure(yscrollcommand=lambda *args: self.schedule())
 		self.editor.bind("<Configure>", self.configured, add=True)
+		self.editor.bind("<Map>", self.schedule, add=True)
 		self.editor.bind("<<ProjectionChanged>>", self.schedule, add=True)
 		self.editor.bind("<<ThemeChanged>>", self.schedule, add=True)
 		self.schedule()
@@ -270,7 +271,7 @@ class ReadOnlyPreview(ComponentController):
 		event : tk.Event | None, optional
 			Event that triggered this handler; omitted for a direct call.
 		"""
-		if self.timer is None:
+		if self.root_application is not None and self.timer is None:
 			self.timer = self.editor.after_idle(self.fit)
 
 	def configured(self, event: tk.Event) -> None:
@@ -302,11 +303,11 @@ class ReadOnlyPreview(ComponentController):
 	def fit(self) -> None:
 		"""Fit the read only preview."""
 		self.timer = None
-		if not self.editor.winfo_exists():
+		if self.root_application is None or not self.editor.winfo_exists():
 			return
+		self.root_application.references.layout_changed()
 		if self.editor.winfo_width() != self.target_width:
-			# Wait for place's queued geometry update before measuring wrapping.
-			self.schedule()
+			# The width-changing Configure event will schedule the measurement.
 			return
 		linespace = max(1, font.nametofont(self.editor.cget("font"), root=self.editor).metrics("linespace"))
 		# Force the display-line metrics to update after wrapping or embedded
@@ -593,6 +594,7 @@ class BlockPlaceholder(tk.Frame):
 	def fit_to_editor(self) -> None:
 		"""Fit the to editor."""
 		self.resize_pending = None
+		self.session.root_application.references.layout_changed()
 		width = component_content_width(self.master,self)
 		if width != self.target_width:
 			self.target_width = width

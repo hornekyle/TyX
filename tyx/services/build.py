@@ -1,6 +1,6 @@
 """Configurable shell builds with output collection outside the Tk thread."""
 from __future__ import annotations
-from typing import TYPE_CHECKING
+from typing import Callable, TYPE_CHECKING
 
 if TYPE_CHECKING:
 	from tyx.core.document import Document
@@ -95,6 +95,7 @@ class BuildRunner:
 		self.retain_output = retain_output
 		self.closed = False
 		self.stop_timer = None
+		self.notify_output: Callable[[], None] | None = None
 
 	def start(self, command: str, directory: pathlib.Path|str) -> None:
 		"""Launch a build subprocess and begin collecting its output.
@@ -145,18 +146,24 @@ class BuildRunner:
 				if not data: break
 				chunk = decoder.decode(data)
 				if self.retain_output: output.append(chunk)
-				self.chunks.put(chunk)
+				self.emit(chunk)
 			chunk = decoder.decode(b'',final=True)
 			if self.retain_output: output.append(chunk)
-			self.chunks.put(chunk)
+			self.emit(chunk)
 		except OSError as error:
 			chunk = f'\nError reading build output: {error}\n'
 			if self.retain_output: output.append(chunk)
-			self.chunks.put(chunk)
+			self.emit(chunk)
 		finally:
 			process.stdout.close()
 			process.wait()
 		return ''.join(output)
+
+	def emit(self, chunk: str) -> None:
+		"""Publish nonempty output and signal the waiting consumer."""
+		if not chunk:return
+		self.chunks.put(chunk)
+		if self.notify_output is not None:self.notify_output()
 
 	def drain(self) -> str:
 		"""Collect buffered build output that is ready for display.
@@ -188,7 +195,7 @@ class BuildRunner:
 		except Exception as error:
 			self.stop()
 			message = f'\nBuild output failed: {error}\n'
-			self.chunks.put(message)
+			self.emit(message)
 			return -1, message
 		finally:
 			if self.stop_timer is not None:self.stop_timer.cancel();self.stop_timer=None
@@ -200,7 +207,7 @@ class BuildRunner:
 			try:
 				os.killpg(self.process.pid, signal.SIGTERM) if os.name != 'nt' else self.process.terminate()
 			except ProcessLookupError:pass
-			except OSError as error:self.chunks.put(f'\nCannot stop build: {error}\n')
+			except OSError as error:self.emit(f'\nCannot stop build: {error}\n')
 			if self.stop_timer is None:
 				# Keep Tk responsive, but do not leave an ignoring child holding stdout.
 				process,future=self.process,self.future
@@ -211,7 +218,7 @@ class BuildRunner:
 						if os.name!='nt':os.killpg(process.pid,signal.SIGKILL)
 						elif process.poll() is None:process.kill()
 					except ProcessLookupError:pass
-					except OSError as error:self.chunks.put(f'\nCannot force-stop build: {error}\n')
+					except OSError as error:self.emit(f'\nCannot force-stop build: {error}\n')
 				self.stop_timer=Timer(1.0,force);self.stop_timer.daemon=True;self.stop_timer.start()
 
 	def close(self) -> None:

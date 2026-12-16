@@ -26,9 +26,9 @@ class PythonReport:
 
 
 PACKAGES=(('Tkinter','tkinter','',None,None),('Pillow','PIL','Pillow','10',None),
-	('typst','typst','typst','0.15.2','0.16'),('PyMuPDF','pymupdf','PyMuPDF',None,None),
-	('tkinterdnd2','tkinterdnd2','tkinterdnd2','0.7','0.8'),('tomlkit','tomlkit','tomlkit',None,None),
-	('backports.zstd','backports.zstd.zipfile','backports.zstd',None,None),('dbus-next (optional)','dbus_next','dbus-next',None,None))
+	('typst','typst','typst','0.15.2',None),('PyMuPDF','pymupdf','PyMuPDF',None,None),
+	('tkinterdnd2','tkinterdnd2','tkinterdnd2','0.7',None),('tomlkit','tomlkit','tomlkit',None,None),('watchdog','watchdog','watchdog','4',None),
+	('backports.zstd','backports.zstd.zipfile','backports.zstd',None,None),('dbus-next (optional)','dbus_next','dbus-next',None,None),('dulwich','dulwich','dulwich','0.22',None))
 
 
 def scan_python(python: Path, *, windows: bool | None=None) -> PythonReport:
@@ -90,8 +90,8 @@ print(json.dumps({'version':list(sys.version_info[:3]),'executable':sys.executab
 			name,status,detected,detail=row;minimum,maximum=spec[3:]
 			if status=='Detected' and minimum:
 				numbers=numeric(detected)
-				if not numbers or numbers<numeric(minimum) or maximum and numbers>=numeric(maximum):
-					status='Version warning';detail=f'Recommended: {minimum}'+(f' to below {maximum}' if maximum else ' or newer')+'. Installation is allowed.'
+				if numbers and numbers<numeric(minimum):
+					status='Version warning';detail=f'Recommended: {minimum} or newer. Installation is allowed.'
 			if status in ('Missing/unavailable','Version warning'):warnings.append(name+': '+(detail or status))
 			packages.append(PackageStatus(name,status,detected,detail))
 		return PythonReport(python,'.'.join(map(str,version)),data['executable'],tuple(packages),tuple(warnings))

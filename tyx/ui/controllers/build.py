@@ -6,11 +6,13 @@ import tempfile
 import tkinter as tk
 from tkinter import ttk
 from typing import TYPE_CHECKING
+from concurrent.futures import Future
 from tyx.ui.dialogs.prompts import messagebox
-from tyx.services.build import BuildRunner, build_spec, working_directory
-from tyx.services.native_build import NativeBuildRunner
+from tyx.ui.completion_dispatch import gui_notifier, watch_completion
 
 if TYPE_CHECKING:
+	from tyx.services.build import BuildRunner
+	from tyx.services.native_build import NativeBuildRunner
 	from tyx.ui.app import Application
 	from tyx.ui.menus import Menu
 	from tyx.ui.workspace.view import DocumentView
@@ -23,25 +25,50 @@ class BuildController:
 	----------
 	app : Application
 		Workspace and settings owner.
-	runner : BuildRunner
-		Existing shell-command runner.
+	runner : BuildRunner or None, optional
+		Injected shell-command runner; otherwise created on first use.
 	"""
-	def __init__(self, app: Application, runner: BuildRunner) -> None:
+	def __init__(self, app: Application, runner: BuildRunner | None = None) -> None:
 		"""Initialize the build controller.
 
 		Parameters
 		----------
 		app : Application
 			Application or editor controller that owns the operation.
-		runner : BuildRunner
-			Runner used by this operation.
+		runner : BuildRunner or None, optional
+			Preexisting shell runner.
 		"""
-		self.app=app;self.runner=runner;self.native=NativeBuildRunner()
+		self.app=app
+		self._runner: BuildRunner | None=None
+		self._native: NativeBuildRunner | None=None
+		if runner is not None:self.runner=runner
 		self.configuration=tk.StringVar(app,value=app.preferences.active_build_configuration)
 		self.selector: ttk.Combobox | None=None;self.configuration_menu: Menu | None=None
 		self.results: tempfile.TemporaryDirectory[str] | None=None
 		self.outputs: dict[tuple[Path,str],Path]={};self.result_sources: dict[Path,tuple[Path,bool]]={}
 		self._output=StringIO();self._panel_buffer: StringIO | None=None;self._panel_offset=0
+
+	@property
+	def runner(self) -> BuildRunner:
+		"""Create the shell runner and its output notification only on demand."""
+		if self._runner is None:
+			from tyx.services.build import BuildRunner
+			self.runner=BuildRunner(retain_output=False)
+		return self._runner
+
+	@runner.setter
+	def runner(self, value: BuildRunner) -> None:
+		"""Connect an explicitly supplied shell runner to GUI output delivery."""
+		self._runner=value
+		value.notify_output=gui_notifier(self.app,self.flush_output)
+
+	@property
+	def native(self) -> NativeBuildRunner:
+		"""Create the native compiler backend only for native build work."""
+		if self._native is None:
+			from tyx.services.native_build import NativeBuildRunner
+			self._native=NativeBuildRunner()
+		return self._native
 
 	@property
 	def output(self) -> str:
@@ -74,7 +101,7 @@ class BuildController:
 		bool
 			Whether a build is in progress.
 		"""
-		return self.runner.future is not None or self.native.busy
+		return (self._runner is not None and self._runner.future is not None) or (self._native is not None and self._native.busy)
 
 	def create_selector(self, toolbar: ttk.Frame) -> None:
 		"""Place a synchronized configuration dropdown beside Build.
@@ -168,7 +195,7 @@ class BuildController:
 		return not self.busy and (not view.document.read_only or view.session.archive is not None or self.is_generated(view.document.path))
 
 	def build_archive(self) -> None:
-		"""Build an archive with python-typst using the selected configuration."""
+		"""Build an archive PDF using the selected configuration."""
 		if self.busy:return
 		if not self.source()[1]:messagebox.showinfo('Build archive','Select an archive member or its generated PDF first.',parent=self.app);return
 		self.start_native()
@@ -178,7 +205,7 @@ class BuildController:
 		if self.busy:return
 		if self.app.preferences.build_method=='typst':self.start_native();return
 		if self.source()[1]:
-			messagebox.showinfo('Archive build','Choose a python-typst configuration or Build → Build archive with python-typst.',parent=self.app);return
+			messagebox.showinfo('Archive build','Choose a python-typst configuration or Build → Build archive.',parent=self.app);return
 		if not self.app.preferences.build_command.strip():
 			self.app.show_preferences('Build')
 			if self.app.preferences.build_method=='typst':self.start_native();return
@@ -189,6 +216,7 @@ class BuildController:
 			if self.is_generated(document.path):
 				from tyx.core.document import Document
 				path,_=self.source();document=Document(path=path)
+			from tyx.services.build import build_spec
 			command,directory=build_spec(self.app.preferences.build_command,self.app.preferences.build_directory,document)
 			self.runner.start(command,directory)
 		except (OSError,ValueError,RuntimeError) as error:messagebox.showerror('Cannot build',str(error),parent=self.app);return
@@ -197,6 +225,10 @@ class BuildController:
 	def start_native(self) -> None:
 		"""Save the target and start its isolated native compiler job."""
 		path,archive=self.source();digest=None;root=None
+		argument_text=self.app.preferences.archive_typst_arguments if archive else ''
+		from tyx.settings.archive_arguments import archive_arguments
+		try:arguments=archive_arguments(argument_text)
+		except ValueError as error:messagebox.showerror('Cannot build',str(error),parent=self.app);return
 		if archive:
 			project=self.app.files.archives.projects.get(path)
 			if project is not None:
@@ -210,6 +242,7 @@ class BuildController:
 			if not archive:
 				if path.suffix.lower()!='.typ':raise ValueError('Native builds require a Typst source or archive project.')
 				from tyx.core.document import Document
+				from tyx.services.build import working_directory
 				root=working_directory(self.app.preferences.preview_root,Document(path=path))
 			if self.results is None:self.results=tempfile.TemporaryDirectory(prefix='tyx-pdfs-',ignore_cleanup_errors=True)
 			key=(path,self.app.preferences.active_build_configuration)
@@ -217,29 +250,50 @@ class BuildController:
 				folder=(Path(self.results.name)/str(len(self.outputs))).resolve();folder.mkdir()
 				self.outputs[key]=folder/(path.stem+'.pdf')
 			output=self.outputs[key];self.result_sources[output]=(path,archive)
-			self.native.start(path,output,archive=archive,root=root,digest=digest)
+			self.native.start(path,output,archive=archive,root=root,digest=digest,archive_arguments=arguments)
 		except (OSError,ValueError,RuntimeError) as error:messagebox.showerror('Cannot build',str(error),parent=self.app);return
-		self.output=f'python-typst [{self.app.preferences.active_build_configuration}]\nSource: {path}\n\n';self.started()
+		backend='Typst CLI' if arguments else 'python-typst'
+		options=f'\nArguments: {argument_text}' if arguments else ''
+		self.output=f'{backend} [{self.app.preferences.active_build_configuration}]\nSource: {path}{options}\n\n';self.started()
 
 	def started(self) -> None:
 		"""Show shared progress for either execution backend."""
 		self.app.toolbar_buttons['Build'].state(['disabled']);self.app.status.set('Building…');self.app.show_build_output()
+		future=(self._runner.future if self._runner is not None else None) or (self._native.future if self._native is not None else None)
+		if future is not None:watch_completion(self.app,future,self.completed)
+
+	def flush_output(self) -> None:
+		"""Display shell output as soon as the reader publishes it."""
+		if self._runner is None:return
+		chunk=self._runner.drain()
+		if chunk:
+			self._output.write(chunk)
+			self.app.update_build_output()
+
+	def completed(self, future: Future) -> None:
+		"""Consume the active build completion, ignoring stale callbacks."""
+		if (self._runner is not None and future is self._runner.future) or (self._native is not None and future is self._native.future):self.poll()
 
 	def stop(self) -> None:
 		"""Stop either execution backend through the same menu and panel action."""
-		self.runner.stop();self.native.stop()
+		if self._runner is not None:self._runner.stop()
+		if self._native is not None:self._native.stop()
 		if self.busy:self.app.status.set('Stopping build…')
 
 	def update_build_output(self) -> None:
 		"""Update the build output."""
+		panel=self.app.dock_host.panels.get('build_output')
+		if panel is None or panel.position=='hidden':return
 		if self._panel_buffer is self._output:
-			self._output.seek(self._panel_offset);self.app.build_panel.append_output(self._output.read())
-		else:self.app.build_panel.set_output(self.output);self._panel_buffer=self._output
+			self._output.seek(self._panel_offset);panel.append_output(self._output.read())
+		else:panel.set_output(self.output);self._panel_buffer=self._output
 		self._panel_offset=self._output.tell()
 
 	def poll(self) -> None:
 		"""Collect completed build controller work and dispatch pending results."""
-		built=self.runner.poll();chunk=self.runner.drain();native=self.native.poll()
+		built=self._runner.poll() if self._runner is not None else None
+		chunk=self._runner.drain() if self._runner is not None else ""
+		native=self._native.poll() if self._native is not None else None
 		if chunk:self._output.write(chunk)
 		if built is not None:
 			code,_=built;self._output.write(f'\nProcess exited with status {code}.\n')
@@ -255,6 +309,11 @@ class BuildController:
 
 	def close(self) -> None:
 		"""Stop background work and release all session-owned PDF files."""
-		self.runner.close();self.native.close()
-		if self.results is not None:self.results.cleanup();self.results=None
+		future=self._native.future if self._native is not None else None
+		if self._runner is not None:self._runner.close()
+		if self._native is not None:self._native.close()
+		if self.results is not None:
+			results=self.results;self.results=None
+			if future is not None:future.add_done_callback(lambda result:results.cleanup())
+			else:results.cleanup()
 		self.outputs.clear();self.result_sources.clear()

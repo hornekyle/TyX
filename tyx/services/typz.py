@@ -59,7 +59,7 @@ def entrypoint(data: bytes, names: set[str]) -> str:
 	if len(data)>1024*1024:raise ValueError('The project manifest is too large.')
 	try:value=tomlkit.parse(data.decode('utf-8-sig'))['project']['entrypoint']
 	except (ValueError,KeyError,TypeError) as error:raise ValueError(f'Invalid typst.toml project entrypoint: {error}') from error
-	if not isinstance(value,str) or str(member_path(value))!=value or not value.endswith('.typ') or value not in names:
+	if not isinstance(value,str) or str(member_path(value))!=value or not value.endswith('.typ') or value not in names or value.split('/')[0].casefold()=='.git':
 		raise ValueError('typst.toml must declare a project.entrypoint naming an existing .typ file.')
 	return str(value)
 
@@ -106,6 +106,25 @@ def validate_members(items: list[zipfile.ZipInfo], max_members: int, max_bytes: 
 	return names,directories
 
 
+def git_member(name: str) -> bool:
+	"""Identify reserved repository metadata, not .gitignore."""
+	return name.split('/')[0].casefold()=='.git'
+
+
+def git_inventory(root: Path) -> list[zipfile.ZipInfo]:
+	"""Collect current repository files without following links."""
+	base=root/'.git'
+	if not base.exists():return []
+	if base.is_symlink() or not base.is_dir():raise ValueError('Invalid embedded Git directory.')
+	items=[]
+	for path in sorted(base.rglob('*')):
+		if path.is_symlink() or not (path.is_file() or path.is_dir()):raise ValueError('Unsafe embedded Git member.')
+		if path.is_dir():continue
+		name=path.relative_to(root).as_posix();member_path(name)
+		info=zipfile.ZipInfo(name);info.file_size=path.stat().st_size;items.append(info)
+	return items
+
+
 class ArchiveProject:
 	"""Own one extracted project until its application closes.
 
@@ -148,6 +167,9 @@ class ArchiveProject:
 			if self.fingerprint()!=self.digest:raise ArchiveChangedError('The archive changed while opening. Please try again.')
 			from tyx.services.typz_members import ArchiveChanges
 			self.changes=ArchiveChanges(self)
+			self.names={n for n in self.names if not git_member(n)}
+			self.folders={n for n in self.folders if not git_member(n)}
+			self.members=[i for i in self.members if not git_member(i.filename)]
 		except Exception:
 			self.close();raise
 
@@ -228,7 +250,7 @@ class ArchiveProject:
 		manifest=self.root/'typst.toml'
 		new_entry=entrypoint(overrides.get(manifest,manifest.read_bytes()),self.names)
 		planned=[]
-		for item in self.members:
+		for item in self.members + git_inventory(self.root):
 			info=copy(item);path=self.root/info.filename
 			info.file_size=len(overrides[path]) if path in overrides else 0 if item.is_dir() else path.stat().st_size
 			planned.append(info)
@@ -250,7 +272,7 @@ class ArchiveProject:
 			if target.exists():os.chmod(name,target.stat().st_mode)
 			os.replace(name,target)
 		finally:Path(name).unlink(missing_ok=True)
-		self.path=target;self.entry=new_entry;self.digest=self.fingerprint();self.members=planned
+		self.path=target;self.entry=new_entry;self.digest=self.fingerprint();self.members=[i for i in planned if not git_member(i.filename)]
 		for path,data in overrides.items():path.write_bytes(data)
 		self.dirty=False
 

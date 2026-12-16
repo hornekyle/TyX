@@ -32,11 +32,12 @@ def test_logo_progress_and_animation_keep_canvas_items_stable(app: Application) 
 	screen.progress(60,'Opening Notes.typ…')
 	assert screen.value==60 and screen.canvas.itemcget(screen.status,'text')=='Opening Notes.typ…'
 	screen.progress(20,'Preparing text');assert screen.value==60
-	messages=SimpleQueue();screen.tick(messages)
+	from tyx.ui.completion_dispatch import gui_notifier
+	messages=SimpleQueue();notify=gui_notifier(window,lambda:screen.deliver(messages))
 	position=screen.canvas.coords(screen.shine)
 	wait_for(app,lambda:screen.canvas.coords(screen.shine)!=position)
 	assert screen.canvas.find_all()==items
-	messages.put(None)
+	messages.put(None);notify()
 	wait_for(app,lambda:screen.closed)
 	assert not window.winfo_exists() and app.winfo_exists()
 
@@ -125,7 +126,7 @@ def test_application_uses_the_preselected_center_from_its_first_map(tmp_path: Pa
 	from tyx.ui.app import Application
 	monkeypatch.setenv('TYX_CONFIG_DIR',str(tmp_path/'settings'))
 	class Screen:
-		def placement(self) -> Any:
+		def placement(self,timeout: int=0) -> Any:
 			"""Return the placement for the screen.
 
 			Returns

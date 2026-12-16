@@ -821,6 +821,7 @@ class MenuSession:
 				except KeyError:target=None
 				if not getattr(target,'_destroying',False):self.root.tk.call('focus',self.old_focus)
 		self.old_grab=self.old_focus=''
+		if not getattr(self.root,'_closing',False):self.root.event_generate('<<TyXMenuClosed>>',when='tail')
 
 	def cancel_hover(self) -> None:
 		"""Cancel the hover."""

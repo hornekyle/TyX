@@ -40,7 +40,7 @@ class ArchiveMembers:
 		"""
 		for path in list(self.app.project.cache):
 			if path.is_relative_to(project.root):self.app.project.cache.pop(path,None)
-		panel=self.app.dock_host.panels['archive'];panel.populate();panel.select_member(project,name)
+		panel=self.app.dock_host.ensure_panel('archive');panel.populate();panel.select_member(project,name)
 		self.app.update_tab_titles()
 		if self.app.active_tab.session.archive is project:self.app.refresh_index();self.app.queue_rendering()
 		self.app.status.set(f'Project {project.path.name} has unsaved changes.')

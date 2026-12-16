@@ -83,12 +83,13 @@ Keyboard or menu paste replaces the highlighted range. This applies in document
 and source views, staged equations, captions, bodies, argument fields and entries.
 
 Under Preferences → Editing, enter one opening/closing character pair per line.
-Defaults are parentheses, square brackets, braces and matching single/double
-quotes. Typing an enabled opening character surrounds the selection, preserving
+Defaults are parentheses, square brackets, braces, matching single/double
+quotes, underscores (`__`) and asterisks (`**`) for Typst emphasis. Typing an
+enabled opening character surrounds the selection, preserving
 the selected source (including folded equations). The original content remains
 selected, so additional pairs can nest. In text editors, wrapping is one undo
 step. Without a selection, characters are typed normally. Clear the pair list to
-disable wrapping; pairs such as `**` or `__` can enable Typst emphasis wrapping.
+disable wrapping.
 
 Splitting a view divides only that pane. Existing divider positions are retained,
 including nested splits; closing or swapping panes also retains the remaining

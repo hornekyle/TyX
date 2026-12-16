@@ -34,6 +34,7 @@ from tyx.ui.preview.binding import PreviewBinding
 
 if TYPE_CHECKING:
 	from tyx.ui.app import Application
+	from tyx.ui.dialogs.color_example import ColorExample
 
 class PreviewController:
 	"""Own preview scheduling, pinned results and main-thread Tk images."""
@@ -55,7 +56,7 @@ class PreviewController:
 		self.queue_timer: str | None = None
 		self.closed = False
 		self.request_cache=AnalysisCache();self.request_cache.MAX_ENTRIES=256
-		self.auxiliary_requests: dict[object,tuple[Request,...]]={}
+		self.auxiliary_requests: dict[ColorExample,tuple[Request,...]]={}
 
 	def intern_request(self, request: Request) -> Request:
 		"""Return the intern request for the preview controller.
@@ -99,7 +100,9 @@ class PreviewController:
 				if not binding.populated and binding.request is not None)
 			if isinstance(session.draft, InlineEquation) and session.draft.preview_request is not None and (session.draft.result is None or session.draft.result.key!=session.draft.key):
 				requests.insert(0, session.draft.preview_request)
+		if not (requests or self.auxiliary_requests or self.renderer.has_work or self.results or self.photos or self.app.shared_images.expired):return
 		self.renderer.request(request for request in requests if request.key not in self.results)
+		self.app.request_work_poll()
 
 	def render_result(self,key: str) -> Result | None:
 		"""Keep visible previews usable after renderer cache eviction.
@@ -249,6 +252,7 @@ class PreviewController:
 				pinned.
 			"""
 		used = {binding.key for session in sessions for binding in session.preview_bindings}
+		used.update(request.key for requests in self.auxiliary_requests.values() for request in requests)
 		used.update(session.draft.key for session in sessions if isinstance(session.draft, InlineEquation) and session.draft.key is not None)
 		for session in sessions:
 			if isinstance(session.draft,InlineEquation) and session.draft.result is not None:
@@ -311,6 +315,7 @@ class PreviewController:
 		sessions = tuple(self.app.render_sessions())
 		self.renderer.poll()
 		self.app.retain_render_results(sessions)
+		for consumer in tuple(self.auxiliary_requests):consumer.deliver_previews()
 		# A warm cache can contain hundreds of images. Bound the work done in
 		# this event-loop turn so typing and scrolling keep repainting.
 		deadline = perf_counter() + 0.008
@@ -343,7 +348,8 @@ class PreviewController:
 		for key, photo in tuple(self.photos.items()):
 			if str(photo) not in used_photos: del self.photos[key]
 		busy = self.renderer.active is not None or bool(self.renderer.pending)
-		cached_waiting = any(not binding.populated and binding.key in self.results for session in sessions for binding in session.preview_bindings)
+		cached_waiting = any(not binding.populated and binding.key in self.results and binding.widget.winfo_exists() for session in sessions for binding in session.preview_bindings)
+		self.cached_waiting = cached_waiting
 		return busy or cached_waiting
 
 	def close(self) -> None:
@@ -353,6 +359,7 @@ class PreviewController:
 		if self.queue_timer is not None: self.app.after_cancel(self.queue_timer)
 		self.queue_timer = None
 		self.renderer.close()
+		self.auxiliary_requests.clear()
 		self.request_cache.clear()
 		self.photos.clear()
 		self.results.clear()

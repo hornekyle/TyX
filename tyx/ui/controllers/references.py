@@ -1,6 +1,9 @@
 """Coordinate project indexing, navigation and reference updates."""
 from __future__ import annotations
 from typing import Callable, TYPE_CHECKING
+from concurrent.futures import Future, ThreadPoolExecutor
+from copy import copy
+from pathlib import Path
 
 if TYPE_CHECKING:
 	from tyx.core.source_types import Span
@@ -30,7 +33,7 @@ from tyx.core.document import Document
 from tyx.core.lexing import valid_label_name
 from tyx.core.syntax import duplicate_names
 from tyx.ui.panels.navigation import NavigationPanel
-from tyx.core.project import ProjectIndex
+from tyx.core.project import ProjectIndex, includes
 from tyx.core.navigation import reference_targets
 
 
@@ -54,10 +57,19 @@ class ReferenceController:
 		self.issues: list[str] = []
 		self.token = 0
 		self.timers: set[str] = set()
+		self.pending_navigation: Callable[[], None] | None = None
+		self.index_pool: ThreadPoolExecutor | None=None
+		self.index_future: Future[ProjectIndex] | None=None
+		self.index_timer: str | None=None
+		self.pending_document: Document | None=None
+		self.index_generation=0
 
 	def close(self) -> None:
 		"""Close the reference controller and release its resources."""
 		self.token += 1
+		self.pending_navigation = None
+		self.cancel_deferred_index()
+		if self.index_pool is not None:self.index_pool.shutdown(wait=False,cancel_futures=True)
 		for timer in self.timers: self.app.after_cancel(timer)
 		self.timers.clear()
 
@@ -69,7 +81,7 @@ class ReferenceController:
 		bool
 			The references available for the reference controller.
 		"""
-		return self.app.references_ready and not self.app.loading_document and all(session.editor.projection_ready for session in self.app.sessions())
+		return not self.index_pending and self.app.references_ready and not self.app.loading_document and all(session.editor.projection_ready for session in self.app.sessions())
 
 	def guard_reference_event(self, event: tk.Event | None=None) -> str | None:
 		"""Return the guard reference event for the reference controller.
@@ -97,12 +109,15 @@ class ReferenceController:
 		ready : bool
 			Whether to enable ready for this operation.
 		"""
+		ready=ready and not self.index_pending
 		self.app.references_ready = ready
 		state = ["!disabled"] if ready else ["disabled"]
-		for widget in [self.app.toolbar_buttons["Reference"]]+[widget for panel in self.app.navigation_panels() for widget in (panel.tree,panel.goto_button,panel.label_button) if widget is not None]:
-			insert_control=widget is self.app.toolbar_buttons['Reference'] or any(widget is panel.label_button for panel in self.app.navigation_panels())
+		panels=self.app.navigation_panels()
+		outline=self.app.dock_host.panels['outline']
+		toolbar_reference=self.app.toolbar_buttons['Reference']
+		for widget in [toolbar_reference]+[widget for panel in panels for widget in (panel.tree,panel.goto_button,panel.label_button) if widget is not None]:
+			insert_control=widget is toolbar_reference or any(widget is panel.label_button for panel in panels)
 			enabled=ready and (self.app.active_view.supports_references or not insert_control)
-			outline=self.app.dock_host.panels['outline']
 			if outline.bookmark_navigation is not None and widget in (outline.tree,outline.goto_button):enabled=True
 			if getattr(widget,'_reference_enabled',None) != enabled:
 				widget.state(['!disabled'] if enabled else ['disabled']); widget._reference_enabled = enabled
@@ -110,6 +125,9 @@ class ReferenceController:
 			button = getattr(session, "toolbar_buttons", {}).get("Reference")
 			if button is not None and getattr(button,'_reference_enabled',None) != ready:
 				button.state(state); button._reference_enabled = ready
+		if ready and self.pending_navigation is not None and self.references_available():
+			jump=self.pending_navigation;self.pending_navigation=None
+			self.schedule_navigation(jump)
 
 	def begin_reference_loading(self) -> None:
 		"""Begin the reference loading."""
@@ -121,17 +139,25 @@ class ReferenceController:
 
 	def update_reference_access(self) -> None:
 		"""Update the reference access."""
-		if self.app.document.read_only:self.app.set_reference_controls(False);return
+		if self.app.document.read_only or self.index_pending:self.app.set_reference_controls(False);return
 		if not self.app.loading_document:
-			self.app.set_reference_controls(self.app.editor.projection_ready)
-		elif self.app.reference_ready_timer is None and self.app.editor.projection_ready:
-			if all(card.populated for session in self.app.active_view.render_sessions() for card in session.preview_bindings):
-				self.app.reference_ready_timer = self.app.after_idle(self.app.finish_reference_loading)
+			self.app.set_reference_controls(all(session.editor.projection_ready for session in self.app.sessions()))
+		else:self.layout_changed()
+
+	def layout_changed(self) -> None:
+		"""Coalesce projection, preview and geometry completions into one check.
+
+		The idle callback never retries itself. Each outstanding layout operation
+		or render completion requests another check when its work finishes.
+		"""
+		if getattr(self.app,'_closing',False) or not hasattr(self.app,'active_view'):return
+		if self.app.loading_document and self.app.reference_ready_timer is None:
+			self.app.reference_ready_timer=self.app.after_idle(self.app.finish_reference_loading)
 
 	def finish_reference_loading(self) -> None:
 		"""Finish the reference loading."""
 		self.app.reference_ready_timer = None
-		if not self.app.loading_document or not self.app.editor.projection_ready:
+		if self.index_pending or not self.app.loading_document or self.app.document.read_only or not all(session.editor.projection_ready for session in self.app.sessions()):
 			return
 		if not all(card.populated for session in self.app.active_view.render_sessions() for card in session.preview_bindings):
 			return
@@ -145,9 +171,7 @@ class ReferenceController:
 			for view in getattr(session.editor, "_views", {}).values():
 				pending |= getattr(view.widget, "resize_pending", None) is not None
 				pending |= getattr(view.widget, "layout_timer", None) is not None
-		if pending:
-			self.app.reference_ready_timer = self.app.after(16,self.app.finish_reference_loading)
-			return
+		if pending:return
 		self.app.loading_document = False
 		self.app.set_reference_controls(True)
 
@@ -201,21 +225,148 @@ class ReferenceController:
 		refs = self.app.dock_host.panels['references']
 		self.app.reference_rows = {row:location.span for row,location in refs.locations.items() if '/ref' in row}
 
+	@property
+	def index_pending(self) -> bool:
+		"""Report whether startup project navigation is awaiting current results."""
+		return self.pending_document is not None
+
+	def cancel_deferred_index(self) -> None:
+		"""Invalidate pending results and cancel an unstarted request."""
+		self.index_generation+=1
+		self.pending_document=None
+		if self.index_timer is not None:self.app.after_cancel(self.index_timer);self.index_timer=None
+
+	@staticmethod
+	def collect_project(project: ProjectIndex, document: Document, entry_path: Path | None, open_documents: dict[Path, Document], commands: tuple[str,...], archive_root: Path | None) -> ProjectIndex:
+		"""Collect includes using only source models and filesystem inputs.
+
+		Parameters
+		----------
+		project : ProjectIndex
+			Index and cache owned by the current caller.
+		document : Document
+			Active document or isolated snapshot.
+		entry_path : Path or None
+			Project entry point, if different from the active document.
+		open_documents : dict
+			Live documents on Tk, or isolated snapshots on the worker.
+		commands : tuple of str
+			Configured inline commands.
+		archive_root : Path or None
+			Containment boundary for an archive project.
+
+		Returns
+		-------
+		ProjectIndex
+			Collected documents, diagnostics and watch paths.
+		"""
+		entry=document
+		if entry_path and entry_path!=document.path:
+			try:entry=project.read(entry_path,open_documents,commands)
+			except (OSError,UnicodeError):pass
+		project.collect(entry,open_documents,commands,root_directory=archive_root)
+		return project
+
+	def project_inputs(self) -> tuple[Document, Path | None, tuple[str,...], Path | None]:
+		"""Capture the active project context on the Tk thread."""
+		archive=self.app.active_tab.session.archive
+		return (self.app.document,self.app.active_tab.project_entry,tuple(self.app.inline_commands),archive.root if archive is not None else None)
+
 	def refresh_index(self) -> None:
-		"""Refresh the index."""
+		"""Refresh source navigation, deferring startup project discovery."""
 		outline=self.app.dock_host.panels['outline']
 		if self.app.active_view.populate_outline(outline):
+			self.cancel_deferred_index()
 			self.documents=[];self.issues=[]
+			self.project.documents=[];self.project.watch_paths.clear()
 			refs=self.app.dock_host.panels['references'];refs.populate([])
 			self.app.rows=refs.targets;self.app.reference_rows={};self.app.reference_owners={};self.app.row_keys=refs.keys
 			return
-		open_documents = {tab.document.path:tab.document for tab in self.app.tabs if tab.document.path}
-		entry = self.app.document
-		if self.app.active_tab.project_entry and self.app.active_tab.project_entry != self.app.document.path:
-			try: entry = self.project.read(self.app.active_tab.project_entry,open_documents,self.app.inline_commands)
-			except (OSError,UnicodeError): pass
-		archive=self.app.active_tab.session.archive
-		self.documents = self.project.collect(entry,open_documents,self.app.inline_commands,root_directory=archive.root) if archive is not None else self.project.collect(entry,open_documents,self.app.inline_commands)
+		document=self.app.document
+		if (getattr(self.app,'_starting',False) and (document.path is not None or document.text)) or self.pending_document is document:
+			# Do not populate obsolete projects when opening several startup files.
+			if self.pending_document is not document:
+				self.documents=[document];self.issues=[];self.project.watch_paths.clear()
+				if not self.index_pending:
+					for panel in self.app.navigation_panels():panel.populate([])
+					self.app.set_reference_controls(False)
+			self.pending_document=document
+			self.index_generation+=1
+			self.schedule_deferred_index()
+			return
+		self.cancel_deferred_index()
+		self.refresh_index_now()
+
+	def refresh_index_now(self) -> None:
+		"""Collect navigation synchronously for ordinary context changes."""
+		document,entry,commands,archive_root=self.project_inputs()
+		open_documents={tab.document.path:tab.document for tab in self.app.tabs if tab.document.path}
+		self.collect_project(self.project,document,entry,open_documents,commands,archive_root)
+		self.display_index(self.project)
+
+	def schedule_deferred_index(self) -> None:
+		"""Coalesce startup opens and edits into a single idle request."""
+		if self.index_pending and not getattr(self.app,'_starting',False) and self.index_timer is None and self.index_future is None:
+			self.index_timer=self.app.after_idle(self.start_deferred_index)
+
+	def start_deferred_index(self) -> None:
+		"""Use a worker only when the project needs disk include discovery."""
+		self.index_timer=None
+		document,entry,commands,archive_root=self.project_inputs()
+		if self.pending_document is not document:return
+		if (not entry or entry==document.path) and not any(includes(document)):
+			self.pending_document=None
+			self.refresh_index_now()
+			self.app.files.sync_watches()
+			self.app.update_reference_access()
+			return
+		generation=self.index_generation
+		# Isolate the worker from live text/undo mutations. The syntax index is
+		# replaced (not mutated in place) by structural or incremental edits;
+		# discovery only reads its include spans.
+		originals=[tab.document for tab in self.app.tabs]
+		if document not in originals:originals.append(document)
+		copies={original:copy(original) for original in originals}
+		live_by_copy={snapshot:original for original,snapshot in copies.items()}
+		open_documents={snapshot.path:snapshot for snapshot in copies.values() if snapshot.path}
+		context=(document,entry,commands,archive_root)
+		project=ProjectIndex()
+		project.cache.update((path,(stamp,copy(cached))) for path,(stamp,cached) in self.project.cache.items())
+		if self.index_pool is None:self.index_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='project-index')
+		self.index_future=self.index_pool.submit(self.collect_project,project,copies[document],entry,open_documents,commands,archive_root)
+		def completed(future: Future[ProjectIndex]) -> None:
+			if future is not self.index_future:return
+			self.index_future=None
+			if not self.index_pending:return
+			current=generation==self.index_generation and context==self.project_inputs()
+			current=current and all(original.text is snapshot.text and original.path==snapshot.path and original.original_bytes is snapshot.original_bytes for original,snapshot in copies.items())
+			if not current:
+				# Disk cache records are validated on the next read; reuse useful
+				# work from a superseded startup request without publishing it.
+				if not future.cancelled() and future.exception() is None:
+					for path,record in future.result().cache.items():self.project.cache.setdefault(path,record)
+					while len(self.project.cache)>256:self.project.cache.popitem(last=False)
+				self.schedule_deferred_index()
+				return
+			self.pending_document=None
+			try:
+				result=future.result()
+				result.documents=[live_by_copy.get(item,item) for item in result.documents]
+				for item in result.documents:item.inline_commands=commands
+				self.project=result
+			except Exception as error:
+				self.project.documents=[document]
+				self.project.diagnostics=[f'Cannot index project: {error}']
+				self.project.watch_paths=set()
+			self.display_index(self.project)
+			self.app.files.sync_watches()
+			self.app.update_reference_access()
+		from tyx.ui.completion_dispatch import watch_completion
+		watch_completion(self.app,self.index_future,completed)
+
+	def display_index(self, project: ProjectIndex) -> None:
+		"""Install the collected navigation rows only on the Tk thread."""
+		self.documents=project.documents
 		# A removed include is still navigable while its tab is active.
 		if self.app.document not in self.documents: self.documents.append(self.app.document)
 		for panel in self.app.navigation_panels(): panel.populate(self.documents)
@@ -249,19 +400,20 @@ class ReferenceController:
 			tab = self.app.open_path(location.document.path,project_entry=entry,document=location.document)
 			if tab is None: return
 		self.token += 1
+		self.pending_navigation=None
 		token, tab = self.token,self.app.active_tab
 		def jump() -> None:
 			"""Move the active editor to the resolved navigation location."""
 			if token!=self.token or tab is not self.app.active_tab: return
 			if not self.app.references_available():
-				self.app.schedule_navigation(jump,40)
+				self.pending_navigation=jump
 				return
 			if location.span is not None:
 				if not self.app.finish_draft(): return
 				self.app.navigate_source(location.span.start,location.span.end)
 			else: tab.editor.focus_set()
 		if self.app.references_available(): jump()
-		else: self.app.schedule_navigation(jump)
+		else:self.pending_navigation=jump
 
 	def schedule_navigation(self,callback: Callable[[], None],delay: int=0) -> None:
 		"""Schedule the navigation.

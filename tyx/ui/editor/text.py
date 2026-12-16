@@ -692,9 +692,10 @@ class WritingText(tk.Text):
 		"""
 		display: list[str | tuple[str,int]] = list(text)
 		spacing_widths=set()
-		if not self.app.source_mode.get():
+		items=self.app.document.index.list_items if not self.app.source_mode.get() else ()
+		if items:
 			tab_pixels,space_pixels=tab_metrics(self)
-			for item in self.app.document.index.list_items:
+			for item in items:
 				separator,gap,_ = self._list_layout(item,tab_pixels,space_pixels)
 				if text[separator:separator+1] in (' ','\t'):
 					display[separator] = ('separator',gap)
@@ -717,7 +718,7 @@ class WritingText(tk.Text):
 			Projection data for the next update stage.
 		"""
 		reusable = {}
-		if not replace_all:
+		if not replace_all and self._views:
 			blocks = [(a, c, b - a) for kind, a, b, c, d in changed_opcodes(self._source, text) if kind == "equal"]
 			for identity, old in self._views.items():
 				for a, b, size in blocks:
@@ -743,6 +744,7 @@ class WritingText(tk.Text):
 		tuple[dict[int, ComponentView], list[str | tuple[str, int]]]
 			Projection data for the next update stage.
 		"""
+		if not components:return {},display.copy()
 		views, tokens = {}, []
 		previous = 0
 		for span in components:
@@ -826,9 +828,10 @@ class WritingText(tk.Text):
 		for tag in ('list_marker','definition_term'):
 			configure_tag(self,tag,font=self.app.document_tab.fonts['strong'],foreground=palette(self)['lists'],**tab_options(self,self.app.document_tab.fonts['strong']))
 			self.tag_remove(tag,'1.0','end')
-		if not self.app.source_mode.get():
+		items=self.app.document.index.list_items if not self.app.source_mode.get() else ()
+		if items:
 			tab_pixels,space_pixels = tab_metrics(self)
-			for item in self.app.document.index.list_items:
+			for item in items:
 				# Folded blocks style their own fragments; leave their placeholders alone.
 				if any(view.span.start<=item.marker.start<view.span.end for view in self._views.values()):
 					continue
@@ -948,6 +951,9 @@ class WritingText(tk.Text):
 		views : dict[int, ComponentView]
 			Views used by this operation.
 		"""
+		if not views and not self._list_spacing:
+			if tokens:self.raw('insert',first,''.join(tokens))
+			return
 		self.raw("mark", "set", "writer_patch", first)
 		self.raw("mark", "gravity", "writer_patch", "right")
 		buffer = []
@@ -975,6 +981,10 @@ class WritingText(tk.Text):
 			Views used by this operation.
 		"""
 		self.segments.clear()
+		if not views:
+			if tokens:self.segments.append(Segment(0,len(self.app.document.text),'1.0',self.raw('index','end-1c')))
+			self._refresh_segment_lookup()
+			return
 		offsets = self._token_offsets(tokens)
 		start = source = previous_offset = 0
 		position = '1.0'

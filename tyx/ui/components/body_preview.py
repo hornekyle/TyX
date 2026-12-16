@@ -12,7 +12,6 @@ if TYPE_CHECKING:
 
 import tkinter as tk
 from PIL import Image
-from tyx.services.build import working_directory
 from tyx.ui.editor.colors import color_widget, palette
 from tyx.services.rendering import Request
 from tyx.ui.components.layout import stacked_requested_height
@@ -131,6 +130,7 @@ class BlockBodyPreview:
 		pixels = max(20, self.owner.preview_width-8)
 		width = round(pixels*72/(ppi*session.document_tab.zoom/100), 2)
 		setup_error = ''
+		from tyx.services.build import working_directory
 		try:directory = str(working_directory(root.preferences.preview_root, session.document_tab.document, validate=False))
 		except (OSError, ValueError, RuntimeError) as error:
 			directory, setup_error = '.', str(error)

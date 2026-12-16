@@ -60,6 +60,8 @@ class AutoFitText:
 		self.widget, self.on_resize = widget, on_resize
 		self.timer = None
 		self.closed = False
+		self.dirty = False
+		self.measuring = False
 		for event in ('<<Modified>>', '<<ProjectionChanged>>', '<<FormattingChanged>>', '<<ThemeChanged>>', '<Configure>'):
 			widget.bind(event, self.schedule, add=True)
 		widget.bind('<Destroy>', self.destroyed, add=True)
@@ -73,26 +75,33 @@ class AutoFitText:
 		event : tkinter.Event, optional
 			Tk event that triggered this callback.
 		"""
-		if not self.closed and self.timer is None:
+		if self.closed:return
+		self.dirty=True
+		if self.timer is None and not self.measuring:
 			self.timer = self.widget.after_idle(self.fit)
 
 	def fit(self) -> None:
 		"""Measure at the current width and propagate a changed height upward."""
 		self.timer = None
 		if self.closed: return
-		changed = fit_text_height(self.widget)
-		if self.widget.winfo_width() <= 1: return
+		self.dirty=False;self.measuring=True
+		try:changed = fit_text_height(self.widget)
+		finally:self.measuring=False
+		if self.widget.winfo_width() <= 1:return
 		if changed or abs(self.widget.winfo_height() - self.widget.winfo_reqheight()) > 2:
 			# Let pack propagate the new request through caption/body frames
 			# before the fixed-size outer component measures its content.
 			self.timer = self.widget.after(1, self.notify_owner)
+		elif self.dirty:self.schedule()
 
 	def notify_owner(self) -> None:
 		"""Resize the containing component after geometry propagation settles."""
 		self.timer = None
-		if not self.closed:
-			self.on_resize()
-			self.schedule()
+		if self.closed:return
+		self.on_resize()
+		# Do not schedule another measurement unless an edit or geometry
+		# event actually arrived while the owner callback was pending.
+		if self.dirty:self.schedule()
 
 	def destroyed(self, event: tk.Event) -> None:
 		"""Cancel this widget's pending measurement before its Tcl command vanishes.

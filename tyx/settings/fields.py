@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from tyx.settings.brackets import DEFAULT_BRACKET_PAIRS, validate_bracket_pairs
-from tyx.settings.docks import validate_sizes, validate_geometries
+from tyx.settings.docks import validate_sizes, validate_geometries, validate_view_layout, validate_dock_order
 from tyx.settings.fonts import validate_fonts
 from tyx.settings.keybindings import validate_shortcuts
 from tyx.settings.recent import DEFAULT_RECENT_FILE_LIMIT, validate_recent_file_limit
@@ -54,4 +54,6 @@ FIELD_RULES = {
 	'toolbar_layout': FieldRule(toolbar_layout, {}, False),
 	'dock_sizes': FieldRule(validate_sizes, {}),
 	'dock_geometry': FieldRule(validate_geometries, {}),
+	'view_layout': FieldRule(validate_view_layout, {}),
+	'dock_order': FieldRule(validate_dock_order, []),
 }

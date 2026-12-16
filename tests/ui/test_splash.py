@@ -91,7 +91,7 @@ def test_bad_placement_is_optional_and_old_movement_messages_are_ignored(monkeyp
 	with splash.SplashProcess() as screen:assert screen.placement() is None
 	from tyx.ui.splash.window import receive
 	messages=SimpleQueue()
-	receive(io.StringIO('["window",[-1800,80,1120,840]]\n[70,"Loading"]\n'),messages)
+	receive(io.StringIO('["window",[-1800,80,1120,840]]\n[70,"Loading"]\n'),messages,lambda:None)
 	assert messages.get()==(70,'Loading')
 	assert messages.get() is None and messages.empty()
 
@@ -100,7 +100,7 @@ def test_reader_accepts_progress_ignores_bad_input_and_signals_eof() -> None:
 	"""Verify reader accepts progress ignores bad input and signals eof."""
 	from tyx.ui.splash.window import receive
 	messages=SimpleQueue()
-	receive(io.StringIO('bad\n[40,"Loading"]\nnull\n[Infinity,"bad"]\n'),messages)
+	receive(io.StringIO('bad\n[40,"Loading"]\nnull\n[Infinity,"bad"]\n'),messages,lambda:None)
 	assert messages.get()==(40,'Loading') and messages.get() is None and messages.empty()
 
 

@@ -7,12 +7,13 @@ name = "tyx"
 version = "0.57.2"
 description = "A source-preserving Tkinter writing editor for Typst"
 requires-python = ">=3.10"
-dependencies = ["typst", "Pillow", "PyMuPDF", "tkinterdnd2", "tomlkit", "backports.zstd; python_version < '3.14'"]
+dependencies = ["typst", "Pillow", "PyMuPDF", "tkinterdnd2", "tomlkit", "watchdog>=4", "backports.zstd; python_version < '3.14'"]
 
 [project.optional-dependencies]
+git = ["dulwich>=0.22"]
 test = ["pytest>=8"]
-quality = ["numpydoc>=1.8,<2", "mypy>=1.14,<3"]
-global-menu = ["dbus-next>=0.2.3,<0.3; sys_platform == 'linux'"]
+quality = ["numpydoc>=1.8", "mypy>=1.14"]
+global-menu = ["dbus-next>=0.2.3; sys_platform == 'linux'"]
 
 [project.scripts]
 tyx = "tyx.application.cli:main"

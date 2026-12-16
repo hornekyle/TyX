@@ -19,7 +19,7 @@ def test_legacy_build_settings_become_default_profile(tmp_path: Path) -> None:
 	path=tmp_path/'preferences.json';path.write_text(json.dumps(dict(build_command='make report',build_directory='../build',preview_root='..',render_figures=False,render_inline_commands=False,render_threads=6)))
 	prefs=Preferences(path)
 	assert prefs.active_build_configuration=='Default'
-	assert prefs.build_configurations['Default']==dict(build_command='make report',build_directory='../build',preview_root='..',render_figures=False,render_inline_commands=False,render_threads=6,build_method='shell')
+	assert prefs.build_configurations['Default']==dict(build_command='make report',build_directory='../build',preview_root='..',render_figures=False,render_inline_commands=False,render_threads=6,build_method='shell',archive_typst_arguments='')
 	prefs.save(mode='icons');loaded=Preferences(path)
 	assert loaded.build_configurations==prefs.build_configurations
 

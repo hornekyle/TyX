@@ -44,18 +44,43 @@ class FileController:
 		"""
 		self.app = app
 		self.observer = None
+		self.watch_timer: str | None=None
 		from tyx.ui.controllers.archives import ArchiveController
 		self.archives=ArchiveController(app)
 		self.type_openers: dict[str,Callable[[Path],DocumentTab | None]] = {'typz':self.archives.open,'lyx':self.import_lyx_path,'pdf':self.open_pdf,'image':self.open_image,'markdown':self.open_markdown}
 
+	def ensure_observer(self) -> tyx.ui.controllers.external_files.ExternalFiles:
+		"""Create the observer when first needed by a source or review action."""
+		if self.watch_timer is not None:self.app.after_cancel(self.watch_timer);self.watch_timer=None
+		if self.observer is None:
+			from tyx.ui.controllers.external_files import ExternalFiles
+			self.observer=ExternalFiles(self.app)
+		return self.observer
+
 	def start_watching(self) -> None:
-		"""Start the watching."""
-		from tyx.ui.controllers.external_files import ExternalFiles
-		self.observer = ExternalFiles(self.app)
+		"""Start monitoring only for actual saved files or include paths."""
+		self.sync_watches()
+
+	def sync_watches(self) -> None:
+		"""Reconcile monitoring on document and index lifecycle events."""
+		if getattr(self.app,'_starting',False) or getattr(self.app,'_closing',False):return
+		if self.observer is not None:self.observer.sync()
+		elif self.watch_timer is None and self.has_watchable_files():
+			self.watch_timer=self.app.after_idle(self.activate_observer)
+
+	def has_watchable_files(self) -> bool:
+		"""Report whether a document or project requires file monitoring."""
+		return bool(self.app.project.watch_paths) or any(tab.document.path and (tab.document.original_bytes is not None or tab.session.file_type=='pdf') for tab in self.app.tabs)
+
+	def activate_observer(self) -> None:
+		"""Start native monitoring once the document's initial layout is queued."""
+		self.watch_timer=None
+		if not getattr(self.app,'_closing',False) and self.has_watchable_files():self.ensure_observer()
 
 	def close(self) -> None:
 		"""Close the file controller and release its resources."""
-		if self.observer is not None: self.observer.close()
+		if self.watch_timer is not None:self.app.after_cancel(self.watch_timer);self.watch_timer=None
+		if self.observer is not None:self.observer.close()
 
 	def refresh_recent_menu(self) -> None:
 		"""Update just the recent submenu, preserving the main/global menu model."""
@@ -311,6 +336,9 @@ class FileController:
 			active.session.archive=archive
 			active.document=document;active.project_entry=project_entry or document.path;active.session.import_source=import_source
 			self.app.begin_reference_loading();self.app.document_changed(active)
+			self.app.git_status.context_changed()
+			history=self.app.dock_host.panels.get('git_history')
+			if history is not None:history.context_changed()
 			active.focus_editor()
 			if document.path is not None:self.app.remember_file(document.path)
 			return active
@@ -389,8 +417,10 @@ class FileController:
 		"""
 		tab.external_change=snapshot
 		for view in tab.views:
-			if snapshot is None:view.external_banner.pack_forget()
+			if snapshot is None:
+				if view.external_banner is not None:view.external_banner.pack_forget()
 			else:
+				banner=view.ensure_external_banner()
 				text=('The file was removed or moved. Your editor contents are retained.' if snapshot.missing else
 					f'Cannot read the disk version: {snapshot.error}' if snapshot.error else
 					'This file changed on disk. Your editor contents and inline drafts have been retained.')
@@ -398,7 +428,7 @@ class FileController:
 				for button in (view.external_review,view.external_reload):button.state(['disabled'] if snapshot.error or snapshot.missing else ['!disabled'])
 				if snapshot.missing:view.external_recreate.pack(side='left',padx=2)
 				else:view.external_recreate.pack_forget()
-				view.external_banner.pack(side='top',fill='x',before=view.gutter)
+				banner.pack(side='top',fill='x',before=view.gutter)
 		self.app.update_tab_titles()
 
 	def external_file_changed(self,snapshot: tyx.ui.controllers.external_files.DiskSnapshot) -> None:
@@ -696,6 +726,11 @@ class FileController:
 			self.app.document_changed(view,view.editor.source_offset('insert'))
 			self.app.set_external_change(owner,None)
 			self.app.status.set(f'Saved {document.path}');self.app.remember_file(document.path)
+			if old_path!=document.path and owner is self.app.active_tab:
+				self.app.git_status.context_changed()
+				history=self.app.dock_host.panels.get('git_history')
+				if history is not None:history.context_changed()
+			self.sync_watches()
 			return True
 		except ExternalFileChangedError:
 			if owner is self.app.active_tab:self.app.review_disk(owner)

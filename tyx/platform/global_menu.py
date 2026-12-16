@@ -124,6 +124,25 @@ def properties(item: dict[str, Any]) -> WireProperties:
 	return result
 
 
+class EventQueue(queue.Queue):
+	"""Wake the Tk notifier when the bus worker publishes a message."""
+	def __init__(self, fd: int) -> None:
+		super().__init__()
+		self.fd = fd
+		self.lock = threading.Lock()
+
+	def put(self, item: Any, block: bool=True, timeout: float | None=None) -> None:
+		super().put(item, block, timeout)
+		with self.lock:
+			if self.fd is not None:
+				try:os.write(self.fd, b'x')
+				except BlockingIOError:pass
+
+	def close(self) -> None:
+		with self.lock:
+			if self.fd is not None:os.close(self.fd);self.fd=None
+
+
 class GlobalMenu:
 	"""Main-thread adapter with automatic local-menu fallback.
 
@@ -152,18 +171,48 @@ class GlobalMenu:
 		if sys.platform!='linux' or not os.environ.get('DBUS_SESSION_BUS_ADDRESS') or not importlib.util.find_spec('dbus_next'):return
 		if root.tk.call('tk','windowingsystem')!='x11':return
 		self.observing=True;bar.controller.observers.add(self.changed)
-		self.binding=root.bind('<Map>',self.mapped,add=True)
+		if not hasattr(root.tk,'createfilehandler'):
+			bar.controller.observers.discard(self.changed);self.observing=False;return
+		import tkinter as tk
+		self.read_fd,write_fd=os.pipe2(os.O_NONBLOCK | os.O_CLOEXEC)
+		self.events=EventQueue(write_fd)
+		root.tk.createfilehandler(self.read_fd,tk.READABLE,self.readable)
+		self.window_state=None;self.window_id=None;self.recovery_pending=False
+		self.bindings={sequence:root.bind(sequence,self.lifecycle,add=True) for sequence in ('<Map>','<Unmap>','<Configure>','<FocusIn>','<Destroy>','<<TyXMenuClosed>>','<ButtonPress>')}
 		self.pending=root.after_idle(self.start)
 
-	def mapped(self,event: tk.Event) -> None:
-		"""Refresh native integration when the window becomes visible.
+	def lifecycle(self,event: tk.Event) -> None:
+		"""Resume deferred maintenance on relevant GUI lifecycle events."""
+		if self.closed:return
+		kind=str(event.type)
+		if kind in ('Configure','22','Map','19','Unmap','18') and event.widget is not self.root:return
+		if kind in ('Destroy','17') and event.widget is self.root:return
+		if kind in ('Configure','22'):
+			state=self.root.state()
+			if state==self.window_state:return
+			self.window_state=state
+		if self.pending is None:
+			self.pending=self.root.after_idle(self.maintain)
 
-		Parameters
-		----------
-		event : tk.Event
-			Event that triggered this handler; omitted for a direct call.
-		"""
-		if event.widget is self.root and self.transport is None and self.pending is None:self.pending=self.root.after_idle(self.start)
+	def maintain(self) -> None:
+		"""Reconcile registration after a window or menu lifecycle event."""
+		self.pending=None
+		if self.closed or not self.root.winfo_ismapped():return
+		state=self.root.state()
+		if state in ('iconic','withdrawn'):return
+		self.window_state=state
+		if self.transport is not None and not self.transport.thread.is_alive():
+			self.transport.stop();self.transport=None;self.set_available(False)
+		if self.transport is None:self.start();return
+		self.flush()
+		self.recover()
+
+	def readable(self,fd: int,mask: int) -> None:
+		"""Drain native wakeups and deliver queued messages on the Tk thread."""
+		try:
+			while os.read(fd,65536):pass
+		except BlockingIOError:pass
+		self.dispatch()
 
 	def start(self) -> None:
 		"""Start the global menu."""
@@ -174,31 +223,21 @@ class GlobalMenu:
 		if not window:self.status='Local menus (no X11 client window)';return
 		self.flush()
 		self.transport=BusTransport(window,self.snapshot,self.events)
-		self.transport.start();self.timer=self.root.after(75,self.dispatch)
+		self.window_id=window;self.transport.start()
 
-	def request_recovery(self,activate: bool=True) -> None:
-		"""Request the recovery.
-
-		Parameters
-		----------
-		activate : bool, optional
-			Whether to enable activate for this operation.
-		"""
+	def request_recovery(self,activate: bool=False) -> None:
+		"""Record a repair request without scheduling recurring checks."""
 		if self.closed or not self.available:return
-		self.recovery_activate |= activate
-		if self.recovery_timer is not None:self.root.after_cancel(self.recovery_timer)
-		self.recovery_timer=self.root.after(200,self.recover)
+		self.recovery_pending=True
+		self.recover()
 
 	def recover(self) -> None:
-		"""Recover desktop-menu registration after an integration failure."""
-		self.recovery_timer=None
-		if self.closed or not self.available:
-			self.recovery_activate=False;return
-		# In particular, wait until Open/Save/Preferences releases its modal grab.
-		if self.action_depth or self.root.grab_current() is not None or self.bar.controller.is_open or self.global_open_count:
-			self.recovery_timer=self.root.after(200,self.recover);return
-		activate=self.recovery_activate;self.recovery_activate=False
-		self.transport.recover_registration(activate)
+		"""Repair only when no menu or modal dialog owns the interaction."""
+		if self.closed or not self.available or not self.recovery_pending:return
+		if not self.root.winfo_ismapped() or self.root.state() in ('iconic','withdrawn'):return
+		if self.action_depth or self.root.grab_current() is not None or self.bar.controller.is_open or self.global_open_count:return
+		self.recovery_pending=False
+		if self.transport:self.transport.recover_registration(False)
 
 	def set_available(self,available: bool) -> None:
 		"""Set the available.
@@ -281,7 +320,7 @@ class GlobalMenu:
 
 	def dispatch(self) -> None:
 		"""Dispatch the global menu."""
-		self.timer=None
+		if self.timer is not None:self.root.after_cancel(self.timer);self.timer=None
 		if self.closed:return
 		try:
 			for _ in range(32):
@@ -289,7 +328,7 @@ class GlobalMenu:
 				if kind=='status':self.status=value;continue
 				if kind=='availability':self.set_available(value);continue
 				if kind=='recover':self.request_recovery(False);continue
-				if kind=='menu-state':self.global_open_count=value;continue
+				if kind=='menu-state':self.global_open_count=value;self.recover();continue
 				target=self.targets.get(value)
 				before=self.revision
 				try:
@@ -311,7 +350,7 @@ class GlobalMenu:
 								try:menu.invoke(menu.items.index(item))
 								finally:
 									self.action_depth-=1;self.root._menu_command_focus=previous
-									self.request_recovery(True)
+									self.recover()
 				finally:
 					if not self.closed:
 						if self.pending is not None:self.root.after_cancel(self.pending);self.pending=None
@@ -319,7 +358,8 @@ class GlobalMenu:
 					if future is not None and self.transport:self.transport.answer(future,self.revision!=before)
 		except queue.Empty:pass
 		finally:
-			if not self.closed:self.timer=self.root.after(75,self.dispatch)
+			if not self.closed and not self.events.empty():
+				self.timer=self.root.after_idle(self.dispatch)
 
 	def close(self) -> None:
 		"""Close the global menu and release its resources."""
@@ -327,7 +367,10 @@ class GlobalMenu:
 		if not getattr(self.root,'_closing',False):self.set_available(False)
 		self.closed=True
 		if self.observing:self.bar.controller.observers.discard(self.changed)
-		if self.binding:self.root.unbind('<Map>',self.binding)
+		for sequence,binding in getattr(self,'bindings',{}).items():self.root.unbind(sequence,binding)
+		if hasattr(self,'read_fd'):
+			self.root.tk.deletefilehandler(self.read_fd)
+			self.events.close();os.close(self.read_fd)
 		for timer in (self.timer,self.pending,self.recovery_timer):
 			if timer is not None:self.root.after_cancel(timer)
 		self.timer=self.pending=self.recovery_timer=None
@@ -720,7 +763,7 @@ class BusTransport:
 			elif event=='closed':self.native_menus.discard(number)
 			else:return
 			self.events.put(('menu-state',len(self.native_menus),None))
-			if event=='closed' and not self.native_menus:self.events.put(('recover',False,None))
+			# Normal menu closure does not require a new registration.
 	def recover_registration(self,activate: bool=False) -> None:
 		"""Restore the exported menu registration after the registrar changes.
 
@@ -915,6 +958,5 @@ class BusTransport:
 				for task in tasks:task.cancel()
 				if tasks:await asyncio.gather(*tasks,return_exceptions=True)
 				if bus:bus.disconnect()
-			if not self.closed.is_set():
-				try:await asyncio.wait_for(self.wake.wait(),5)
-				except asyncio.TimeoutError:pass
+			# Reconnection is initiated by the GUI lifecycle, not a retry timer.
+			break

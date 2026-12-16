@@ -111,6 +111,7 @@ class InlineEquation(ttk.Frame):
 	def fit_to_editor(self) -> None:
 		"""Fit the to editor."""
 		self.layout_timer = None
+		self.app.root_application.references.layout_changed()
 		available = component_content_width(self.master,self)
 		fill='x' if self.display_equation else 'none'
 		if self.preview_fill!=fill:

@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from PIL import Image, ImageDraw, ImageOps, ImageTk
+from tyx.ui.chrome_icons import static_photo
 
 
 def file_navigation_icons(master: tk.Misc) -> dict[str, ImageTk.PhotoImage]:
@@ -54,61 +55,68 @@ def file_navigation_icons(master: tk.Misc) -> dict[str, ImageTk.PhotoImage]:
 	return icons
 
 
-def toolbar_icons(master: tk.Misc) -> dict[str, ImageTk.PhotoImage]:
-	"""Create matching 24-pixel icons with antialiased, transparent backgrounds.
+TOOLBAR_ACTIONS = ("Open", "Save", "Equation", "Figure", "Inline command", "Reference", "Build", "Source view", "Spell check")
 
-	Parameters
-	----------
-	master : tkinter.Misc
-		Parent widget in the same Tcl interpreter.
 
-	Returns
-	-------
-	dict of str to PIL.ImageTk.PhotoImage
-		Action labels mapped to matching toolbar icons.
-	"""
-	icons = {}
-	for name in ("Open", "Save", "Equation", "Figure", "Inline command", "Reference", "Build", "Source view", "Spell check"):
-		image = Image.new("RGBA", (96, 96))
-		draw = ImageDraw.Draw(image)
-		ink = "#284a63"
-		if name == "Open":
-			draw.polygon([(12, 28), (12, 76), (80, 76), (80, 32), (44, 32), (36, 20), (12, 20)], fill="#e8bb59", outline=ink, width=5)
-			draw.polygon([(12, 76), (24, 40), (88, 40), (76, 76)], fill="#f7d77d", outline=ink, width=5)
-		elif name == "Save":
-			draw.polygon([(16, 12), (70, 12), (82, 24), (82, 84), (16, 84)], fill="#82aec9", outline=ink, width=5)
-			draw.rectangle((30, 12, 64, 36), fill="#f9fafb", outline=ink, width=4)
-			draw.rectangle((28, 52, 68, 84), fill="#f9fafb", outline=ink, width=4)
-			draw.line((38, 64, 60, 64), fill=ink, width=4)
-		elif name == "Spell check":
-			draw.text((18, 10), "ABC", fill=ink, stroke_width=1)
-			draw.line([(18,50),(35,68),(76,25)], fill="#368145", width=9)
-		elif name == "Build":
-			draw.polygon([(28, 15), (82, 48), (28, 81)], fill="#6fa868", outline=ink, width=5)
-		elif name == "Equation":
-			draw.line([(72, 22), (28, 22), (50, 48), (28, 76), (72, 76)], fill=ink, width=7, joint="curve")
-			draw.line((70, 19, 70, 31), fill=ink, width=5)
-			draw.line((70, 67, 70, 79), fill=ink, width=5)
-		elif name == "Figure":
-			draw.rectangle((12, 16, 84, 80), outline=ink, width=6)
-			draw.ellipse((55, 26, 71, 42), fill="#e8bb59", outline=ink, width=3)
-			draw.line([(18, 70), (37, 44), (54, 64), (65, 51), (78, 70)], fill=ink, width=5)
-		elif name == "Inline command":
-			draw.line([(30,20),(15,20),(15,70),(30,70)],fill=ink,width=6)
-			draw.line([(60,20),(75,20),(75,70),(60,70)],fill=ink,width=6)
-			draw.line((34,45,57,45),fill='#368145',width=6)
-			draw.line((45,33,45,57),fill='#368145',width=6)
-			draw.polygon([(65,79),(85,79),(75,89)],fill=ink)
-		elif name == "Reference":
-			draw.rounded_rectangle((12, 36, 56, 66), radius=14, outline=ink, width=7)
-			draw.rounded_rectangle((40, 24, 84, 54), radius=14, outline=ink, width=7)
-			draw.line((36, 52, 62, 40), fill=ink, width=7)
-		else:
-			draw.line([(30, 26), (12, 48), (30, 70)], fill=ink, width=7)
-			draw.line([(66, 26), (84, 48), (66, 70)], fill=ink, width=7)
-			draw.line((55, 18, 41, 78), fill=ink, width=7)
-		icons[name] = ImageTk.PhotoImage(image.resize((24, 24), Image.Resampling.LANCZOS), master=master)
-	return icons
+def draw_toolbar_icon(name: str) -> Image.Image:
+	"""Rasterize an original 24-pixel toolbar icon."""
+	image = Image.new("RGBA", (96, 96))
+	draw = ImageDraw.Draw(image)
+	ink = "#284a63"
+	if name == "Open":
+		draw.polygon([(12, 28), (12, 76), (80, 76), (80, 32), (44, 32), (36, 20), (12, 20)], fill="#e8bb59", outline=ink, width=5)
+		draw.polygon([(12, 76), (24, 40), (88, 40), (76, 76)], fill="#f7d77d", outline=ink, width=5)
+	elif name == "Save":
+		draw.polygon([(16, 12), (70, 12), (82, 24), (82, 84), (16, 84)], fill="#82aec9", outline=ink, width=5)
+		draw.rectangle((30, 12, 64, 36), fill="#f9fafb", outline=ink, width=4)
+		draw.rectangle((28, 52, 68, 84), fill="#f9fafb", outline=ink, width=4)
+		draw.line((38, 64, 60, 64), fill=ink, width=4)
+	elif name == "Spell check":
+		draw.text((18, 10), "ABC", fill=ink, stroke_width=1)
+		draw.line([(18,50),(35,68),(76,25)], fill="#368145", width=9)
+	elif name == "Build":
+		draw.polygon([(28, 15), (82, 48), (28, 81)], fill="#6fa868", outline=ink, width=5)
+	elif name == "Equation":
+		draw.line([(72, 22), (28, 22), (50, 48), (28, 76), (72, 76)], fill=ink, width=7, joint="curve")
+		draw.line((70, 19, 70, 31), fill=ink, width=5)
+		draw.line((70, 67, 70, 79), fill=ink, width=5)
+	elif name == "Figure":
+		draw.rectangle((12, 16, 84, 80), outline=ink, width=6)
+		draw.ellipse((55, 26, 71, 42), fill="#e8bb59", outline=ink, width=3)
+		draw.line([(18, 70), (37, 44), (54, 64), (65, 51), (78, 70)], fill=ink, width=5)
+	elif name == "Inline command":
+		draw.line([(30,20),(15,20),(15,70),(30,70)],fill=ink,width=6)
+		draw.line([(60,20),(75,20),(75,70),(60,70)],fill=ink,width=6)
+		draw.line((34,45,57,45),fill='#368145',width=6)
+		draw.line((45,33,45,57),fill='#368145',width=6)
+		draw.polygon([(65,79),(85,79),(75,89)],fill=ink)
+	elif name == "Reference":
+		draw.rounded_rectangle((12, 36, 56, 66), radius=14, outline=ink, width=7)
+		draw.rounded_rectangle((40, 24, 84, 54), radius=14, outline=ink, width=7)
+		draw.line((36, 52, 62, 40), fill=ink, width=7)
+	else:
+		draw.line([(30, 26), (12, 48), (30, 70)], fill=ink, width=7)
+		draw.line([(66, 26), (84, 48), (66, 70)], fill=ink, width=7)
+		draw.line((55, 18, 41, 78), fill=ink, width=7)
+	return image.resize((24,24),Image.Resampling.LANCZOS)
+
+
+class ToolbarIcons(dict[str,tk.PhotoImage]):
+	"""Interpreter-local cache that loads only the icons actually displayed."""
+
+	def __init__(self, master: tk.Misc) -> None:
+		super().__init__()
+		self.master=master
+
+	def __missing__(self, name: str) -> tk.PhotoImage:
+		if name not in TOOLBAR_ACTIONS:raise KeyError(name)
+		photo=self[name]=static_photo(self.master,'toolbar',name,draw_toolbar_icon)
+		return photo
+
+
+def toolbar_icons(master: tk.Misc) -> ToolbarIcons:
+	"""Return an initially empty cache of matching toolbar icons."""
+	return ToolbarIcons(master)
 
 
 class Tooltip:

@@ -164,7 +164,7 @@ class SettingsTransfer:
 			dialog.spell_enabled.set(snapshot.spelling.spell_enabled);dialog.spell_language.set(snapshot.spelling.spell_language)
 		if 'Build and rendering' in selected:
 			profiles=dialog.build_profiles;profiles.profiles=deepcopy(snapshot.build.build_configurations)
-			profiles.current=snapshot.build.active_build_configuration;profiles.rebuild();profiles.load(profiles.current)
+			profiles.current=snapshot.build.active_build_configuration;profiles.rebuild();profiles.load(profiles.current,fallback=snapshot.to_flat())
 
 	def activate_workspace(self) -> None:
 		"""Activate imported or reset panel and toolbar layout settings."""
@@ -172,11 +172,16 @@ class SettingsTransfer:
 		dialog=self.dialog;app=dialog.app;prefs=app.preferences;host=app.dock_host
 		if host.save_timer is not None:app.after_cancel(host.save_timer);host.save_timer=None
 		host.sizes=prefs.dock_sizes.copy()
+		host.order=prefs.dock_order.copy()
 		for edge,region in host.edges.items():region.configure(**({'width':host.sizes[edge]} if edge in ('left','right') else {'height':host.sizes[edge]}))
-		for name,panel in host.panels.items():
-			if panel.floating:panel.dock('hidden',persist=False)
-			panel.last_edge=prefs.dock_edges[name];panel.saved_floating_geometry=prefs.dock_geometry.get(name)
-			panel.dock(prefs.docks[name],persist=False)
+		for name,entry in host.entries().items():
+			panel=host.panels.get(name)
+			if panel is not None and panel.floating:panel.dock('hidden',persist=False)
+			entry.last_edge=prefs.dock_edges[name]
+			if panel is not None:panel.saved_floating_geometry=prefs.dock_geometry.get(name)
+			if prefs.docks[name]!='view':host.set_position(name,prefs.docks[name],persist=False)
+		app.workspace.restore_panel_layout(prefs.view_layout)
+		host.refresh_edges()
 		dock=app.toolbar_dock
 		if dock.timer is not None:app.after_cancel(dock.timer);dock.timer=None
 		dock.positions=deepcopy(prefs.toolbar_layout);dock.locked.set(prefs.toolbars_locked);dock.layout()

@@ -86,6 +86,7 @@ class LineNumbers(tk.Canvas):
 	def redraw(self) -> None:
 		"""Draw the line numbers using its current state and dimensions."""
 		self.pending = None
+		self.editor.app.root_application.references.layout_changed()
 		text = self.editor.app.document.text
 		if getattr(self, '_numbered_source', None) is not text:
 			change = self.editor.app.document.last_edit

@@ -27,7 +27,7 @@ class ArchiveDrag:
 			Dockable panel to update or inspect.
 		"""
 		self.panel=panel;self.tree=panel.tree;self.origin='';self.target='';self.active=False
-		self.start=(0,0);self.scroll_timer: str | None=None;self.hover_timer: str | None=None
+		self.start=(0,0);self.drag_y=0;self.scroll_timer: str | None=None;self.hover_timer: str | None=None
 		self.tree.bind('<ButtonPress-1>',self.press,add=True)
 		self.tree.bind('<B1-Motion>',self.motion,add=True)
 		self.tree.bind('<ButtonRelease-1>',self.release,add=True)
@@ -76,8 +76,9 @@ class ArchiveDrag:
 		"""
 		if not self.origin:return None
 		if not self.active and abs(event.x-self.start[0])+abs(event.y-self.start[1])<6:return None
-		self.active=True;self.tree.configure(cursor='fleur');self.highlight(self.tree.identify_row(event.y))
-		if self.scroll_timer is None:self.scroll_timer=self.tree.after(80,self.scroll)
+		self.active=True;self.drag_y=event.y
+		self.tree.configure(cursor='fleur');self.highlight(self.tree.identify_row(event.y))
+		self.update_scroll()
 		return 'break'
 
 	def highlight(self, row: str) -> None:
@@ -100,17 +101,34 @@ class ArchiveDrag:
 	def expand(self) -> None:
 		"""Expand the current folder while dragging, without rebuilding the tree."""
 		self.hover_timer=None
-		if self.active and self.target and self.tree.exists(self.target):self.tree.item(self.target,open=True)
+		if self.active and self.target and self.tree.exists(self.target):
+			self.tree.item(self.target,open=True)
+			self.update_scroll()
+
+	def scroll_direction(self) -> int:
+		"""Return the possible scroll direction at the last drag position."""
+		if not self.active:return 0
+		first,last=self.tree.yview()
+		if self.drag_y<22 and first>0:return -1
+		if self.drag_y>self.tree.winfo_height()-22 and last<1:return 1
+		return 0
+
+	def update_scroll(self) -> None:
+		"""Start or stop autoscrolling in response to drag motion or expansion."""
+		if self.scroll_direction():
+			if self.scroll_timer is None:self.scroll_timer=self.tree.after(80,self.scroll)
+		elif self.scroll_timer is not None:
+			self.tree.after_cancel(self.scroll_timer);self.scroll_timer=None
 
 	def scroll(self) -> None:
-		"""Scroll near tree edges while the pointer is held during a drag."""
+		"""Advance an actual edge scroll; stop once no movement is possible."""
 		self.scroll_timer=None
-		if not self.active:return
-		y=self.tree.winfo_pointery()-self.tree.winfo_rooty();height=self.tree.winfo_height()
-		if y<22:self.tree.yview_scroll(-1,'units')
-		elif y>height-22:self.tree.yview_scroll(1,'units')
-		self.highlight(self.tree.identify_row(max(0,min(height-1,y))))
-		self.scroll_timer=self.tree.after(80,self.scroll)
+		direction=self.scroll_direction()
+		if not direction:return
+		self.tree.yview_scroll(direction,'units')
+		height=self.tree.winfo_height()
+		self.highlight(self.tree.identify_row(max(0,min(height-1,self.drag_y))))
+		self.update_scroll()
 
 	def release(self, event: tk.Event) -> str | None:
 		"""Drop into the folder under the pointer and finish the gesture.

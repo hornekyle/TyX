@@ -1,11 +1,14 @@
 """Open archive projects off-thread and coordinate member tabs and saves."""
 from __future__ import annotations
-from concurrent.futures import ThreadPoolExecutor, Future
+from concurrent.futures import Future
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import Callable, TYPE_CHECKING
 from tyx.ui.dialogs.prompts import messagebox
+from tyx.ui.completion_dispatch import watch_completion
 
 if TYPE_CHECKING:
+	from concurrent.futures import ThreadPoolExecutor
+	from tyx.ui.controllers.archive_members import ArchiveMembers
 	from tyx.services.typz import ArchiveProject
 	from tyx.ui.app import Application
 	from tyx.ui.workspace.view import DocumentView
@@ -28,10 +31,17 @@ class ArchiveController:
 			Application or editor controller that owns the operation.
 		"""
 		self.app=app;self.projects: dict[Path,ArchiveProject]={}
-		from tyx.ui.controllers.archive_members import ArchiveMembers
-		self.members=ArchiveMembers(self)
-		self.pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='project-open')
-		self.pending: dict[Path,Future[ArchiveProject]]={};self.timer: str | None=None;self.closed=False
+		self._members: ArchiveMembers | None=None
+		self.pool: ThreadPoolExecutor | None=None
+		self.pending: dict[Path,Future[ArchiveProject]]={};self.closed=False
+
+	@property
+	def members(self) -> ArchiveMembers:
+		"""Load archive member operations and dialogs on first use."""
+		if self._members is None:
+			from tyx.ui.controllers.archive_members import ArchiveMembers
+			self._members=ArchiveMembers(self)
+		return self._members
 
 	def project_for(self, path: Path | None) -> ArchiveProject | None:
 		"""Find the owner of an extracted member.
@@ -72,9 +82,8 @@ class ArchiveController:
 		path=Path(path).resolve()
 		if path in self.projects or path in self.pending or path.exists():
 			messagebox.showerror('Cannot create project','Choose a new filename; that file is already present or open.',parent=self.app);return
-		self.pending[path]=self.pool.submit(create_project,path)
 		self.app.status.set(f'Creating project: {path.name}…')
-		if self.timer is None:self.timer=self.app.after(40,self.poll)
+		self.submit(path,create_project)
 
 	def open_project(self) -> None:
 		"""Choose an existing Typst archive to open as a project."""
@@ -92,23 +101,32 @@ class ArchiveController:
 		"""
 		if path in self.projects:
 			project=self.projects[path];self.open_member(project,project.entry);self.app.show_panel('archive');return
-		if path not in self.pending:self.pending[path]=self.pool.submit(load_project,path)
 		self.app.status.set(f'Opening project: {path.name}…')
-		if self.timer is None:self.timer=self.app.after(40,self.poll)
+		if path not in self.pending:self.submit(path,load_project)
 
-	def poll(self) -> None:
-		"""Deliver completed project opens on the Tk event loop."""
-		self.timer=None
-		for path,future in list(self.pending.items()):
-			if not future.done():continue
-			del self.pending[path]
-			try:project=future.result()
-			except Exception as error:
-				messagebox.showerror('Cannot open Typst project',str(error),parent=self.app);continue
-			self.projects[path]=project
-			self.app.dock_host.panels['archive'].populate()
-			self.open_member(project,project.entry);self.app.remember_file(path);self.app.show_panel('archive')
-		if self.pending:self.timer=self.app.after(40,self.poll)
+	def submit(self, path: Path, load: Callable[[Path],ArchiveProject]) -> None:
+		"""Start a project job and subscribe to its single completion."""
+		if self.closed:return
+		if self.pool is None:
+			from concurrent.futures import ThreadPoolExecutor
+			self.pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='project-open')
+		future=self.pool.submit(load,path)
+		self.pending[path]=future
+		watch_completion(self.app,future,lambda result:self.completed(path,result))
+
+	def completed(self, path: Path, future: Future[ArchiveProject]) -> None:
+		"""Deliver the completed project on the Tk event loop."""
+		if self.closed or self.pending.get(path) is not future:return
+		del self.pending[path]
+		try:project=future.result()
+		except Exception as error:
+			messagebox.showerror('Cannot open Typst project',str(error),parent=self.app);return
+		self.projects[path]=project
+		self.app.dock_host.ensure_panel('archive').populate()
+		self.open_member(project,project.entry);self.app.remember_file(path);self.app.show_panel('archive')
+		self.app.git_status.context_changed()
+		history=self.app.dock_host.panels.get('git_history')
+		if history is not None:history.context_changed()
 
 	def open_member(self, project: ArchiveProject, name: str) -> DocumentView | None:
 		"""Open a supported member in a normal reusable document tab.
@@ -128,7 +146,7 @@ class ArchiveController:
 		if name not in project.names:return None
 		path=project.root/name
 		tab=self.app.open_path(path,project_entry=project.root/project.entry)
-		if tab is not None:self.app.dock_host.panels['archive'].select_path(path)
+		if tab is not None:self.app.dock_host.ensure_panel('archive').select_path(path)
 		return tab
 
 	def save(self, project: ArchiveProject, destination: Path | None=None) -> bool:
@@ -161,7 +179,7 @@ class ArchiveController:
 		self.projects.pop(old,None);self.projects[project.path]=project
 		for tab in self.app.tabs:
 			if tab.session.archive is project:tab.project_entry=project.root/project.entry
-		self.app.dock_host.panels['archive'].populate();self.app.update_tab_titles();self.app.remember_file(project.path)
+		self.app.dock_host.ensure_panel('archive').populate();self.app.update_tab_titles();self.app.remember_file(project.path)
 		self.app.status.set(f'Saved project {project.path.name}')
 		return True
 
@@ -194,7 +212,7 @@ class ArchiveController:
 		for tab in list(self.app.tabs):
 			if tab.session.archive is project:self.app.workspace_controller.discard_tab(tab)
 		self.projects.pop(project.path,None);project.close()
-		self.app.dock_host.panels['archive'].populate()
+		self.app.dock_host.ensure_panel('archive').populate()
 
 	def confirm_project(self, project: ArchiveProject) -> bool:
 		"""Review all unsaved source and membership changes once per project.
@@ -219,10 +237,10 @@ class ArchiveController:
 	def close(self) -> None:
 		"""Cancel delivery and clean extracted files after background opens finish."""
 		self.closed=True
-		if self.timer is not None:self.app.after_cancel(self.timer);self.timer=None
 		for future in self.pending.values():
 			if not future.cancel():future.add_done_callback(dispose_project)
-		self.pending.clear();self.pool.shutdown(wait=False,cancel_futures=True)
+		self.pending.clear()
+		if self.pool is not None:self.pool.shutdown(wait=False,cancel_futures=True)
 		for project in self.projects.values():project.close()
 		self.projects.clear()
 

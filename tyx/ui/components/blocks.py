@@ -99,6 +99,7 @@ class InlineBlock(ttk.Frame):
 	def fit_to_editor(self) -> None:
 		"""Fit the to editor."""
 		self.layout_timer = None
+		self.app.root_application.references.layout_changed()
 		width = component_content_width(self.master,self)
 		wrap=max(40,width-26-sum(control.winfo_reqwidth() for control in self.action_controls)-12)
 		if int(self.heading.cget('wraplength') or 0)!=wrap:self.heading.configure(wraplength=wrap)

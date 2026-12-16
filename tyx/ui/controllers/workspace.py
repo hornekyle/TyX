@@ -73,7 +73,7 @@ class WorkspaceController:
 		if document.code_context_edit:self.schedule_code_previews()
 		if self.tab_title(owner)!=getattr(owner,'_tab_title',None):self.app.update_tab_titles()
 		if owner is self.app.active_tab:
-			if fast and document in self.app.project_documents:self.app.shift_navigation(document)
+			if fast and not self.app.references.index_pending and document in self.app.project_documents:self.app.shift_navigation(document)
 			else:self.app.refresh_index()
 			self.app.update_reference_access()
 
@@ -125,7 +125,7 @@ class WorkspaceController:
 		str
 			Current notebook label.
 		"""
-		return ('* ' if tab.document.dirty or tab.session.archive is not None and tab.session.archive.dirty else '')+tab.session.display_name+(' [disk]' if tab.external_change is not None else '')+'  ×'
+		return ('* ' if tab.document.dirty or tab.session.archive is not None and tab.session.archive.dirty else '')+tab.session.display_name+(' [disk]' if tab.external_change is not None else '')+self.app.git_status.tab_marker(tab)+'  ×'
 
 	def update_tab_titles(self) -> None:
 		"""Update the tab titles."""
@@ -184,12 +184,16 @@ class WorkspaceController:
 			self.app.active_tab=tab;self.app.active_view=view;self.app.last_session=view
 			self.app.zoom_wheel_remainder=0.0;self.app.navigation_token+=1
 		self.app.notebook.select(tab.frame)
-		if tab.session.archive is not None:self.app.dock_host.panels['archive'].select_path(tab.document.path)
+		self.app.git_status.context_changed()
+		history=self.app.dock_host.panels.get('git_history')
+		if history is not None:history.context_changed()
+		if tab.session.archive is not None:self.app.dock_host.ensure_panel('archive').select_path(tab.document.path)
 		self.app.workspace.highlight_active_toolbar()
 		self.app.view_menu.entryconfigure(self.app.source_menu_index,variable=view.source_mode)
 		self.app.zoom_value.set(view.zoom);self.app.zoom_text.set(f'{view.zoom}%')
 		self.app.update_tab_titles()
 		if refresh_navigation:self.app.refresh_index()
+		else:self.app.files.sync_watches()
 		self.app.update_reference_access()
 		if hasattr(self.app, 'selection_status'):self.app.selection_status.reset()
 		readonly=tab.document.read_only

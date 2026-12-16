@@ -46,6 +46,7 @@ def test_independent_discovery_runs_concurrently_off_main_thread(monkeypatch: py
 	monkeypatch.setattr(startup,'load_spelling',spelling)
 	monkeypatch.setattr(startup,'load_palette',palette)
 	with startup.StartupResources() as resources:
+		spelling_future=resources.spelling;palette_future=resources.palette
 		barrier.wait(timeout=5)
 		assert resources.spell_service() is service
 		assert resources.palette.result()=={'colors':{}}

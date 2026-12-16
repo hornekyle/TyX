@@ -36,8 +36,9 @@ class ColorExample(ttk.Frame):
 			Editor palette mapping display roles to color values.
 		"""
 		super().__init__(master)
-		self.app=app;self.colors=colors;self.timer: str | None=None;self.closing=False
+		self.app=app;self.colors=colors;self.closing=False
 		self.bind('<Map>',self.shown,add=True)
+		self.bind('<Unmap>',self.hidden,add=True)
 		self.requests: dict[str,Request]={};self.photos: dict[str,ImageTk.PhotoImage]={};self.image_keys: dict[str,str]={}
 		self.tag_roles: dict[str,tuple[str,str]]={}
 		self.widget_roles: dict[str,list[tuple[tk.Widget,str]]]={}
@@ -150,7 +151,7 @@ class ColorExample(ttk.Frame):
 			self.app.previews.auxiliary_requests[self]=tuple(self.requests.values())
 			self.app.queue_rendering()
 		self.resize();self.draw_gutter()
-		if visible and self.timer is None:self.timer=self.after(60,self.poll)
+		if visible:self.deliver_previews()
 
 	def shown(self, event: tk.Event) -> None:
 		"""Schedule example previews when the color page becomes visible.
@@ -162,21 +163,33 @@ class ColorExample(ttk.Frame):
 		"""
 		if event.widget is self and not self.closing:self.update_colors(self.colors)
 
-	def poll(self) -> None:
-		"""Collect completed color example work and dispatch pending results."""
-		self.timer=None;pending=False
+	def hidden(self, event: tk.Event) -> None:
+		"""Release render requests when the preview page is hidden."""
+		if event.widget is self and not self.closing:self.unregister()
+
+	def unregister(self) -> None:
+		"""Remove this consumer from the shared render queue."""
+		registered=self.app.previews.auxiliary_requests.pop(self,None)
+		if registered is not None and not getattr(self.app,'_closing',False):self.app.queue_rendering()
+
+	def deliver_previews(self) -> None:
+		"""Present newly available results from the shared renderer."""
+		if self.closing or not self.winfo_ismapped():return
+		changed=False
 		for kind,request in self.requests.items():
 			if self.image_keys.get(kind)==request.key:continue
 			result=self.app.previews.render_result(request.key)
-			if result is None:pending=True;continue
+			if result is None:continue
 			label=self.equation_labels[kind]
 			if result.error:label.configure(text=request.equation,image='')
 			else:
-				with Image.open(BytesIO(result.png)) as image:self.photos[kind]=ImageTk.PhotoImage(image.convert('RGBA'),master=self)
-				label.configure(image=self.photos[kind],text='')
-			self.image_keys[kind]=request.key
-		self.resize();self.draw_gutter()
-		if pending:self.timer=self.after(60,self.poll)
+				try:
+					with Image.open(BytesIO(result.png)) as image:self.photos[kind]=ImageTk.PhotoImage(image.convert('RGBA'),master=self)
+					label.configure(image=self.photos[kind],text='')
+				except (OSError,ValueError,tk.TclError,Image.DecompressionBombError):
+					label.configure(text=request.equation,image='')
+			self.image_keys[kind]=request.key;changed=True
+		if changed:self.resize();self.draw_gutter()
 
 	def resize(self, event: tk.Event | None=None) -> None:
 		"""Resize the color example.
@@ -216,8 +229,6 @@ class ColorExample(ttk.Frame):
 		"""Destroy the color example and release its resources."""
 		self.closing=True
 		self.text.configure(yscrollcommand='')
-		if self.timer is not None:self.after_cancel(self.timer);self.timer=None
 		self.photos.clear()
-		registered=self.app.previews.auxiliary_requests.pop(self,None)
-		if registered is not None and not getattr(self.app,'_closing',False):self.app.queue_rendering()
+		self.unregister()
 		super().destroy()

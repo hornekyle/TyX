@@ -23,7 +23,7 @@ import tempfile
 from tyx.settings.build_configurations import load_configurations
 from tyx.settings.rendering import DEFAULT_RENDER_THREADS, validate_render_threads
 from tyx.core.commands import normalize_commands
-from tyx.settings.docks import validate_sizes, validate_geometries
+from tyx.settings.docks import validate_sizes, validate_geometries, reconcile_view_layout
 from tyx.settings.fonts import validate_fonts
 from tyx.settings.tabs import DEFAULT_TAB_WIDTH, validate_tab_width
 from tyx.settings.colors import DEFAULT_COLORS, valid_color, validate_colors
@@ -96,15 +96,16 @@ class Preferences:
 		self.theme = data.get("theme", "TyX") if isinstance(data.get("theme", "TyX"), str) else "TyX"
 		self.build_command = data.get("build_command", "") if isinstance(data.get("build_command", ""), str) else ""
 		self.build_directory = data.get("build_directory", ".") if isinstance(data.get("build_directory", "."), str) else "."
+		self.archive_typst_arguments = data.get('archive_typst_arguments','') if isinstance(data.get('archive_typst_arguments',''),str) else ''
 		# Preserve 0.20.18's preview location once; subsequent build changes are independent.
 		preview_root = data.get('preview_root', self.build_directory)
 		self.preview_root = preview_root if isinstance(preview_root, str) else '.'
 		for name in ('render_figures', 'render_inline_commands'):
 			value = data.get(name, True)
 			setattr(self, name, value if isinstance(value, bool) else True)
-		build_values={name:getattr(self,name) for name in ('build_command','build_directory','preview_root','render_figures','render_inline_commands','render_threads')}
+		build_values={name:getattr(self,name) for name in ('build_command','build_directory','preview_root','render_figures','render_inline_commands','render_threads','archive_typst_arguments')}
 		build_values.update({key:data[key] for key in ('build_configurations','active_build_configuration','build_method') if key in data})
-		if 'build_configurations' not in data and not any(key in data for key in ('build_command','build_directory','render_figures','render_inline_commands','render_threads','build_method')):build_values['build_configurations']={}
+		if 'build_configurations' not in data and not any(key in data for key in ('build_command','build_directory','render_figures','render_inline_commands','render_threads','build_method','archive_typst_arguments')):build_values['build_configurations']={}
 		self.build_method=build_values.get('build_method') if build_values.get('build_method') in ('shell','typst') else 'shell'
 		self.build_configurations,self.active_build_configuration=load_configurations(build_values)
 		for key,value in self.build_configurations.get(self.active_build_configuration,{}).items():setattr(self,key,value)
@@ -116,6 +117,7 @@ class Preferences:
 		positions = data.get("docks", {})
 		positions = positions if isinstance(positions, dict) else {}
 		self.docks = {name: positions.get(name, default) if positions.get(name, default) in self.DOCK_POSITIONS else default for name, default in self.DEFAULT_DOCKS.items()}
+		self.view_layout=reconcile_view_layout(self.view_layout,self.docks)
 		edges = data.get('dock_edges', {})
 		edges = edges if isinstance(edges, dict) else {}
 		self.dock_edges = {}
@@ -164,7 +166,7 @@ class Preferences:
 		"""
 		return isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", color) is not None
 
-	def save(self, mode: str | None=None, editor_background: str | None=None, inline_commands: tuple[str, ...] | None=None, *, theme: str | None=None, build_command: str | None=None, build_directory: str | None=None, preview_root: str | None=None, render_figures: bool | None=None, render_inline_commands: bool | None=None, default_zoom: int | None=None, docks: dict[str, str] | None=None, dock_edges: dict[str, str] | None=None, spell_enabled: bool | None=None, spell_language: str | None=None, shortcuts: dict[str, str] | None=None, editor_colors: dict[str, str] | None=None, editor_fonts: dict[str, dict[str, int | str]] | None=None, tab_width: float | None=None, dock_sizes: dict[str, int] | None=None, dock_geometry: dict[str, str] | None=None, toolbar_visible: bool | None=None, recent_file_limit: int | None=None, recent_files: list[str] | None=None, render_threads: int | None=None, build_method: str | None=None, build_configurations: dict[str,dict[str,object]] | None=None, active_build_configuration: str | None=None) -> None:
+	def save(self, mode: str | None=None, editor_background: str | None=None, inline_commands: tuple[str, ...] | None=None, *, theme: str | None=None, build_command: str | None=None, build_directory: str | None=None, preview_root: str | None=None, render_figures: bool | None=None, render_inline_commands: bool | None=None, default_zoom: int | None=None, docks: dict[str, str] | None=None, dock_edges: dict[str, str] | None=None, spell_enabled: bool | None=None, spell_language: str | None=None, shortcuts: dict[str, str] | None=None, editor_colors: dict[str, str] | None=None, editor_fonts: dict[str, dict[str, int | str]] | None=None, tab_width: float | None=None, dock_sizes: dict[str, int] | None=None, dock_geometry: dict[str, str] | None=None, toolbar_visible: bool | None=None, recent_file_limit: int | None=None, recent_files: list[str] | None=None, render_threads: int | None=None, build_method: str | None=None, build_configurations: dict[str,dict[str,object]] | None=None, active_build_configuration: str | None=None, archive_typst_arguments: str | None=None, dock_order: list[str] | None=None) -> None:
 		"""Validate and persist supplied preference changes as one update.
 
 		Parameters
@@ -193,6 +195,8 @@ class Preferences:
 			Docks used by this operation.
 		dock_edges : dict[str, str] | None, optional
 			Dock edges used by this operation.
+		dock_order : list[str] | None, optional
+			Panel order along the dock edges.
 		spell_enabled : bool | None, optional
 			Whether to enable spell enabled for this operation.
 		spell_language : str | None, optional
@@ -223,6 +227,8 @@ class Preferences:
 			Build configurations used by this operation.
 		active_build_configuration : str | None, optional
 			Active build configuration used by this operation.
+		archive_typst_arguments : str | None, optional
+			Extra command-line options used only for archive PDF builds.
 		"""
 		updates = {name: value for name, value in locals().items() if name != 'self'}
 		self._write_updates(updates)

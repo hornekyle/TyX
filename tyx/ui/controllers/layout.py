@@ -13,9 +13,8 @@ from tkinter import ttk
 
 from tyx.settings.zoom import MIN_ZOOM, MAX_ZOOM
 from tyx.ui.toolbar import toolbar_icons, Tooltip
-from tyx.ui.panels.docking import DockHost
-from tyx.ui.panels.navigation import NavigationPanel, BuildOutputPanel
-from tyx.ui.panels.find import FindPanel
+from tyx.ui.panels.docking import DockHost, DockPanel
+from tyx.ui.panels.navigation import NavigationPanel
 
 
 if TYPE_CHECKING:
@@ -49,6 +48,18 @@ class MainWindowLayout:
 		self._setup_insert_menu(menu)
 		self._setup_view_menu(menu)
 		self._setup_build_menu(menu)
+		from tyx.ui.menus import Menu
+		git_menu = Menu(menu, tearoff=False)
+		menu.add_cascade(label='Git', menu=git_menu)
+		git_menu.add_command(label='Git Panel', command=lambda: self.app.show_panel('git'))
+		git_menu.add_command(label='Git History', command=lambda: self.app.show_panel('git_history'))
+		git_menu.add_command(label='Refresh Status', command=lambda: self.app.git_status.refresh())
+		git_menu.add_separator()
+		git_menu.add_command(label='Commit Current File…', command=lambda: (self.app.show_panel('git'), self.app.git_panel.commit_current()))
+		git_menu.add_command(label='Commit Selected Files…', command=lambda: (self.app.show_panel('git'), self.app.git_panel.commit_selected()))
+		git_menu.add_separator()
+		git_menu.add_command(label='Repository Information…', command=lambda: self.app.git_panel.repository_information())
+		git_menu.add_command(label='Initialize Embedded Repository…', command=lambda: self.app.git_panel.initialize_repository())
 		self._setup_help_menu(menu)
 		if hasattr(self.app, 'global_menu'):
 			self.app.global_menu.set_menu(menu)
@@ -191,6 +202,8 @@ class MainWindowLayout:
 				('build_output', 'Build output', 'build_panel'),
 				('find_replace', 'Find and replace', 'find_panel'),
 				('archive', 'Archive contents', None),
+				('git', 'Git', None),
+				('git_history', 'Git History', None),
 			)
 		))
 
@@ -208,7 +221,7 @@ class MainWindowLayout:
 		self._add_menu_commands(build, (
 			('Build document', 'build', self.app.build_document, 'normal'),
 			('Stop build', 'stop_build', self.app.builds.stop, 'normal'),
-			('Build archive with python-typst', None, self.app.builds.build_archive, 'normal'),
+			('Build archive', None, self.app.builds.build_archive, 'normal'),
 		))
 		configurations=Menu(build,tearoff=False);build.add_cascade(label='Configuration',menu=configurations)
 		self.app.builds.create_configuration_menu(configurations)
@@ -355,16 +368,30 @@ class MainWindowLayout:
 		self.app.notebook.bind('<Button-1>',self.app.workspace_controller.tab_press,add=True)
 		self.app.notebook.bind('<B1-Motion>',self.app.workspace_controller.tab_motion)
 		self.app.notebook.bind('<ButtonRelease-1>',self.app.workspace_controller.tab_release)
+		self.app.dock_host.initializing=True
 		for name,title in (('references','References'),('outline','Document outline')):
 			panel = NavigationPanel(self.app.dock_host,name,title)
-			panel.dock(self.app.preferences.docks[name],persist=False)
-		self.app.build_panel = BuildOutputPanel(self.app.dock_host)
-		self.app.build_panel.dock(self.app.preferences.docks['build_output'],persist=False)
-		self.app.find_panel = FindPanel(self.app.dock_host)
-		self.app.find_panel.dock(self.app.preferences.docks['find_replace'],persist=False)
-		from tyx.ui.panels.archive import ArchivePanel
-		archive_panel=ArchivePanel(self.app.dock_host)
-		archive_panel.dock(self.app.preferences.docks['archive'],persist=False)
+			if self.app.preferences.docks[name]!='view':panel.dock(self.app.preferences.docks[name],persist=False)
+		def build_panel() -> DockPanel:
+			from tyx.ui.panels.navigation import BuildOutputPanel
+			return BuildOutputPanel(self.app.dock_host)
+		def find_panel() -> DockPanel:
+			from tyx.ui.panels.find import FindPanel
+			return FindPanel(self.app.dock_host)
+		def archive_panel() -> DockPanel:
+			from tyx.ui.panels.archive import ArchivePanel
+			return ArchivePanel(self.app.dock_host)
+		def git_panel() -> DockPanel:
+			from tyx.ui.git_dialog import GitPanel
+			return GitPanel(self.app.dock_host)
+		def git_history() -> DockPanel:
+			from tyx.ui.git_history import HistoryPanel
+			return HistoryPanel(self.app.dock_host)
+		for name,title,factory in (('build_output','Build output',build_panel),('find_replace','Find and replace',find_panel),('archive','Archive contents',archive_panel),('git','Git',git_panel),('git_history','Git History',git_history)):
+			self.app.dock_host.register_panel(name,title,factory)
+		self.app.workspace.restore_panel_layout(self.app.preferences.view_layout)
+		self.app.dock_host.initializing=False
+		self.app.dock_host.refresh_edges()
 		self.app.tree = self.app.dock_host.panels['references'].tree
 		self.app.goto_button = self.app.dock_host.panels['references'].goto_button
 		self.app.label_button = self.app.dock_host.panels['references'].label_button

@@ -10,6 +10,7 @@ from tyx.ui.controllers.appearance import AppearanceController
 from tyx.ui.controllers.build import BuildController
 from tyx.ui.controllers.layout import MainWindowLayout
 from typing import Iterator, TYPE_CHECKING
+from concurrent.futures import Future
 
 if TYPE_CHECKING:
 	from tyx.ui.splash.process import SplashProcess
@@ -18,6 +19,10 @@ if TYPE_CHECKING:
 	import tyx.ui.components.body_preview
 	import tyx.ui.components.fragments
 	import tyx.ui.panels.docking
+	import tyx.ui.panels.find
+	import tyx.ui.panels.navigation
+	import tyx.ui.git_dialog
+	import tyx.ui.git_history
 	import tyx.ui.controllers.external_files
 	import tyx.ui.components.folded
 	import tyx.ui.dialogs.help
@@ -40,9 +45,7 @@ from tyx.ui.dialogs.prompts import messagebox
 from tyx.ui.editor.text import WritingText
 from tyx.services.rendering import Renderer
 from tyx.settings.preferences import Preferences
-from tyx.ui.themes.beos import register_beos_theme
 from tyx.ui.workspace.view import DocumentTab
-from tyx.services.build import BuildRunner
 from tyx.ui.splash.icon import set_window_icon
 from tyx.ui.editor.editing import ComponentController
 
@@ -97,6 +100,7 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		render_threads : int | None, optional
 			Render threads used by this operation.
 		"""
+		self._starting=True
 		self._render_threads = render_threads
 		self._startup_splash = _startup_splash
 		if _startup_resources is not None:
@@ -122,7 +126,7 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		super().__init__(baseName="tyx",className="TyX")
 		self._startup_bounds = None
 		if self._startup_splash is not None and hasattr(self._startup_splash,'placement'):
-			self._startup_bounds=self._startup_splash.placement()
+			self._startup_bounds=self._startup_splash.placement(timeout=0)
 			if self._startup_bounds is not None:self.withdraw()
 		self.startup_progress(32,'Preparing the workspace...')
 		from tyx.platform.native_window import NativeWindow
@@ -133,23 +137,25 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		self.minsize(760, 480)
 		self.root_application = self
 		self.reveal_timers = set()
+		self.poll_id = None
 		self.preferences = Preferences()
 		from tyx.ui.shared_images import SharedImages
 		self.shared_images=SharedImages(self)
 		self.previews = PreviewController(self, Renderer(workers=self.preferences.render_threads if self._render_threads is None else self._render_threads))
-		self.builds = BuildController(self, BuildRunner(retain_output=False))
+		self.builds = BuildController(self)
 		self.references = ReferenceController(self)
 		self.files = FileController(self)
 		self.workspace_controller = WorkspaceController(self)
+		from tyx.ui.controllers.git_status import GitStatus
+		self.git_status=GitStatus(self)
 		self.appearance = AppearanceController(self)
 		self.layout_builder = MainWindowLayout(self)
-		self.build_output = ''
 		self.status = tk.StringVar(value="Ready. Open a .typ document or start writing.")
-		self.startup_progress(40,'Loading dictionaries...')
 		from tyx.ui.shortcuts import ShortcutManager
-		self.spell_service = resources.spell_service()
+		self.spell_service = None
+		self._spelling_future = None
 		self.spell_enabled = tk.BooleanVar(value=self.preferences.spell_enabled)
-		self.spell_language = self.preferences.spell_language if self.preferences.spell_language in self.spell_service.languages else self.spell_service.default_language()
+		self.spell_language = ''
 		self.shortcuts = ShortcutManager(self)
 		self.inline_commands = self.preferences.inline_commands
 		self.editor_background = self.preferences.editor_background
@@ -159,20 +165,13 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		self.toolbar_location_locked=tk.BooleanVar(self,value=self.preferences.toolbars_locked)
 		self.style = ttk.Style(self)
 		self.startup_progress(50,'Applying the appearance...')
-		from tyx.ui.themes.tyx import register_tyx_theme
-		register_tyx_theme(self.style)
-		register_beos_theme(self.style)
-		from tyx.ui.themes.irixium import register_irixium_theme
-		register_irixium_theme(self.style)
-		from tyx.ui.themes.plastik import register_plastik_theme
-		from tyx.ui.themes.qnx import register_qnx_theme
-		register_plastik_theme(self.style);register_qnx_theme(self.style)
-		from tyx.ui.themes.kde import KDETheme
-		self.kde_theme = KDETheme(self.style,snapshot=resources.palette.result())
+		self.kde_theme = None
 		try:
 			self.appearance.prepare_theme(self.preferences.theme or 'TyX')
 			self.style.theme_use(self.preferences.theme or 'TyX')
-		except ValueError:self.style.theme_use('TyX')
+		except ValueError:
+			self.appearance.prepare_theme('TyX')
+			self.style.theme_use('TyX')
 		from tyx.ui.themes.surfaces import ThemeSurfaces
 		self.theme_surfaces = ThemeSurfaces(self,self.style)
 		from tyx.ui.editor.colors import configure_editor_styles
@@ -199,6 +198,7 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		# previous initial viewport instead of taking this height from it.
 		self.set_startup_geometry(1120,812+int(self.menu_widget.canvas.cget('height')))
 		self.setup_widgets()
+		if self.spell_enabled.get():self.ensure_spelling()
 		from tyx.ui.controllers.file_drop import FileDropController
 		self.file_drops=FileDropController(self)
 		from tyx.platform.global_menu import GlobalMenu
@@ -212,11 +212,42 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 				self.open_path(item)
 		if not self.editor.projection_ready:
 			self.changed(0)
-		self.poll_id = self.after(70, self.poll)
+		self._starting=False
+		self.references.schedule_deferred_index()
 		self.files.start_watching()
 		self.startup_progress(100,'Ready to write')
 		self._startup_splash=None
 
+
+	def ensure_spelling(self, *, wait: bool=False) -> None:
+		"""Discover dictionaries on demand, delivering results on the GUI thread.
+
+		Parameters
+		----------
+		wait : bool, optional
+			Wait only for an explicit request that needs the dictionary list.
+		"""
+		if self.spell_service is not None:return
+		if self._spelling_future is None:
+			from concurrent.futures import ThreadPoolExecutor
+			from tyx.application.startup import load_spelling
+			from tyx.ui.completion_dispatch import dispatcher_for
+			pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='dictionary-discovery')
+			self._spelling_future=pool.submit(load_spelling)
+			pool.shutdown(wait=False)
+			dispatcher_for(self).watch(self._spelling_future,self.spelling_ready)
+		if wait:self.spelling_ready(self._spelling_future)
+
+	def spelling_ready(self, future: Future) -> None:
+		"""Install a discovered spelling service if the request is still current."""
+		if getattr(self,'_closing',False) or future is not self._spelling_future:return
+		self._spelling_future=None
+		try:self.spell_service=future.result()
+		except Exception as error:
+			self.status.set(f'Dictionary discovery failed: {error}');return
+		preferred=self.preferences.spell_language
+		self.spell_language=preferred if preferred in self.spell_service.languages else self.spell_service.default_language()
+		self.refresh_spelling()
 
 	def startup_progress(self,value: int,message: str) -> None:
 		"""Report application startup progress to the splash process.
@@ -366,14 +397,33 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		widget._equation_image_name = ''
 
 
+	def request_work_poll(self) -> None:
+		"""Schedule completion delivery only when work has been requested."""
+		if not getattr(self, '_closing', False) and getattr(self, 'poll_id', None) is None:
+			self.poll_id = self.after_idle(self.poll)
+
 	def poll(self) -> None:
 		"""Collect completed application work and dispatch pending results."""
+		self.poll_id = None
 		if getattr(self, '_closing', False): return
 		self.shared_images.prune()
 		busy = self.previews.poll()
-		self.builds.poll()
 		self.update_reference_access()
-		self.poll_id = self.after(15 if busy else 70, self.poll)
+		renderer = self.previews.renderer
+		if renderer.active is not None:
+			future = renderer.active[1]
+			if getattr(self, '_preview_completion', None) is not future:
+				from tyx.ui.completion_dispatch import watch_completion
+				self._preview_completion = future
+				def completed(result):
+					if self._preview_completion is result:
+						self._preview_completion = None
+						self.request_work_poll()
+				watch_completion(self, future, completed)
+		else:
+			self._preview_completion = None
+		if self.poll_id is None and busy and (renderer.active is None or self.previews.cached_waiting):
+			self.poll_id = self.after_idle(self.poll)
 
 
 	def command_focus(self) -> tk.Misc | None:
@@ -512,13 +562,33 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		tyx.ui.panels.docking.DockPanel
 			Value produced by the requested operation.
 		"""
-		panel = self.dock_host.panels[name]
+		panel = self.dock_host.ensure_panel(name)
 		if panel.position=='hidden':
 			panel.dock(panel.last_edge)
 		if panel.floating:
 			panel.tk.call('wm','deiconify',panel._w)
 			panel.lift()
 		return panel
+
+	@property
+	def find_panel(self) -> tyx.ui.panels.find.FindPanel:
+		"""Construct the find panel when explicitly requested."""
+		return self.dock_host.ensure_panel('find_replace')
+
+	@property
+	def build_panel(self) -> tyx.ui.panels.navigation.BuildOutputPanel:
+		"""Construct the build log when explicitly requested."""
+		return self.dock_host.ensure_panel('build_output')
+
+	@property
+	def git_panel(self) -> tyx.ui.git_dialog.GitPanel:
+		"""Construct the Git controls when explicitly requested."""
+		return self.dock_host.ensure_panel('git')
+
+	@property
+	def git_history(self) -> tyx.ui.git_history.HistoryPanel:
+		"""Construct the history browser when explicitly requested."""
+		return self.dock_host.ensure_panel('git_history')
 
 	def show_find(self) -> str:
 		"""Show the find.
@@ -534,8 +604,10 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 
 	def show_build_output(self) -> None:
 		"""Show the build output."""
+		panel=self.dock_host.panels.get('build_output')
+		visible=panel is not None and panel.position!='hidden'
 		self.show_panel('build_output')
-		self.update_build_output()
+		if visible:self.update_build_output()
 
 
 	def show_preferences(self,page: str | None=None) -> tyx.ui.dialogs.preferences.PreferencesDialog:
@@ -558,8 +630,8 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		"""Save the docks."""
 		try:
 			sizes,geometry=self.dock_host.snapshot()
-			self.preferences.update(workspace=replace(self.preferences.snapshot().workspace, docks={name: panel.position for name, panel in self.dock_host.panels.items()}, dock_edges={name: panel.last_edge for name, panel in self.dock_host.panels.items()}, dock_sizes=sizes, dock_geometry=geometry))
-		except OSError as error: self.status.set(f'Could not save panel positions: {error}')
+			self.preferences.update(workspace=replace(self.preferences.snapshot().workspace, docks={name: panel.position for name, panel in self.dock_host.entries().items()}, dock_edges={name: panel.last_edge for name, panel in self.dock_host.entries().items()}, dock_sizes=sizes, dock_geometry=geometry, view_layout=self.workspace.panel_layout(), dock_order=self.dock_host.order.copy()))
+		except (OSError,ValueError) as error: self.status.set(f'Could not save panel positions: {error}')
 
 
 	def show_about(self) -> None:
@@ -626,11 +698,12 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		self._closing = True
 		if hasattr(self,'file_drops'):self.file_drops.close()
 		self.workspace_controller.close()
+		self.git_status.close()
 		if hasattr(self, 'selection_status'):self.selection_status.close()
 		if hasattr(self, 'files'):self.files.close()
 		self.native_window.close()
 		if hasattr(self,'global_menu'):self.global_menu.close()
-		self.kde_theme.close()
+		if self.kde_theme is not None:self.kde_theme.close()
 		self.theme_surfaces.close()
 		if hasattr(self,'_menu_session'):self._menu_session.destroy()
 		# Cancel queued spelling work before waiting for the worker to close.
@@ -644,21 +717,26 @@ class Application(ApplicationAPI, ComponentController, tk.Tk):
 		for tab in self.tabs:
 			for view in tab.views:
 				if view.reference_ready_timer is not None:self.after_cancel(view.reference_ready_timer);view.reference_ready_timer=None
-		for timer in self.navigation_timers: self.after_cancel(timer)
-		self.navigation_timers.clear()
+		self.references.close()
 		for timer in self.reveal_timers: self.after_cancel(timer)
 		self.reveal_timers.clear()
 		for name in ('poll_id','zoom_timer','render_queue_timer'):
 			if getattr(self,name,None) is not None: self.after_cancel(getattr(self,name))
 		self.builds.close()
-		self.spell_service.close()
+		if self.spell_service is not None:self.spell_service.close()
+		if self._spelling_future is not None:
+			def dispose(future: Future) -> None:
+				"""Release a service discovered after application shutdown."""
+				if not future.cancelled() and future.exception() is None:future.result().close()
+			self._spelling_future.add_done_callback(dispose)
+			self._spelling_future.cancel()
+			self._spelling_future=None
 		super().destroy()
 		self.photos.clear(); self.rendered_results.clear()
 		self.toolbar_icons.clear(); self.application_icons.clear()
-		self.beos_theme_images.clear()
-		self.beos_theme_recipe.clear();self.irixium_theme_images.clear()
-		getattr(self,'classic_theme_images',{}).clear()
-		self.kde_theme.status = None; self.kde_theme.ui_font = None
+		for name in ('beos_theme_images','beos_theme_recipe','irixium_theme_images','classic_theme_images'):
+			getattr(self,name,{}).clear()
+		if self.kde_theme is not None:self.kde_theme.status = None; self.kde_theme.ui_font = None
 		for tab in self.tabs:
 			tab.fonts.clear();tab.identity_photo=None
 			for view in tab.views:view.source_mode=None;view.status=None

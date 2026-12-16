@@ -11,6 +11,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 import re
+import os
 
 from tyx.core.document import Document
 from tyx.core.lexing import trivia_end
@@ -99,6 +100,7 @@ class ProjectIndex:
 		self.cache: OrderedDict[Path, tuple[tuple[int, int], Document]] = OrderedDict()
 		self.documents: list[Document] = []
 		self.diagnostics: list[str] = []
+		self.watch_paths: set[Path]=set()
 
 	def read(self, path: pathlib.Path, open_documents: dict[pathlib.Path, Document], commands: Iterable[str]) -> Document:
 		"""Read project source for include and navigation analysis.
@@ -154,6 +156,7 @@ class ProjectIndex:
 			operation.
 		"""
 		self.documents, self.diagnostics = [], []
+		self.watch_paths=set()
 		commands = tuple(commands)
 		root = root_directory or (entry.path.parent if entry.path else Path.cwd())
 		seen: set[Path | int] = set()
@@ -178,6 +181,7 @@ class ProjectIndex:
 			seen.add(identity); stack.add(identity)
 			document.inline_commands = tuple(commands)
 			self.documents.append(document)
+			if document.path and document.original_bytes is not None:self.watch_paths.add(document.path)
 			base = document.path.parent if document.path else root
 			for span, value in includes(document):
 				if value is None or value.startswith('@'):
@@ -186,6 +190,7 @@ class ProjectIndex:
 				path = root / value.lstrip('/') if value.startswith('/') else base / value
 				try:
 					if root_directory is not None and not path.resolve().is_relative_to(root_directory):raise ValueError('Include escapes the archive project root.')
+					if '\x00' not in value:self.watch_paths.add(Path(os.path.abspath(path)))
 					visit(self.read(path, open_documents, commands))
 				except (OSError, UnicodeError, ValueError) as error:
 					self.diagnostics.append(f"Cannot include {path}: {error}")

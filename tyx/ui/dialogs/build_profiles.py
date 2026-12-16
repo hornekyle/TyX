@@ -1,5 +1,6 @@
 """Named build-configuration editing inside the Preferences Build page."""
 from __future__ import annotations
+from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import replace
 import tkinter as tk
@@ -7,6 +8,7 @@ from tkinter import ttk
 from typing import TYPE_CHECKING
 from tyx.settings.build_configurations import BUILD_DEFAULTS, validate_configuration, validate_configurations
 from tyx.settings.rendering import MAX_RENDER_THREADS
+from tyx.settings.archive_arguments import archive_arguments
 from tyx.ui.dialogs.prompts import simpledialog
 from tyx.ui.icons import IconButton
 from tyx.ui.menu_icons import menu_icon
@@ -59,12 +61,14 @@ class BuildProfiles:
 		ttk.Label(frame,text='Root directory (native builds and previews)').grid(row=6,column=0,columnspan=3,sticky='w')
 		ttk.Entry(frame,textvariable=dialog.preview_root).grid(row=7,column=0,columnspan=2,sticky='ew',pady=3)
 		IconButton(frame,text='Browse…',command=lambda:dialog.choose_directory(dialog.preview_root,'Root directory')).grid(row=7,column=2,padx=(4,0))
-		ttk.Checkbutton(frame,text='Render figure and table bodies',variable=dialog.render_figures).grid(row=8,column=0,columnspan=3,sticky='w')
-		ttk.Checkbutton(frame,text='Render inline-command bodies',variable=dialog.render_inline_commands).grid(row=9,column=0,columnspan=3,sticky='w')
-		ttk.Label(frame,text='Render threads').grid(row=10,column=0,sticky='w',pady=(5,0))
+		ttk.Label(frame,text='Archive Typst CLI arguments (optional)').grid(row=8,column=0,columnspan=3,sticky='w',pady=(5,0))
+		ttk.Entry(frame,textvariable=dialog.archive_typst_arguments).grid(row=9,column=0,columnspan=3,sticky='ew',pady=3)
+		ttk.Checkbutton(frame,text='Render figure and table bodies',variable=dialog.render_figures).grid(row=10,column=0,columnspan=3,sticky='w')
+		ttk.Checkbutton(frame,text='Render inline-command bodies',variable=dialog.render_inline_commands).grid(row=11,column=0,columnspan=3,sticky='w')
+		ttk.Label(frame,text='Render threads').grid(row=12,column=0,sticky='w',pady=(5,0))
 		dialog.render_threads_spinbox=ttk.Spinbox(frame,from_=1,to=MAX_RENDER_THREADS,increment=1,textvariable=dialog.render_threads,width=6)
-		dialog.render_threads_spinbox.grid(row=10,column=1,sticky='w')
-		ttk.Label(frame,wraplength=750,justify='left',text='Shell placeholders: {file}, {name}, {stem}, {directory}; quoting is automatic. Relative directories use the source folder. Native archive builds always use the archive entrypoint and root.\n\nOpen changes are saved before building. python-typst runs in a separate process and opens its temporary PDF in a tab. Profile selection also applies its preview options.').grid(row=11,column=0,columnspan=3,sticky='w',pady=(8,0))
+		dialog.render_threads_spinbox.grid(row=12,column=1,sticky='w')
+		ttk.Label(frame,wraplength=750,justify='left',text='Shell placeholders: {file}, {name}, {stem}, {directory}; quoting is automatic. Relative directories use the source folder. Archive builds use the manifest entrypoint and root.\nArchive CLI arguments: e.g. --input edition=draft --pages 1-3. Blank uses python-typst; nonblank uses the installed typst executable. Quote values containing spaces.\nOpen changes are saved before building; the temporary PDF opens in a tab. Profile selection also applies its preview options.').grid(row=13,column=0,columnspan=3,sticky='w',pady=(8,0))
 		self.rebuild()
 
 	def capture(self) -> dict[str,object]:
@@ -78,7 +82,8 @@ class BuildProfiles:
 		dialog=self.dialog
 		try:threads=int(dialog.render_threads.get())
 		except ValueError:raise ValueError('Render threads must be a whole number.') from None
-		return validate_configuration(dict(build_command=dialog.command.get(),build_directory=dialog.directory.get(),preview_root=dialog.preview_root.get(),render_figures=dialog.render_figures.get(),render_inline_commands=dialog.render_inline_commands.get(),render_threads=threads,build_method=METHODS.get(self.method.get(),'')))
+		archive_arguments(dialog.archive_typst_arguments.get())
+		return validate_configuration(dict(build_command=dialog.command.get(),build_directory=dialog.directory.get(),preview_root=dialog.preview_root.get(),render_figures=dialog.render_figures.get(),render_inline_commands=dialog.render_inline_commands.get(),render_threads=threads,build_method=METHODS.get(self.method.get(),''),archive_typst_arguments=dialog.archive_typst_arguments.get()))
 
 	def store(self) -> bool:
 		"""Retain current edits before selecting or copying another profile.
@@ -100,16 +105,18 @@ class BuildProfiles:
 		for name in self.profiles:self.tree.insert('','end',iid=name,text=name)
 		if self.current in self.profiles:self.tree.selection_set(self.current);self.tree.see(self.current)
 
-	def load(self, name: str) -> None:
+	def load(self, name: str, *, fallback: Mapping[str,object] | None=None) -> None:
 		"""Display one profile's settings in the shared form variables.
 
 		Parameters
 		----------
 		name : str
 			Profile to display.
+		fallback : mapping of str to object, optional
+			Imported flat settings when there is no named configuration.
 		"""
-		self.current=name;values=self.profiles.get(name,BUILD_DEFAULTS);dialog=self.dialog
-		for key,variable in (('build_command',dialog.command),('build_directory',dialog.directory),('preview_root',dialog.preview_root),('render_figures',dialog.render_figures),('render_inline_commands',dialog.render_inline_commands),('render_threads',dialog.render_threads)):variable.set(values[key])
+		self.current=name;values=self.profiles.get(name,fallback if fallback is not None else BUILD_DEFAULTS);dialog=self.dialog
+		for key,variable in (('build_command',dialog.command),('archive_typst_arguments',dialog.archive_typst_arguments),('build_directory',dialog.directory),('preview_root',dialog.preview_root),('render_figures',dialog.render_figures),('render_inline_commands',dialog.render_inline_commands),('render_threads',dialog.render_threads)):variable.set(values[key])
 		self.method.set(next(label for label,value in METHODS.items() if value==values['build_method']))
 
 	def select(self, event: tk.Event | None=None) -> None:

@@ -18,6 +18,7 @@ from tyx.ui.icons import IconButton
 from io import StringIO
 from bisect import bisect_right
 from collections import defaultdict
+import re
 
 import tkinter as tk
 from tkinter import ttk
@@ -63,6 +64,9 @@ class BuildOutputPanel(DockPanel):
 		self.text.grid(row=0,column=0,sticky='nsew')
 		vertical.grid(row=0,column=1,sticky='ns')
 		horizontal.grid(row=1,column=0,sticky='ew')
+
+	def revealed(self) -> None:
+		self.host.app.update_build_output()
 
 	@property
 	def output(self) -> str:
@@ -234,7 +238,8 @@ class NavigationPanel(DockPanel):
 		references = defaultdict(list)
 		if self.name == 'references':
 			for doc in documents:
-				starts = [0] + [i+1 for i,char in enumerate(doc.text) if char == '\n']
+				if not doc.index.references:continue
+				starts = [0] + [match.end() for match in re.finditer('\n',doc.text)]
 				previews = {}
 				for ref in doc.index.references:
 					line = bisect_right(starts,ref.start)

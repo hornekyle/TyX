@@ -154,13 +154,13 @@ def fit_display_equation(editor: WritingText, frame: tk.Frame | ttk.Frame, label
 		Rendered equation image or loading/error message.
 	"""
 	color_equation_box(frame,label,True)
-	pending: str | None=None
+	frame.layout_timer=None
 	frame.pack_propagate(False)
 	def fit() -> None:
 		"""Fit the fit display equation."""
-		nonlocal pending
-		pending=None
+		frame.layout_timer=None
 		if not frame.winfo_exists():return
+		editor.app.root_application.references.layout_changed()
 		width=component_line_width(editor,frame);height=max(1,label.winfo_reqheight())+2
 		if frame.winfo_width()!=width or frame.winfo_height()!=height:frame.configure(width=width,height=height)
 	def schedule(event: tk.Event | None=None) -> None:
@@ -171,8 +171,7 @@ def fit_display_equation(editor: WritingText, frame: tk.Frame | ttk.Frame, label
 		event : tk.Event | None, optional
 			Event that triggered this handler; omitted for a direct call.
 		"""
-		nonlocal pending
-		if pending is None:pending=frame.after_idle(fit)
+		if frame.layout_timer is None:frame.layout_timer=frame.after_idle(fit)
 	binding=editor.bind('<Configure>',schedule,add=True)
 	label.bind('<<EquationPreviewChanged>>',schedule,add=True)
 	track_component_position(frame,schedule)
@@ -184,9 +183,8 @@ def fit_display_equation(editor: WritingText, frame: tk.Frame | ttk.Frame, label
 		event : tk.Event
 			Event that triggered this handler; omitted for a direct call.
 		"""
-		nonlocal pending
 		if event.widget is not frame:return
-		if pending is not None:frame.after_cancel(pending);pending=None
+		if frame.layout_timer is not None:frame.after_cancel(frame.layout_timer);frame.layout_timer=None
 		if editor.winfo_exists():editor.unbind('<Configure>',binding)
 	frame.bind('<Destroy>',destroy,add=True)
 	schedule()

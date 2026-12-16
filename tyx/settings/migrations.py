@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from tyx.settings.color_sequence import TAB10, tint
+from tyx.settings.brackets import DEFAULT_BRACKET_PAIRS, LEGACY_BRACKET_PAIRS
 from tyx.settings.colors import DEFAULT_COLORS
 from tyx.settings.keybindings import key_spec, upgrade_panel_shortcuts
 from tyx.settings.tabs import DEFAULT_TAB_WIDTH
@@ -21,6 +22,10 @@ def migrate_settings(values: dict[str, object]) -> dict[str, object]:
 		Mapping containing the requested or normalized values.
 	"""
 	data = values.copy()
+	# Extend the former standard list once, retaining all custom and empty lists.
+	if data.get('bracket_defaults_version') != 1 and data.get('bracket_pairs') in (LEGACY_BRACKET_PAIRS,list(LEGACY_BRACKET_PAIRS)):
+		data['bracket_pairs']=DEFAULT_BRACKET_PAIRS
+	data['bracket_defaults_version']=1
 	if 'tab_width' in data and data.get('tab_width_unit') != 'em':
 		width = data['tab_width']
 		data['tab_width'] = max(1.0, width / 2) if isinstance(width, int) and not isinstance(width, bool) and 1 <= width <= 16 else DEFAULT_TAB_WIDTH

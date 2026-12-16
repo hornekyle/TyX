@@ -11,6 +11,8 @@ from tyx.settings.theme_types import PaletteSnapshot, ThemeSettings
 from tyx.platform.desktop_settings import DEFAULTS, COLOR_KEYS, locations, parser, color, palette_snapshot
 import configparser
 from concurrent.futures import ThreadPoolExecutor
+from tyx.services.file_events import FileEvents
+from tyx.ui.completion_dispatch import CompletionDispatcher
 import os
 from pathlib import Path
 import tkinter as tk
@@ -93,6 +95,10 @@ class KDETheme:
 		self.set_status(snapshot)
 		self.root.bind_all('<Map>',self.mapped,add=True)
 		self.root.bind_all('<<ThemeChanged>>',self.theme_changed,add=True)
+		self.dispatcher=CompletionDispatcher(self.root)
+		self.events=FileEvents(self.root,self.files_changed)
+		self.focus_binding=self.root.bind("<FocusIn>",self.focus_changed,add=True)
+		self.dirty=False
 		self.refresh()
 
 	def configure_font(self,value: tuple[str, int] | None) -> None:
@@ -116,12 +122,30 @@ class KDETheme:
 		"""
 		self.status.set('Following '+snapshot['scheme']+'.' if snapshot['found'] else 'No KDE configuration found; using the default Plasma palette.')
 
+	def watch_paths(self, scheme: str) -> None:
+		"""Subscribe to KDE configuration and the selected color scheme."""
+		configs,data=locations()
+		paths={p/'kdeglobals' for p in configs}
+		if scheme and Path(scheme).name==scheme:
+			paths.update(p/'color-schemes'/f'{scheme}.colors' for p in data)
+		self.events.update(paths if self.style.theme_use()==PLASMA else set())
+
+	def files_changed(self, paths) -> None:
+		if self.style.theme_use()==PLASMA:self.refresh()
+
+	def focus_changed(self,event) -> None:
+		if event.widget is self.root and self.events.observer is None and self.style.theme_use()==PLASMA:self.refresh()
+
 	def refresh(self) -> None:
-		"""Refresh the kdetheme from its current state."""
+		"""Request a palette update in response to a change."""
 		if self.closed:return
-		if self.timer is not None:self.root.after_cancel(self.timer)
-		self.timer=self.root.after(100,self.poll)
 		self.schedule_layout()
+		if self.style.theme_use()!=PLASMA:
+			self.events.update(set());return
+		if self.future is not None:self.dirty=True;return
+		self.watch_paths(getattr(self,'scheme',''))
+		self.future=self.pool.submit(palette_snapshot)
+		self.dispatcher.watch(self.future,self.completed)
 
 	def theme_changed(self,event: tk.Event | None=None) -> None:
 		"""Handle changes to the theme.
@@ -134,7 +158,7 @@ class KDETheme:
 		if self.closed or event is not None and event.widget is not self.root:return
 		theme=self.style.theme_use()
 		if event is None or theme!=self.geometry_theme:
-			self.geometry_theme=theme;self.schedule_layout()
+			self.geometry_theme=theme;self.refresh()
 
 	def schedule_layout(self) -> None:
 		"""Schedule the layout."""
@@ -190,30 +214,32 @@ class KDETheme:
 		if self.style.theme_use()!=PLASMA:self.managed.clear()
 		if hasattr(self.root,'theme_surfaces'):self.root.theme_surfaces.refresh()
 
-	def poll(self) -> None:
-		"""Collect completed kdetheme work and dispatch pending results."""
-		self.timer=None
-		if self.closed:return
+	def completed(self,future) -> None:
+		"""Apply a completed palette snapshot on the Tk thread."""
+		if self.closed or future is not self.future:return
+		self.future=None
 		active=self.style.theme_use()==PLASMA
-		if active!=self.selected:self.selected=active;self.schedule_layout()
-		if self.future is not None and self.future.done():
-			try:
-				snapshot=self.future.result()
-				if active and self.fingerprint!=snapshot['fingerprint']:
+		try:
+			snapshot=future.result()
+			if active:
+				self.scheme=snapshot['scheme'];self.watch_paths(self.scheme)
+				if self.fingerprint!=snapshot['fingerprint']:
 					self.fingerprint=snapshot['fingerprint'];self.colors=snapshot['colors']
 					self.configure_font(snapshot['font'])
 					self.style.theme_settings(PLASMA,theme_settings(self.colors,self.ui_font,self.ui_font.metrics('linespace')))
 					self.schedule_layout()
-				if active:self.set_status(snapshot)
-			except Exception as error:self.status.set('Plasma color update failed: '+str(error))
-			self.future=None
-		if active and self.future is None:self.future=self.pool.submit(palette_snapshot)
-		self.timer=self.root.after(1000,self.poll)
+				self.set_status(snapshot)
+		except Exception as error:self.status.set('Plasma color update failed: '+str(error))
+		if self.dirty:
+			self.dirty=False
+			if active:self.refresh()
 
 	def close(self) -> None:
 		"""Close the kdetheme and release its resources."""
 		if self.closed:return
 		self.closed=True
+		self.events.close();self.dispatcher.close()
+		self.root.unbind("<FocusIn>",self.focus_binding)
 		for name in ('timer','layout_timer'):
 			if getattr(self,name) is not None:self.root.after_cancel(getattr(self,name));setattr(self,name,None)
 		if self.future is not None:self.future.cancel();self.future=None

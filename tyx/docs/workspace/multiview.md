@@ -6,7 +6,15 @@ There is one document tab strip above the entire workspace. Click a pane, then c
 
 ## Identity and controls
 
-Each document tab has a small colored symbol. Every pane of that document shows the same symbol at the upper right and uses its color for the border. A tooltip on the symbol identifies the file. Two adjacent split buttons create top/bottom or side-by-side panes directly from that view. Their tooltips identify the direction. The remaining buttons swap the pane with its pair, or close the pane. If the pair is itself split, Swap exchanges the pane and that split subtree. A document stays open when one of its views closes. The last pane cannot be closed through its view controls. Closing a document tab closes all its views after the normal unsaved/draft checks.
+Each document tab has a small colored symbol. Every pane of that document shows the same symbol at the upper right and uses its color for the border. A tooltip on the symbol identifies the file. Two adjacent split buttons create top/bottom or side-by-side panes directly from that view. Their tooltips identify the direction. The remaining buttons swap the pane with its pair, or close the pane. If the pair is itself split, Swap exchanges the pane and that split subtree. A document stays open when one of its views closes. The last document pane cannot be closed through its view controls, even if other panes contain panels. Closing a document tab closes all its views after the normal unsaved/draft checks.
+
+## Panel views
+
+A panel can occupy a view location, including within nested splits. Drag its header onto a workspace pane; the nearest side of that pane determines where the new split is made. The status bar shows the destination. For more precise placement, select a document view and use the panel’s **⋮ → Dock in view (left/right/top/bottom)** commands. No existing documents are replaced.
+
+Resize the new split with its divider. The panel header’s Swap button exchanges the panel and its paired pane or split. The minus button hides the panel and collapses the split. To move a panel back to a conventional edge or float it, use the header menu or drag it. Showing a hidden panel returns it to its last conventional edge.
+
+Panel operations do not select a different document. Panels remain single instances using the existing active-document context. Panel-containing layouts, including split proportions, are saved with workspace settings. After restarting, the same pane structure is restored using document placeholders; the layout does not reopen previously viewed files.
 
 ## Editing
 

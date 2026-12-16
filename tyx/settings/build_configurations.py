@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from typing import cast
 from tyx.settings.rendering import validate_render_threads
 
-BUILD_DEFAULTS: dict[str,object] = dict(build_command='',build_directory='.',preview_root='.',render_figures=True,render_inline_commands=True,render_threads=4,build_method='shell')
+BUILD_DEFAULTS: dict[str,object] = dict(build_command='',build_directory='.',preview_root='.',render_figures=True,render_inline_commands=True,render_threads=4,build_method='shell',archive_typst_arguments='')
 
 
 def validate_configuration(values: Mapping[str,object]) -> dict[str,object]:
@@ -21,7 +21,7 @@ def validate_configuration(values: Mapping[str,object]) -> dict[str,object]:
 		Independent validated configuration.
 	"""
 	result={key:values.get(key,default) for key,default in BUILD_DEFAULTS.items()}
-	if not all(isinstance(result[key],str) for key in ('build_command','build_directory','preview_root')):raise ValueError('Build commands and directories must be text.')
+	if not all(isinstance(result[key],str) for key in ('build_command','build_directory','preview_root','archive_typst_arguments')):raise ValueError('Build commands, arguments and directories must be text.')
 	if any(not isinstance(result[key],bool) for key in ('render_figures','render_inline_commands')):raise ValueError('Rendering options must be enabled or disabled.')
 	result['render_threads']=validate_render_threads(result['render_threads'])
 	if result['build_method'] not in ('shell','typst'):raise ValueError('Choose Shell command or python-typst for the build method.')

@@ -33,6 +33,7 @@ class BuildSettings:
 	build_method: str = 'shell'
 	build_configurations: dict[str,dict[str,object]] = field(default_factory=dict)
 	active_build_configuration: str = ''
+	archive_typst_arguments: str = ''
 
 @dataclass(frozen=True)
 class WorkspaceSettings:
@@ -45,6 +46,8 @@ class WorkspaceSettings:
 	recent_files: list[str]
 	toolbar_layout: dict[str,dict[str,str|int]] = field(default_factory=dict)
 	toolbars_locked: bool = False
+	view_layout: dict[str,object] = field(default_factory=dict)
+	dock_order: list[str] = field(default_factory=list)
 
 @dataclass(frozen=True)
 class SpellingSettings:
@@ -111,6 +114,7 @@ class SettingsSnapshot:
 				build_method=cast(str,values.get('build_method','shell')),
 				build_configurations=cast(dict[str,dict[str,object]],values.get('build_configurations',{})),
 				active_build_configuration=cast(str,values.get('active_build_configuration','')),
+				archive_typst_arguments=cast(str,values.get('archive_typst_arguments','')),
 			),
 			workspace=WorkspaceSettings(
 				default_zoom=cast(int, values['default_zoom']),
@@ -122,6 +126,8 @@ class SettingsSnapshot:
 				recent_files=cast(list[str], values['recent_files']),
 				toolbar_layout=cast(dict[str,dict[str,str|int]],values.get('toolbar_layout',{})),
 				toolbars_locked=cast(bool,values.get('toolbars_locked',False)),
+				view_layout=cast(dict[str,object],values.get('view_layout',{})),
+				dock_order=cast(list[str],values.get('dock_order',[])),
 			),
 			spelling=SpellingSettings(
 				spell_enabled=cast(bool, values['spell_enabled']),

@@ -1,7 +1,8 @@
 """Validated character pairs for surrounding selected text."""
 from __future__ import annotations
 
-DEFAULT_BRACKET_PAIRS=('()', '[]', '{}', '\"\"', "''")
+LEGACY_BRACKET_PAIRS=('()', '[]', '{}', '\"\"', "''")
+DEFAULT_BRACKET_PAIRS=(*LEGACY_BRACKET_PAIRS, '__', '**')
 
 
 def validate_bracket_pairs(value: object) -> tuple[str,...]:

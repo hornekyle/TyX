@@ -249,9 +249,14 @@ class Renderer:
 		if self.active and self.active_generation == self.generation:
 			for request in self.active[0]: self.pending.pop(request.key, None)
 
+	@property
+	def has_work(self) -> bool:
+		"""Report queued, active or pending worker reconfiguration work."""
+		return bool(self.active or self.pending or self._restart_pending)
+
 	def poll(self) -> None:
 		"""Deliver completed batches and submit at most one bounded batch at a time."""
-		if self.closed: return
+		if self.closed or not self.has_work:return
 		from concurrent.futures.process import BrokenProcessPool
 		if self.active and self.active[1].done():
 			requests, future = self.active

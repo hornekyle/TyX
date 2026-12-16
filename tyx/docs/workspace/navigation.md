@@ -44,13 +44,20 @@ Use **File → Open Recent** to reopen a recently opened or saved file, or activ
 
 ## Docking panels
 
-Drag a panel header to any edge or outside the window to float it. Each docked
-panel has a compact tab on its edge bar: click to show or hide the panel. The
+Drag a panel header to any outer edge, onto a workspace view to make a split,
+or outside the window to float it. Each non-floating panel has a compact tab on its edge bar: click to show or hide the panel. The
 small minus button in its header also collapses it. Left/right tab labels are
 vertical; top/bottom labels are horizontal. Tabs show which panels are open and
 support Tab navigation with Enter or Space to toggle.
 
+Drag an edge-bar tab or an open panel header along its dock edge to change the
+panel order. The status bar indicates the insertion point; drop before or after
+another panel. Open panels and collapsed tabs share the same saved order.
+Dragging a collapsed tab does not open its panel. You can also move a tab to
+another existing dock edge without changing its visibility.
+
 The header menu or a right-click on an edge tab changes its docking position.
+See [Multiple views](multiview.md#panel-views) for workspace docking and resizing.
 **View → Panels** also restores hidden panels at their last edge. Hidden panels
 retain their contents, size and edge across restarts. Floating panels have no
 edge tab until hidden or docked again. References remain unavailable until their

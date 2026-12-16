@@ -165,11 +165,15 @@ class PdfService:
 		self.requests: dict[object,tuple[Tile,...]]={}
 		self.failed: dict[Tile,str]={}
 		self.future: Future[Any] | None=None;self.job: tuple[str,Tile | None,int] | None=None
-		self.next_scan=0.0;self.force=False
+		self.scan_pending=True;self.force=False;self.listeners=set()
 
 	def reload(self) -> None:
 		"""Schedule a fresh scan of the PDF regardless of its cached stamp."""
-		self.force=True;self.next_scan=0
+		self.force=True;self.scan_pending=True;self.wake()
+
+	def wake(self) -> None:
+		"""Notify views that requested work is available."""
+		for callback in tuple(self.listeners):callback()
 
 	def request(self, owner: object, tiles: tuple[Tile,...]) -> None:
 		"""Register the PDF tiles needed by one view.
@@ -186,6 +190,7 @@ class PdfService:
 		for tile in self.failed.keys()-wanted:del self.failed[tile]
 		for tile in tiles:
 			if tile in self.cache:self.cache.move_to_end(tile)
+		if self.scan_pending or self.future is not None or any(tile not in self.cache and tile not in self.failed for tile in tiles):self.wake()
 
 	def poll(self) -> None:
 		"""Collect PDF worker results and schedule visible rendering work."""
@@ -207,15 +212,16 @@ class PdfService:
 				if isinstance(error,BrokenProcessPool):
 					self.pool.shutdown(wait=False,cancel_futures=True)
 					self.pool=ProcessPoolExecutor(max_workers=1,mp_context=multiprocessing.get_context('spawn'))
-					self.next_scan=0;self.force=True
+					self.scan_pending=False;self.force=True
 				message=str(error)[:1000] or type(error).__name__
 				if job[0]=='scan':self.error=message
 				else:self.failed[job[1]]=message
 			self.future=None;self.job=None
+			self.wake()
 		try:
-			if time.monotonic()>=self.next_scan:
+			if self.scan_pending:
 				self.future=self.pool.submit(self.scan,str(self.path),self.force)
-				self.job=('scan',None,self.version);self.next_scan=time.monotonic()+1;self.force=False
+				self.job=('scan',None,self.version);self.scan_pending=False;self.force=False
 			elif self.info is not None:
 				wanted=dict.fromkeys(tile for values in self.requests.values() for tile in values)
 				for tile in wanted:
